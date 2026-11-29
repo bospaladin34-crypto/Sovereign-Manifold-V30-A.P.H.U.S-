@@ -12,8 +12,8 @@ android {
         applicationId = "com.actomega.manifold"
         minSdk = 30
         targetSdk = 35
-        versionCode = 79
-        versionName = "74.0.0"
+        versionCode = 80
+        versionName = "74.1.0"
 
         ndk {
             abiFilters.add("arm64-v8a")

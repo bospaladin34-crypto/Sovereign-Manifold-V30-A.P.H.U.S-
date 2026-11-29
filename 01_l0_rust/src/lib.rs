@@ -495,6 +495,13 @@ pub use v73_2_cloudflare_vpc_mesh_and_pgwire_hyperdrive::*;
 pub mod v74_0_unified_labs_bridge;
 pub use v74_0_unified_labs_bridge::*;
 
+pub mod v74_1_stage_b_cuda_gemm_and_avf_rlvr;
+pub use v74_1_stage_b_cuda_gemm_and_avf_rlvr::*;
+
+pub mod v74_2_stage_b_harvester_sft_rlvr_and_eval;
+pub use v74_2_stage_b_harvester_sft_rlvr_and_eval::*;
+
+
 
 
 

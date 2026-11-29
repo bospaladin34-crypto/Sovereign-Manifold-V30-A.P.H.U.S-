@@ -156,7 +156,7 @@ namespace SovereignManifoldDesktop
             _onRunAction = onRunAction;
             _onLaunchVesperIk = onLaunchVesperIk;
 
-            this.Text = "ACT-Omega v74.0.0 Desktop Widget (SH4Z v7400 | 15-Station Labs + VPC Mesh | SH-XI MoE | Awaiting :8097 Telemetry)";
+            this.Text = "ACT-Omega v74.1.0 Desktop Widget (SH4Z v7400 | 15-Station Labs + VPC Mesh | SH-XI MoE | Awaiting :8097 Telemetry)";
             this.FormBorderStyle = FormBorderStyle.None;
             this.StartPosition = FormStartPosition.Manual;
             this.Size = new Size(430, 295);
@@ -186,7 +186,7 @@ namespace SovereignManifoldDesktop
         public void UpdateTelemetry(TelemetryData t)
         {
             _tel = t;
-            this.Text = "ACT-Omega " + (t.Online ? t.FormatReleaseVersion() + " Desktop Widget (SH4Z v7400 | 15-Station Labs + VPC Mesh | SH-XI MoE | Live Telemetry)" : "v74.0.0 Desktop Widget (SH4Z v7400 | 15-Station Labs + VPC Mesh | SH-XI MoE | UNMEASURED/OFFLINE)");
+            this.Text = "ACT-Omega " + (t.Online ? t.FormatReleaseVersion() + " Desktop Widget (SH4Z v7400 | 15-Station Labs + VPC Mesh | SH-XI MoE | Live Telemetry)" : "v74.1.0 Desktop Widget (SH4Z v7400 | 15-Station Labs + VPC Mesh | SH-XI MoE | UNMEASURED/OFFLINE)");
             if (this.Visible)
             {
                 this.Invalidate();
@@ -326,7 +326,7 @@ namespace SovereignManifoldDesktop
                         g.DrawRectangle(pB, badgeRect);
                         string badgeVer = _tel.Online && _tel.FormatReleaseVersion().StartsWith("v")
                             ? "\u03A9" + _tel.FormatReleaseVersion().Substring(1)
-                            : "\u03A974.0.0";
+                            : "\u03A974.1.0";
                         g.DrawString(badgeVer, fBdg, brAmber, 9, 10);
                     }
 
@@ -334,7 +334,7 @@ namespace SovereignManifoldDesktop
                     string line1 = _tel.Online
                         ? string.Format("ACT-OMEGA {0} (15-STATION LABS + VPC MESH | SH-XI MoE | {1} | {2})",
                             _tel.FormatReleaseVersion(), _tel.FormatChainLabel(), _tel.FormatLeanBadge(false))
-                        : "ACT-OMEGA v74.0.0 (15-STATION LABS + VPC MESH | SH-XI MoE | UNMEASURED/OFFLINE)";
+                        : "ACT-OMEGA v74.1.0 (15-STATION LABS + VPC MESH | SH-XI MoE | UNMEASURED/OFFLINE)";
                     string line2 = _tel.Online
                         ? string.Format("{0:0.0}k ops | RTX {1:0}C | P10 {2:0}C | P8 {3:0}C | FNO={4:0.0000}",
                             _tel.ClusterKops, _tel.RtxTemp, _tel.P10Temp, _tel.P8Temp, _tel.FnoL2Err)
@@ -359,7 +359,7 @@ namespace SovereignManifoldDesktop
 
                     string miniHudHeader = _tel.Online
                         ? string.Format("ACT-OMEGA {0} (SH-XI v7400 | LIVE TELEMETRY) [MINI-HUD]", _tel.FormatReleaseVersion())
-                        : "ACT-OMEGA v74.0.0 (SH-XI v7400 | UNMEASURED/OFFLINE) [MINI-HUD]";
+                        : "ACT-OMEGA v74.1.0 (SH-XI v7400 | UNMEASURED/OFFLINE) [MINI-HUD]";
                     g.DrawString(miniHudHeader, fTitle, brAmber, 12, 10);
 
                     Brush statusBr = _tel.Online ? brGreen : brRed;
@@ -470,14 +470,14 @@ namespace SovereignManifoldDesktop
             }
 
             ContextMenu menu = new ContextMenu();
-            _miStatus = new MenuItem("ACT-Omega v74.0.0 | Awaiting :8097 Telemetry...");
+            _miStatus = new MenuItem("ACT-Omega v74.1.0 | Awaiting :8097 Telemetry...");
             _miStatus.Enabled = false;
             menu.MenuItems.Add(_miStatus);
             menu.MenuItems.Add("-");
 
-            // Feature 11: 8 Unified Functional Domains Submenu + v74.0.0 15-Station Omega Labs / VPC Mesh / SH-XI Suite
-            MenuItem miShXi = new MenuItem("ACT-Omega v74.0.0 (15-Station Labs, VPC Mesh & SH-XI v7400 — T357..T418)");
-            miShXi.MenuItems.Add(new MenuItem("SH-XI 3-Shell + 32/256 MoE Converse (T361)", (s, e) => ExecuteClusterAction("/api/v1/sovereign_harmonic/xi/week2/converse?prompt=Verify+SH-XI+v74.0.0+status", "SH-XI CONVERSE T361")));
+            // Feature 11: 8 Unified Functional Domains Submenu + v74.1.0 15-Station Omega Labs / VPC Mesh / SH-XI Suite
+            MenuItem miShXi = new MenuItem("ACT-Omega v74.1.0 (15-Station Labs, VPC Mesh & SH-XI v7400 — T357..T418)");
+            miShXi.MenuItems.Add(new MenuItem("SH-XI 3-Shell + 32/256 MoE Converse (T361)", (s, e) => ExecuteClusterAction("/api/v1/sovereign_harmonic/xi/week2/converse?prompt=Verify+SH-XI+v74.1.0+status", "SH-XI CONVERSE T361")));
             miShXi.MenuItems.Add(new MenuItem("SH-XI Shell 2 Disk-Backed Sparse MoE (T363)", (s, e) => ExecuteClusterAction("/api/v1/sovereign_harmonic/xi/week2/shell2_sparse_moe", "SH-XI SPARSE MOE T363")));
             miShXi.MenuItems.Add(new MenuItem("SH-XI ChatML Masked Assistant SFT (T364)", (s, e) => ExecuteClusterAction("/api/v1/sovereign_harmonic/xi/week2/chatml_masked_sft", "SH-XI MASKED SFT T364")));
             miShXi.MenuItems.Add(new MenuItem("SH-XI 384D Intel UHD WebGPU WGSL Grounded RAG (T365)", (s, e) => ExecuteClusterAction("/api/v1/sovereign_harmonic/xi/week2/igpu_grounded_rag?q=Leech+lattice+bijection", "SH-XI 384D WGSL RAG T365")));
@@ -538,7 +538,7 @@ namespace SovereignManifoldDesktop
             menu.MenuItems.Add("-");
             menu.MenuItems.Add(new MenuItem("Zenodo DOI: 10.5281/zenodo.23651696", (s, e) => Process.Start("https://doi.org/10.5281/zenodo.23651696")));
             menu.MenuItems.Add(new MenuItem("OSF DOI: 10.17605/OSF.IO/2XQ5Z", (s, e) => Process.Start("https://osf.io/2xq5z/overview")));
-            menu.MenuItems.Add(new MenuItem("Architecture Specifications (v74.0.0)", (s, e) =>
+            menu.MenuItems.Add(new MenuItem("Architecture Specifications (v74.1.0)", (s, e) =>
             {
                 string liveVer = _tel.FormatReleaseVersion();
                 string liveChain = _tel.FormatChainLabel();
@@ -580,7 +580,7 @@ namespace SovereignManifoldDesktop
 
             _trayIcon = new NotifyIcon();
             _trayIcon.Icon = BuildDynamicSovereignIcon(false);
-            _trayIcon.Text = "ACT-Omega v74.0.0 | Connecting to :8097...";
+            _trayIcon.Text = "ACT-Omega v74.1.0 | Connecting to :8097...";
             _trayIcon.ContextMenu = menu;
             _trayIcon.Visible = true;
             _trayIcon.DoubleClick += (s, e) => LaunchNativeDesktopHudWindow();
@@ -769,7 +769,7 @@ namespace SovereignManifoldDesktop
             if (endpointOrCmd == "HANDOVER_PHONES")
             {
                 RunLifecycleScript("handover");
-                string handoverVer = _tel.Online ? _tel.FormatReleaseVersion() : "v74.0.0";
+                string handoverVer = _tel.Online ? _tel.FormatReleaseVersion() : "v74.1.0";
                 _trayIcon.ShowBalloonTip(2000, "ACT-Omega " + handoverVer + " Continuum Handover", "16.00MiB Bijected .npage+.spage+.e8z SHM & 6-Layer state handed over to Pixel 8, Pixel 10 & Cloudflare DO.", ToolTipIcon.Info);
                 return;
             }
@@ -893,17 +893,17 @@ namespace SovereignManifoldDesktop
                         {
                             _widgetForm.UpdateTelemetry(_tel);
                             string tipVer = _tel.FormatReleaseVersion();
-                            string tipBadge = tipVer.StartsWith("v") ? "\u03A9" + tipVer.Substring(1) : "\u03A974.0.0";
+                            string tipBadge = tipVer.StartsWith("v") ? "\u03A9" + tipVer.Substring(1) : "\u03A974.1.0";
                             string tip = _tel.Online
                                 ? string.Format("{0} | {1:0}k ops | FNO L2={2:0.0000} Re={3:0} | RTX {4:0}C",
                                     tipBadge, _tel.ClusterKops, _tel.FnoL2Err, _tel.NavierReynolds, _tel.RtxTemp)
-                                : "\u03A974.0.0 | UNMEASURED/OFFLINE (:8097)";
+                                : "\u03A974.1.0 | UNMEASURED/OFFLINE (:8097)";
                             if (tip.Length > 63) tip = tip.Substring(0, 63);
                             _trayIcon.Text = tip;
                             _miStatus.Text = _tel.Online
                                 ? string.Format("ACT-Omega {0} | {1:0.0}k ops/s | {2} | {3}",
                                     _tel.FormatReleaseVersion(), _tel.ClusterKops, _tel.FormatLeanBadge(false), _tel.FormatToolsLabel())
-                                : "ACT-Omega v74.0.0 | UNMEASURED/OFFLINE (:8097)";
+                                : "ACT-Omega v74.1.0 | UNMEASURED/OFFLINE (:8097)";
                         });
                     }
                 }

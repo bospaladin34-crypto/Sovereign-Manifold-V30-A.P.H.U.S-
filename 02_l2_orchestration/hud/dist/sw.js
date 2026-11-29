@@ -1,4 +1,4 @@
-const CACHE_NAME = 'act-omega-cockpit-v74-0-0-interactive-15station-labs-chain418';
+const CACHE_NAME = 'act-omega-cockpit-v74-1-0-sh-xi-50m-gate5-certified-chain418';
 const STATIC_ASSETS = [
   './',
   './index.html',

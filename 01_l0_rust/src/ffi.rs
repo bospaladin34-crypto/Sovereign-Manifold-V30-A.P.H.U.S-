@@ -1324,3 +1324,2573 @@ pub fn execute_rtx3050_sh_xi_matryoshka_f32_ptx(
     sample
 }
 
+// =============================================================================
+// STAGE B (v74.1.0): PERSISTENT RTX 3050 AMPERE sm_86 TILED GEMM + BWD + ADAMW
+//                    VRAM-RESIDENT 50M-PARAMETER TRAINING ARENA (nvcuda.dll)
+// =============================================================================
+
+type FnCuMemFreeV2 = unsafe extern "C" fn(u64) -> i32;
+type FnCuMemsetD32V2 = unsafe extern "C" fn(u64, u32, usize) -> i32;
+type FnCuMemcpyDtoDV2 = unsafe extern "C" fn(u64, u64, usize) -> i32;
+type FnCuCtxSynchronize = unsafe extern "C" fn() -> i32;
+type FnCuModuleUnload = unsafe extern "C" fn(*mut c_void) -> i32;
+
+pub const STAGE_B_WS_SLOTS: usize = 12;
+
+#[derive(Clone, Debug)]
+pub struct StageBCudaInfo {
+    pub device_name: String,
+    pub sm_count: i32,
+    pub cuda_cores: usize,
+    pub total_vram_bytes: u64,
+    pub allocated_arena_bytes: u64,
+    pub total_params: usize,
+    pub max_tokens_m: usize,
+    pub vocab_v: usize,
+}
+
+struct StageBCudaArena {
+    h_cuda: usize,
+    ctx: usize,
+    h_mod: usize,
+    fn_embed_fwd: usize,
+    fn_embed_bwd: usize,
+    fn_gemm_nt: usize,
+    fn_gemm_nn: usize,
+    fn_gemm_tn: usize,
+    fn_colsum_bias: usize,
+    fn_swiglu_fwd: usize,
+    fn_swiglu_bwd: usize,
+    fn_masked_ce: usize,
+    fn_grad_norm_sq: usize,
+    fn_adamw_step: usize,
+    fn_add_inplace: usize,
+    fn_rmsnorm_fwd: usize,
+    fn_rmsnorm_bwd: usize,
+    fn_mamba3_fwd: usize,
+    fn_mamba3_bwd: usize,
+    fn_rope_inplace: usize,
+    fn_gqa_fwd: usize,
+    fn_gqa_bwd_dq: usize,
+    fn_gqa_bwd_dkv: usize,
+    fn_concat_s0_d1: usize,
+    fn_split_dh_s0_d1: usize,
+    fn_moe_fwd: usize,
+    fn_moe_bwd: usize,
+    d_params: u64,
+    d_grads: u64,
+    d_adam_m: u64,
+    d_adam_v: u64,
+    d_norm_sq: u64,
+    d_exp_counts: u64,
+    d_tok_ids: u64,
+    d_targets: u64,
+    d_mask: u64,
+    d_losses: u64,
+    d_logits: u64,
+    d_dlogits: u64,
+    d_saved_acts: u64,
+    saved_acts_floats: usize,
+    d_ws: [u64; STAGE_B_WS_SLOTS],
+    ws_floats: usize,
+    total_params: usize,
+    max_tokens_m: usize,
+    vocab_v: usize,
+    device_name: String,
+    sm_count: i32,
+    cuda_cores: usize,
+    total_vram_bytes: u64,
+}
+
+static STAGE_B_CUDA_ARENA: Mutex<Option<StageBCudaArena>> = Mutex::new(None);
+
+unsafe fn stage_b_free_arena_buffers(ar: &mut StageBCudaArena) {
+    let h_cuda = ar.h_cuda as *mut c_void;
+    if h_cuda.is_null() {
+        return;
+    }
+    let p_ctx_set = GetProcAddress(h_cuda, b"cuCtxSetCurrent\0".as_ptr());
+    let p_free = GetProcAddress(h_cuda, b"cuMemFree_v2\0".as_ptr());
+    let p_unload = GetProcAddress(h_cuda, b"cuModuleUnload\0".as_ptr());
+    if !p_ctx_set.is_null() && ar.ctx != 0 {
+        let fn_set: FnCuCtxSetCurrent = std::mem::transmute(p_ctx_set);
+        let _ = fn_set(ar.ctx as *mut c_void);
+    }
+    if !p_free.is_null() {
+        let fn_free: FnCuMemFreeV2 = std::mem::transmute(p_free);
+        for ptr_val in [
+            ar.d_params,
+            ar.d_grads,
+            ar.d_adam_m,
+            ar.d_adam_v,
+            ar.d_norm_sq,
+            ar.d_exp_counts,
+            ar.d_tok_ids,
+            ar.d_targets,
+            ar.d_mask,
+            ar.d_losses,
+            ar.d_logits,
+            ar.d_dlogits,
+            ar.d_saved_acts,
+        ] {
+            if ptr_val != 0 {
+                let _ = fn_free(ptr_val);
+            }
+        }
+        for slot_ptr in ar.d_ws.iter_mut() {
+            if *slot_ptr != 0 {
+                let _ = fn_free(*slot_ptr);
+                *slot_ptr = 0;
+            }
+        }
+    }
+    if !p_unload.is_null() && ar.h_mod != 0 {
+        let fn_ul: FnCuModuleUnload = std::mem::transmute(p_unload);
+        let _ = fn_ul(ar.h_mod as *mut c_void);
+        ar.h_mod = 0;
+    }
+}
+
+pub fn stage_b_cuda_init_or_reset(
+    ptx_source: &str,
+    total_params: usize,
+    max_tokens_m: usize,
+    vocab_v: usize,
+    max_hidden_d: usize,
+) -> Result<StageBCudaInfo, String> {
+    if ptx_source.trim().is_empty() {
+        return Err(String::from("EMPTY_PTX_SOURCE"));
+    }
+    let _drv = match CUDA_DRIVER_MUTEX.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    let mut guard = match STAGE_B_CUDA_ARENA.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+
+    unsafe {
+        // Reuse existing context handle if already created so we don't leak CUDA primary/driver contexts
+        let mut reuse_ctx: usize = 0;
+        let mut reuse_h_cuda: usize = 0;
+        let mut reuse_name = String::from("NVIDIA GeForce RTX 3050 6GB Laptop GPU");
+        let mut reuse_sm: i32 = 16;
+        let mut reuse_cores: usize = 2048;
+        let mut reuse_vram: u64 = 6 * 1024 * 1024 * 1024;
+
+        if let Some(mut old_ar) = guard.take() {
+            reuse_ctx = old_ar.ctx;
+            reuse_h_cuda = old_ar.h_cuda;
+            reuse_name = old_ar.device_name.clone();
+            reuse_sm = old_ar.sm_count;
+            reuse_cores = old_ar.cuda_cores;
+            reuse_vram = old_ar.total_vram_bytes;
+            stage_b_free_arena_buffers(&mut old_ar);
+        } else if let Ok(sh_g) = SH_XI_CUDA_STATE.lock() {
+            if let Some(ref st) = *sh_g {
+                reuse_ctx = st.ctx;
+                reuse_h_cuda = st.h_cuda;
+                reuse_name = st.device_name.clone();
+                reuse_sm = st.sm_count;
+                reuse_cores = st.cuda_cores;
+                reuse_vram = st.total_vram_bytes;
+            }
+        }
+
+        let h_cuda = if reuse_h_cuda != 0 {
+            reuse_h_cuda as *mut c_void
+        } else {
+            LoadLibraryA(b"C:\\Windows\\System32\\nvcuda.dll\0".as_ptr())
+        };
+        if h_cuda.is_null() {
+            return Err(String::from("NVCUDA_DLL_NOT_FOUND"));
+        }
+
+        let p_cu_init = GetProcAddress(h_cuda, b"cuInit\0".as_ptr());
+        let p_cu_dev_get = GetProcAddress(h_cuda, b"cuDeviceGet\0".as_ptr());
+        let p_cu_dev_name = GetProcAddress(h_cuda, b"cuDeviceGetName\0".as_ptr());
+        let p_cu_dev_mem = GetProcAddress(h_cuda, b"cuDeviceTotalMem_v2\0".as_ptr());
+        let p_cu_dev_attr = GetProcAddress(h_cuda, b"cuDeviceGetAttribute\0".as_ptr());
+        let p_cu_ctx_create = GetProcAddress(h_cuda, b"cuCtxCreate_v2\0".as_ptr());
+        let p_cu_ctx_set = GetProcAddress(h_cuda, b"cuCtxSetCurrent\0".as_ptr());
+        let p_cu_mod_load = GetProcAddress(h_cuda, b"cuModuleLoadData\0".as_ptr());
+        let p_cu_mod_func = GetProcAddress(h_cuda, b"cuModuleGetFunction\0".as_ptr());
+        let p_cu_alloc = GetProcAddress(h_cuda, b"cuMemAlloc_v2\0".as_ptr());
+        let p_cu_memset = GetProcAddress(h_cuda, b"cuMemsetD32_v2\0".as_ptr());
+
+        if p_cu_init.is_null()
+            || p_cu_dev_get.is_null()
+            || p_cu_ctx_create.is_null()
+            || p_cu_ctx_set.is_null()
+            || p_cu_mod_load.is_null()
+            || p_cu_mod_func.is_null()
+            || p_cu_alloc.is_null()
+            || p_cu_memset.is_null()
+        {
+            return Err(String::from("NVCUDA_MISSING_DRIVER_SYMBOLS"));
+        }
+
+        let fn_init: FnCuInit = std::mem::transmute(p_cu_init);
+        let fn_dev_get: FnCuDeviceGet = std::mem::transmute(p_cu_dev_get);
+        let fn_ctx_create: FnCuCtxCreateV2 = std::mem::transmute(p_cu_ctx_create);
+        let fn_ctx_set: FnCuCtxSetCurrent = std::mem::transmute(p_cu_ctx_set);
+        let fn_mod_load: FnCuModuleLoadData = std::mem::transmute(p_cu_mod_load);
+        let fn_mod_func: FnCuModuleGetFunction = std::mem::transmute(p_cu_mod_func);
+        let fn_alloc: FnCuMemAllocV2 = std::mem::transmute(p_cu_alloc);
+        let fn_memset: FnCuMemsetD32V2 = std::mem::transmute(p_cu_memset);
+
+        let ctx_ptr: *mut c_void = if reuse_ctx != 0 {
+            let c = reuse_ctx as *mut c_void;
+            if fn_ctx_set(c) != 0 {
+                return Err(String::from("CU_CTX_SET_CURRENT_FAILED"));
+            }
+            c
+        } else {
+            let r_i = fn_init(0);
+            if r_i != 0 {
+                return Err(format!("CU_INIT_ERR_{}", r_i));
+            }
+            let mut dev: i32 = 0;
+            let r_d = fn_dev_get(&mut dev, 0);
+            if r_d != 0 {
+                return Err(format!("CU_DEV_GET_ERR_{}", r_d));
+            }
+            if !p_cu_dev_name.is_null() {
+                let fn_nm: FnCuDeviceGetName = std::mem::transmute(p_cu_dev_name);
+                let mut nbuf = [0u8; 128];
+                if fn_nm(nbuf.as_mut_ptr(), 128, dev) == 0 {
+                    let end = nbuf.iter().position(|&b| b == 0).unwrap_or(128);
+                    reuse_name = String::from_utf8_lossy(&nbuf[..end]).trim().to_string();
+                }
+            }
+            if !p_cu_dev_mem.is_null() {
+                let fn_mm: FnCuDeviceTotalMemV2 = std::mem::transmute(p_cu_dev_mem);
+                let mut tb: usize = 0;
+                if fn_mm(&mut tb, dev) == 0 {
+                    reuse_vram = tb as u64;
+                }
+            }
+            if !p_cu_dev_attr.is_null() {
+                let fn_at: FnCuDeviceGetAttribute = std::mem::transmute(p_cu_dev_attr);
+                let mut smc: i32 = 16;
+                let mut maj: i32 = 8;
+                let mut min: i32 = 6;
+                let _ = fn_at(&mut smc, 16, dev);
+                let _ = fn_at(&mut maj, 75, dev);
+                let _ = fn_at(&mut min, 76, dev);
+                reuse_sm = smc;
+                let cps = if maj == 8 && min == 0 { 64 } else { 128 };
+                reuse_cores = (smc.max(1) as usize) * cps;
+            }
+            let mut c_out: *mut c_void = ptr::null_mut();
+            let r_c = fn_ctx_create(&mut c_out, 0, dev);
+            if r_c != 0 || c_out.is_null() {
+                return Err(format!("CU_CTX_CREATE_ERR_{}", r_c));
+            }
+            c_out
+        };
+
+        let mut c_ptx = Vec::with_capacity(ptx_source.len() + 1);
+        c_ptx.extend_from_slice(ptx_source.as_bytes());
+        c_ptx.push(0u8);
+        let mut h_mod: *mut c_void = ptr::null_mut();
+        let r_m = fn_mod_load(&mut h_mod, c_ptx.as_ptr() as *const c_void);
+        if r_m != 0 || h_mod.is_null() {
+            return Err(format!("CU_MODULE_LOAD_PTX_ERR_{}", r_m));
+        }
+
+        let load_fn = |sym: &[u8]| -> Result<usize, String> {
+            let mut fp: *mut c_void = ptr::null_mut();
+            let rc = fn_mod_func(&mut fp, h_mod, sym.as_ptr());
+            if rc != 0 || fp.is_null() {
+                let s = String::from_utf8_lossy(sym);
+                Err(format!("CU_GET_FUNC_ERR_{}_{}", rc, s.trim_end_matches('\0')))
+            } else {
+                Ok(fp as usize)
+            }
+        };
+
+        let fn_embed_fwd = load_fn(b"sh_xi_v7400_embed_fwd_f32\0")?;
+        let fn_embed_bwd = load_fn(b"sh_xi_v7400_embed_bwd_atomic_f32\0")?;
+        let fn_gemm_nt = load_fn(b"sh_xi_v7400_gemm_nt_f32\0")?;
+        let fn_gemm_nn = load_fn(b"sh_xi_v7400_gemm_nn_f32\0")?;
+        let fn_gemm_tn = load_fn(b"sh_xi_v7400_gemm_tn_f32\0")?;
+        let fn_colsum_bias = load_fn(b"sh_xi_v7400_colsum_bias_bwd_f32\0")?;
+        let fn_swiglu_fwd = load_fn(b"sh_xi_v7400_swiglu_fwd_f32\0")?;
+        let fn_swiglu_bwd = load_fn(b"sh_xi_v7400_swiglu_bwd_f32\0")?;
+        let fn_masked_ce = load_fn(b"sh_xi_v7400_masked_ce_fwd_bwd_f32\0")?;
+        let fn_grad_norm_sq = load_fn(b"sh_xi_v7400_grad_norm_sq_f32\0")?;
+        let fn_adamw_step = load_fn(b"sh_xi_v7400_adamw_fp32_step\0")?;
+        let fn_add_inplace = load_fn(b"sh_xi_v7400_add_inplace_f32\0")?;
+        let fn_rmsnorm_fwd = load_fn(b"sh_xi_v7400_rmsnorm_fwd_f32\0")?;
+        let fn_rmsnorm_bwd = load_fn(b"sh_xi_v7400_rmsnorm_bwd_f32\0")?;
+        let fn_mamba3_fwd = load_fn(b"sh_xi_v7400_mamba3_fwd_f32\0")?;
+        let fn_mamba3_bwd = load_fn(b"sh_xi_v7400_mamba3_bwd_f32\0")?;
+        let fn_rope_inplace = load_fn(b"sh_xi_v7400_rope_inplace_f32\0")?;
+        let fn_gqa_fwd = load_fn(b"sh_xi_v7400_causal_gqa_fwd_f32\0")?;
+        let fn_gqa_bwd_dq = load_fn(b"sh_xi_v7400_causal_gqa_bwd_dq_f32\0")?;
+        let fn_gqa_bwd_dkv = load_fn(b"sh_xi_v7400_causal_gqa_bwd_dkv_f32\0")?;
+        let fn_concat_s0_d1 = load_fn(b"sh_xi_v7400_concat_s0_d1_f32\0")?;
+        let fn_split_dh_s0_d1 = load_fn(b"sh_xi_v7400_split_dh_s0_d1_f32\0")?;
+        let fn_moe_fwd = load_fn(b"sh_xi_v7400_moe_top2_fwd_f32\0")?;
+        let fn_moe_bwd = load_fn(b"sh_xi_v7400_moe_top2_bwd_f32\0")?;
+
+        let mut total_alloc_bytes: u64 = 0;
+        let mut alloc_zero = |elems: usize| -> Result<u64, String> {
+            let n_el = elems.max(16);
+            let bytes = n_el * 4;
+            let mut dptr: u64 = 0;
+            let rc = fn_alloc(&mut dptr, bytes);
+            if rc != 0 || dptr == 0 {
+                return Err(format!("CU_MEM_ALLOC_ERR_{}_BYTES_{}", rc, bytes));
+            }
+            let _ = fn_memset(dptr, 0u32, n_el);
+            total_alloc_bytes += bytes as u64;
+            Ok(dptr)
+        };
+
+        let p_elems = total_params.max(64);
+        let m_elems = max_tokens_m.max(16);
+        let v_elems = vocab_v.max(64);
+        let d_cap = max_hidden_d.max(768);
+        let ws_floats = m_elems * d_cap;
+        // 8 layers max * 12 * M * D_cap saved activation slab in GDDR6 VRAM
+        let saved_acts_floats = 8 * 12 * ws_floats;
+
+        let d_params = alloc_zero(p_elems)?;
+        let d_grads = alloc_zero(p_elems)?;
+        let d_adam_m = alloc_zero(p_elems)?;
+        let d_adam_v = alloc_zero(p_elems)?;
+        let d_norm_sq = alloc_zero(16)?;
+        let d_exp_counts = alloc_zero(32)?;
+        let d_tok_ids = alloc_zero(m_elems)?;
+        let d_targets = alloc_zero(m_elems)?;
+        let d_mask = alloc_zero(m_elems)?;
+        let d_losses = alloc_zero(m_elems)?;
+        let d_logits = alloc_zero(m_elems * v_elems)?;
+        let d_dlogits = alloc_zero(m_elems * v_elems)?;
+        let d_saved_acts = alloc_zero(saved_acts_floats)?;
+
+        let mut d_ws = [0u64; STAGE_B_WS_SLOTS];
+        for slot in d_ws.iter_mut() {
+            *slot = alloc_zero(ws_floats)?;
+        }
+
+        let info = StageBCudaInfo {
+            device_name: reuse_name.clone(),
+            sm_count: reuse_sm,
+            cuda_cores: reuse_cores,
+            total_vram_bytes: reuse_vram,
+            allocated_arena_bytes: total_alloc_bytes,
+            total_params: p_elems,
+            max_tokens_m: m_elems,
+            vocab_v: v_elems,
+        };
+
+        *guard = Some(StageBCudaArena {
+            h_cuda: h_cuda as usize,
+            ctx: ctx_ptr as usize,
+            h_mod: h_mod as usize,
+            fn_embed_fwd,
+            fn_embed_bwd,
+            fn_gemm_nt,
+            fn_gemm_nn,
+            fn_gemm_tn,
+            fn_colsum_bias,
+            fn_swiglu_fwd,
+            fn_swiglu_bwd,
+            fn_masked_ce,
+            fn_grad_norm_sq,
+            fn_adamw_step,
+            fn_add_inplace,
+            fn_rmsnorm_fwd,
+            fn_rmsnorm_bwd,
+            fn_mamba3_fwd,
+            fn_mamba3_bwd,
+            fn_rope_inplace,
+            fn_gqa_fwd,
+            fn_gqa_bwd_dq,
+            fn_gqa_bwd_dkv,
+            fn_concat_s0_d1,
+            fn_split_dh_s0_d1,
+            fn_moe_fwd,
+            fn_moe_bwd,
+            d_params,
+            d_grads,
+            d_adam_m,
+            d_adam_v,
+            d_norm_sq,
+            d_exp_counts,
+            d_tok_ids,
+            d_targets,
+            d_mask,
+            d_losses,
+            d_logits,
+            d_dlogits,
+            d_saved_acts,
+            saved_acts_floats,
+            d_ws,
+            ws_floats,
+            total_params: p_elems,
+            max_tokens_m: m_elems,
+            vocab_v: v_elems,
+            device_name: reuse_name,
+            sm_count: reuse_sm,
+            cuda_cores: reuse_cores,
+            total_vram_bytes: reuse_vram,
+        });
+
+        Ok(info)
+    }
+}
+
+fn with_stage_b_arena<F, R>(op: F) -> Result<R, String>
+where
+    F: FnOnce(&StageBCudaArena) -> Result<R, String>,
+{
+    let _drv = match CUDA_DRIVER_MUTEX.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    let guard = match STAGE_B_CUDA_ARENA.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    let ar = guard.as_ref().ok_or_else(|| String::from("STAGE_B_ARENA_NOT_INITIALIZED"))?;
+    unsafe {
+        let p_set = GetProcAddress(ar.h_cuda as *mut c_void, b"cuCtxSetCurrent\0".as_ptr());
+        if p_set.is_null() {
+            return Err(String::from("MISSING_CU_CTX_SET"));
+        }
+        let fn_set: FnCuCtxSetCurrent = std::mem::transmute(p_set);
+        if fn_set(ar.ctx as *mut c_void) != 0 {
+            return Err(String::from("CU_CTX_SET_FAILED"));
+        }
+    }
+    op(ar)
+}
+
+fn stage_b_resolve_buf(ar: &StageBCudaArena, buf_id: usize) -> Result<(u64, usize), String> {
+    // buf_id: 0..STAGE_B_WS_SLOTS => d_ws[buf_id], 100 => d_logits, 101 => d_dlogits, 200 => d_saved_acts
+    if buf_id < STAGE_B_WS_SLOTS {
+        Ok((ar.d_ws[buf_id], ar.ws_floats))
+    } else if buf_id == 100 {
+        Ok((ar.d_logits, ar.max_tokens_m * ar.vocab_v))
+    } else if buf_id == 101 {
+        Ok((ar.d_dlogits, ar.max_tokens_m * ar.vocab_v))
+    } else if buf_id == 200 {
+        Ok((ar.d_saved_acts, ar.saved_acts_floats))
+    } else {
+        Err(format!("INVALID_STAGE_B_BUF_ID_{}", buf_id))
+    }
+}
+
+pub fn stage_b_cuda_sync() -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let p_sync = GetProcAddress(ar.h_cuda as *mut c_void, b"cuCtxSynchronize\0".as_ptr());
+        if p_sync.is_null() {
+            return Ok(());
+        }
+        let fn_sync: unsafe extern "system" fn() -> i32 = std::mem::transmute(p_sync);
+        let rc = fn_sync();
+        if rc == 0 { Ok(()) } else { Err(format!("CU_SYNC_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_memcpy_dtod(
+    dst_buf_id: usize,
+    dst_elem_off: usize,
+    src_buf_id: usize,
+    src_elem_off: usize,
+    elems: usize,
+) -> Result<(), String> {
+    if elems == 0 {
+        return Ok(());
+    }
+    with_stage_b_arena(|ar| unsafe {
+        let (d_dst_base, dst_cap) = stage_b_resolve_buf(ar, dst_buf_id)?;
+        let (d_src_base, src_cap) = stage_b_resolve_buf(ar, src_buf_id)?;
+        if dst_elem_off + elems > dst_cap || src_elem_off + elems > src_cap {
+            return Err(String::from("DTOD_MEMCPY_OOB"));
+        }
+        let p_dtod = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyDtoD_v2\0".as_ptr());
+        let fn_dtod: FnCuMemcpyDtoDV2 = std::mem::transmute(p_dtod);
+        let rc = fn_dtod(
+            d_dst_base + (dst_elem_off as u64) * 4,
+            d_src_base + (src_elem_off as u64) * 4,
+            elems * 4,
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("DTOD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_rmsnorm_fwd(
+    x_buf_id: usize,
+    x_elem_off: usize,
+    param_gamma_off: usize,
+    out_buf_id: usize,
+    out_elem_off: usize,
+    inv_rms_buf_id: usize,
+    inv_rms_elem_off: usize,
+    m: usize,
+    d: usize,
+    ldx: usize,
+    x_col_off: usize,
+    out_scale: f32,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (bx, _) = stage_b_resolve_buf(ar, x_buf_id)?;
+        let (bo, _) = stage_b_resolve_buf(ar, out_buf_id)?;
+        let (bi, _) = stage_b_resolve_buf(ar, inv_rms_buf_id)?;
+        let mut d_x = bx + (x_elem_off as u64) * 4;
+        let mut d_g = ar.d_params + (param_gamma_off as u64) * 4;
+        let mut d_o = bo + (out_elem_off as u64) * 4;
+        let mut d_ir = bi + (inv_rms_elem_off as u64) * 4;
+        let mut d_u32 = d as u32;
+        let mut ldx_u32 = ldx as u32;
+        let mut xco_u32 = x_col_off as u32;
+        let mut osc = out_scale;
+
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let mut args: [*mut c_void; 8] = [
+            (&mut d_x as *mut u64) as *mut c_void,
+            (&mut d_g as *mut u64) as *mut c_void,
+            (&mut d_o as *mut u64) as *mut c_void,
+            (&mut d_ir as *mut u64) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+            (&mut ldx_u32 as *mut u32) as *mut c_void,
+            (&mut xco_u32 as *mut u32) as *mut c_void,
+            (&mut osc as *mut f32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_rmsnorm_fwd as *mut c_void,
+            m as u32, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("RMSNORM_FWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_rmsnorm_bwd(
+    dy_buf_id: usize,
+    dy_elem_off: usize,
+    x_buf_id: usize,
+    x_elem_off: usize,
+    inv_rms_buf_id: usize,
+    inv_rms_elem_off: usize,
+    param_gamma_off: usize,
+    dx_buf_id: usize,
+    dx_elem_off: usize,
+    grad_gamma_off: usize,
+    m: usize,
+    d: usize,
+    ldx: usize,
+    x_col_off: usize,
+    dy_scale: f32,
+    beta_dx: f32,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (bdy, _) = stage_b_resolve_buf(ar, dy_buf_id)?;
+        let (bx, _) = stage_b_resolve_buf(ar, x_buf_id)?;
+        let (bir, _) = stage_b_resolve_buf(ar, inv_rms_buf_id)?;
+        let (bdx, _) = stage_b_resolve_buf(ar, dx_buf_id)?;
+        let mut d_dy = bdy + (dy_elem_off as u64) * 4;
+        let mut d_x = bx + (x_elem_off as u64) * 4;
+        let mut d_ir = bir + (inv_rms_elem_off as u64) * 4;
+        let mut d_g = ar.d_params + (param_gamma_off as u64) * 4;
+        let mut d_dx = bdx + (dx_elem_off as u64) * 4;
+        let mut d_dg = ar.d_grads + (grad_gamma_off as u64) * 4;
+        let mut d_u32 = d as u32;
+        let mut ldx_u32 = ldx as u32;
+        let mut xco_u32 = x_col_off as u32;
+        let mut dys = dy_scale;
+        let mut bdx_f = beta_dx;
+
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let mut args: [*mut c_void; 11] = [
+            (&mut d_dy as *mut u64) as *mut c_void,
+            (&mut d_x as *mut u64) as *mut c_void,
+            (&mut d_ir as *mut u64) as *mut c_void,
+            (&mut d_g as *mut u64) as *mut c_void,
+            (&mut d_dx as *mut u64) as *mut c_void,
+            (&mut d_dg as *mut u64) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+            (&mut ldx_u32 as *mut u32) as *mut c_void,
+            (&mut xco_u32 as *mut u32) as *mut c_void,
+            (&mut dys as *mut f32) as *mut c_void,
+            (&mut bdx_f as *mut f32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_rmsnorm_bwd as *mut c_void,
+            m as u32, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("RMSNORM_BWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_mamba3_fwd(
+    u_buf_id: usize,
+    u_off: usize,
+    dt_buf_id: usize,
+    dt_off: usize,
+    param_bdecay_off: usize,
+    alpha_buf_id: usize,
+    alpha_off: usize,
+    states_buf_id: usize,
+    states_off: usize,
+    b: usize,
+    t: usize,
+    d: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (bu, _) = stage_b_resolve_buf(ar, u_buf_id)?;
+        let (bdt, _) = stage_b_resolve_buf(ar, dt_buf_id)?;
+        let (bal, _) = stage_b_resolve_buf(ar, alpha_buf_id)?;
+        let (bst, _) = stage_b_resolve_buf(ar, states_buf_id)?;
+        let mut d_u = bu + (u_off as u64) * 4;
+        let mut d_dt = bdt + (dt_off as u64) * 4;
+        let mut d_bd = ar.d_params + (param_bdecay_off as u64) * 4;
+        let mut d_al = bal + (alpha_off as u64) * 4;
+        let mut d_st = bst + (states_off as u64) * 4;
+        let mut b_u32 = b as u32;
+        let mut t_u32 = t as u32;
+        let mut d_u32 = d as u32;
+
+        let total = (b * d) as u32;
+        let grid = (total + 255) / 256;
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let mut args: [*mut c_void; 8] = [
+            (&mut d_u as *mut u64) as *mut c_void,
+            (&mut d_dt as *mut u64) as *mut c_void,
+            (&mut d_bd as *mut u64) as *mut c_void,
+            (&mut d_al as *mut u64) as *mut c_void,
+            (&mut d_st as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_mamba3_fwd as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("MAMBA3_FWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_mamba3_bwd(
+    dstates_buf_id: usize,
+    dstates_off: usize,
+    u_buf_id: usize,
+    u_off: usize,
+    alpha_buf_id: usize,
+    alpha_off: usize,
+    states_buf_id: usize,
+    states_off: usize,
+    du_buf_id: usize,
+    du_off: usize,
+    ddt_buf_id: usize,
+    ddt_off: usize,
+    grad_bdecay_off: usize,
+    b: usize,
+    t: usize,
+    d: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (bds, _) = stage_b_resolve_buf(ar, dstates_buf_id)?;
+        let (bu, _) = stage_b_resolve_buf(ar, u_buf_id)?;
+        let (bal, _) = stage_b_resolve_buf(ar, alpha_buf_id)?;
+        let (bst, _) = stage_b_resolve_buf(ar, states_buf_id)?;
+        let (bdu, _) = stage_b_resolve_buf(ar, du_buf_id)?;
+        let (bddt, _) = stage_b_resolve_buf(ar, ddt_buf_id)?;
+        let mut d_ds = bds + (dstates_off as u64) * 4;
+        let mut d_u = bu + (u_off as u64) * 4;
+        let mut d_al = bal + (alpha_off as u64) * 4;
+        let mut d_st = bst + (states_off as u64) * 4;
+        let mut d_du = bdu + (du_off as u64) * 4;
+        let mut d_ddt = bddt + (ddt_off as u64) * 4;
+        let mut d_dbd = ar.d_grads + (grad_bdecay_off as u64) * 4;
+        let mut b_u32 = b as u32;
+        let mut t_u32 = t as u32;
+        let mut d_u32 = d as u32;
+
+        let total = (b * d) as u32;
+        let grid = (total + 255) / 256;
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let mut args: [*mut c_void; 10] = [
+            (&mut d_ds as *mut u64) as *mut c_void,
+            (&mut d_u as *mut u64) as *mut c_void,
+            (&mut d_al as *mut u64) as *mut c_void,
+            (&mut d_st as *mut u64) as *mut c_void,
+            (&mut d_du as *mut u64) as *mut c_void,
+            (&mut d_ddt as *mut u64) as *mut c_void,
+            (&mut d_dbd as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_mamba3_bwd as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("MAMBA3_BWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_rope_inplace(
+    buf_id: usize,
+    elem_off: usize,
+    m: usize,
+    seq_t: usize,
+    n_heads: usize,
+    head_dim: usize,
+    dir_sign: f32,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (bb, _) = stage_b_resolve_buf(ar, buf_id)?;
+        let mut d_b = bb + (elem_off as u64) * 4;
+        let mut t_u32 = seq_t as u32;
+        let mut nh_u32 = n_heads as u32;
+        let mut hd_u32 = head_dim as u32;
+        let mut ds = dir_sign;
+        let total_pairs = (m * n_heads * (head_dim / 2)) as u32;
+        let mut tp_u32 = total_pairs;
+        let grid = (total_pairs + 255) / 256;
+
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let mut args: [*mut c_void; 6] = [
+            (&mut d_b as *mut u64) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut nh_u32 as *mut u32) as *mut c_void,
+            (&mut hd_u32 as *mut u32) as *mut c_void,
+            (&mut ds as *mut f32) as *mut c_void,
+            (&mut tp_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_rope_inplace as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("ROPE_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_causal_gqa_fwd(
+    q_buf_id: usize,
+    q_off: usize,
+    k_buf_id: usize,
+    k_off: usize,
+    v_buf_id: usize,
+    v_off: usize,
+    out_buf_id: usize,
+    out_off: usize,
+    lse_buf_id: usize,
+    lse_off: usize,
+    b: usize,
+    t: usize,
+    qh: usize,
+    kvh: usize,
+    hd: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (bq, _) = stage_b_resolve_buf(ar, q_buf_id)?;
+        let (bk, _) = stage_b_resolve_buf(ar, k_buf_id)?;
+        let (bv, _) = stage_b_resolve_buf(ar, v_buf_id)?;
+        let (bo, _) = stage_b_resolve_buf(ar, out_buf_id)?;
+        let (bl, _) = stage_b_resolve_buf(ar, lse_buf_id)?;
+        let mut d_q = bq + (q_off as u64) * 4;
+        let mut d_k = bk + (k_off as u64) * 4;
+        let mut d_v = bv + (v_off as u64) * 4;
+        let mut d_o = bo + (out_off as u64) * 4;
+        let mut d_l = bl + (lse_off as u64) * 4;
+        let mut b_u32 = b as u32;
+        let mut t_u32 = t as u32;
+        let mut qh_u32 = qh as u32;
+        let mut kvh_u32 = kvh as u32;
+        let mut hd_u32 = hd as u32;
+        let mut scale = 1.0_f32 / (hd as f32).sqrt();
+
+        let total = (b * t * qh) as u32;
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let mut args: [*mut c_void; 11] = [
+            (&mut d_q as *mut u64) as *mut c_void,
+            (&mut d_k as *mut u64) as *mut c_void,
+            (&mut d_v as *mut u64) as *mut c_void,
+            (&mut d_o as *mut u64) as *mut c_void,
+            (&mut d_l as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut qh_u32 as *mut u32) as *mut c_void,
+            (&mut kvh_u32 as *mut u32) as *mut c_void,
+            (&mut hd_u32 as *mut u32) as *mut c_void,
+            (&mut scale as *mut f32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_gqa_fwd as *mut c_void,
+            total, 1, 1,
+            64, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("GQA_FWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_causal_gqa_bwd(
+    dout_buf_id: usize,
+    dout_off: usize,
+    out_buf_id: usize,
+    out_off: usize,
+    q_buf_id: usize,
+    q_off: usize,
+    k_buf_id: usize,
+    k_off: usize,
+    v_buf_id: usize,
+    v_off: usize,
+    lse_buf_id: usize,
+    lse_off: usize,
+    dq_buf_id: usize,
+    dq_off: usize,
+    dk_buf_id: usize,
+    dk_off: usize,
+    dv_buf_id: usize,
+    dv_off: usize,
+    delta_scratch_buf_id: usize,
+    b: usize,
+    t: usize,
+    qh: usize,
+    kvh: usize,
+    hd: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (bdo, _) = stage_b_resolve_buf(ar, dout_buf_id)?;
+        let (bo, _) = stage_b_resolve_buf(ar, out_buf_id)?;
+        let (bq, _) = stage_b_resolve_buf(ar, q_buf_id)?;
+        let (bk, _) = stage_b_resolve_buf(ar, k_buf_id)?;
+        let (bv, _) = stage_b_resolve_buf(ar, v_buf_id)?;
+        let (bl, _) = stage_b_resolve_buf(ar, lse_buf_id)?;
+        let (bdq, _) = stage_b_resolve_buf(ar, dq_buf_id)?;
+        let (bdk, _) = stage_b_resolve_buf(ar, dk_buf_id)?;
+        let (bdv, _) = stage_b_resolve_buf(ar, dv_buf_id)?;
+        let (bdel, _) = stage_b_resolve_buf(ar, delta_scratch_buf_id)?;
+
+        let mut d_do = bdo + (dout_off as u64) * 4;
+        let mut d_o = bo + (out_off as u64) * 4;
+        let mut d_q = bq + (q_off as u64) * 4;
+        let mut d_k = bk + (k_off as u64) * 4;
+        let mut d_v = bv + (v_off as u64) * 4;
+        let mut d_l = bl + (lse_off as u64) * 4;
+        let mut d_dq = bdq + (dq_off as u64) * 4;
+        let mut d_dk = bdk + (dk_off as u64) * 4;
+        let mut d_dv = bdv + (dv_off as u64) * 4;
+        let mut d_del = bdel;
+
+        let mut b_u32 = b as u32;
+        let mut t_u32 = t as u32;
+        let mut qh_u32 = qh as u32;
+        let mut kvh_u32 = kvh as u32;
+        let mut hd_u32 = hd as u32;
+        let mut scale = 1.0_f32 / (hd as f32).sqrt();
+
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+
+        let total_q = (b * t * qh) as u32;
+        let mut args_dq: [*mut c_void; 14] = [
+            (&mut d_do as *mut u64) as *mut c_void,
+            (&mut d_o as *mut u64) as *mut c_void,
+            (&mut d_q as *mut u64) as *mut c_void,
+            (&mut d_k as *mut u64) as *mut c_void,
+            (&mut d_v as *mut u64) as *mut c_void,
+            (&mut d_l as *mut u64) as *mut c_void,
+            (&mut d_dq as *mut u64) as *mut c_void,
+            (&mut d_del as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut qh_u32 as *mut u32) as *mut c_void,
+            (&mut kvh_u32 as *mut u32) as *mut c_void,
+            (&mut hd_u32 as *mut u32) as *mut c_void,
+            (&mut scale as *mut f32) as *mut c_void,
+        ];
+        let rc1 = fn_launch(
+            ar.fn_gqa_bwd_dq as *mut c_void,
+            total_q, 1, 1,
+            64, 1, 1,
+            0, ptr::null_mut(),
+            args_dq.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc1 != 0 {
+            return Err(format!("GQA_BWD_DQ_ERR_{}", rc1));
+        }
+
+        let total_kv = (b * t * kvh) as u32;
+        let mut args_dkv: [*mut c_void; 14] = [
+            (&mut d_do as *mut u64) as *mut c_void,
+            (&mut d_q as *mut u64) as *mut c_void,
+            (&mut d_k as *mut u64) as *mut c_void,
+            (&mut d_v as *mut u64) as *mut c_void,
+            (&mut d_l as *mut u64) as *mut c_void,
+            (&mut d_del as *mut u64) as *mut c_void,
+            (&mut d_dk as *mut u64) as *mut c_void,
+            (&mut d_dv as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut qh_u32 as *mut u32) as *mut c_void,
+            (&mut kvh_u32 as *mut u32) as *mut c_void,
+            (&mut hd_u32 as *mut u32) as *mut c_void,
+            (&mut scale as *mut f32) as *mut c_void,
+        ];
+        let rc2 = fn_launch(
+            ar.fn_gqa_bwd_dkv as *mut c_void,
+            total_kv, 1, 1,
+            64, 1, 1,
+            0, ptr::null_mut(),
+            args_dkv.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc2 != 0 {
+            return Err(format!("GQA_BWD_DKV_ERR_{}", rc2));
+        }
+        Ok(())
+    })
+}
+
+pub fn stage_b_cuda_zero_buf(buf_id: usize, elem_off: usize, elems: usize) -> Result<(), String> {
+    if elems == 0 {
+        return Ok(());
+    }
+    with_stage_b_arena(|ar| unsafe {
+        let (base, cap) = stage_b_resolve_buf(ar, buf_id)?;
+        if elem_off + elems > cap {
+            return Err(String::from("ZERO_BUF_OOB"));
+        }
+        let p_ms = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemsetD32_v2\0".as_ptr());
+        let fn_ms: FnCuMemsetD32V2 = std::mem::transmute(p_ms);
+        let rc = fn_ms(base + (elem_off as u64) * 4, 0u32, elems);
+        if rc == 0 { Ok(()) } else { Err(format!("ZERO_BUF_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_concat_s0_d1(
+    s0_buf_id: usize,
+    s0_off: usize,
+    d1_buf_id: usize,
+    d1_off: usize,
+    out_buf_id: usize,
+    out_off: usize,
+    m: usize,
+    d0: usize,
+    d: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (bs0, _) = stage_b_resolve_buf(ar, s0_buf_id)?;
+        let (bd1, _) = stage_b_resolve_buf(ar, d1_buf_id)?;
+        let (bo, _) = stage_b_resolve_buf(ar, out_buf_id)?;
+        let mut d_s0 = bs0 + (s0_off as u64) * 4;
+        let mut d_d1 = bd1 + (d1_off as u64) * 4;
+        let mut d_o = bo + (out_off as u64) * 4;
+        let mut m_u32 = m as u32;
+        let mut d0_u32 = d0 as u32;
+        let mut d_u32 = d as u32;
+        let total = (m * d) as u32;
+        let grid = (total + 255) / 256;
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let mut args: [*mut c_void; 6] = [
+            (&mut d_s0 as *mut u64) as *mut c_void,
+            (&mut d_d1 as *mut u64) as *mut c_void,
+            (&mut d_o as *mut u64) as *mut c_void,
+            (&mut m_u32 as *mut u32) as *mut c_void,
+            (&mut d0_u32 as *mut u32) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_concat_s0_d1 as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("CONCAT_S0_D1_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_split_dh_s0_d1(
+    dhs1_buf_id: usize,
+    dhs1_off: usize,
+    dhs0_only_buf_id: usize,
+    dhs0_only_off: usize,
+    out_s0_buf_id: usize,
+    out_s0_off: usize,
+    out_d1_buf_id: usize,
+    out_d1_off: usize,
+    m: usize,
+    d0: usize,
+    d: usize,
+    has_s0: bool,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (b1, _) = stage_b_resolve_buf(ar, dhs1_buf_id)?;
+        let (b0, _) = stage_b_resolve_buf(ar, dhs0_only_buf_id)?;
+        let (bos0, _) = stage_b_resolve_buf(ar, out_s0_buf_id)?;
+        let (bod1, _) = stage_b_resolve_buf(ar, out_d1_buf_id)?;
+        let mut d_1 = b1 + (dhs1_off as u64) * 4;
+        let mut d_0 = b0 + (dhs0_only_off as u64) * 4;
+        let mut d_os0 = bos0 + (out_s0_off as u64) * 4;
+        let mut d_od1 = bod1 + (out_d1_off as u64) * 4;
+        let mut m_u32 = m as u32;
+        let mut d0_u32 = d0 as u32;
+        let mut d_u32 = d as u32;
+        let mut hs_u32 = if has_s0 { 1u32 } else { 0u32 };
+        let total = (m * d) as u32;
+        let grid = (total + 255) / 256;
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let mut args: [*mut c_void; 8] = [
+            (&mut d_1 as *mut u64) as *mut c_void,
+            (&mut d_0 as *mut u64) as *mut c_void,
+            (&mut d_os0 as *mut u64) as *mut c_void,
+            (&mut d_od1 as *mut u64) as *mut c_void,
+            (&mut m_u32 as *mut u32) as *mut c_void,
+            (&mut d0_u32 as *mut u32) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+            (&mut hs_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_split_dh_s0_d1 as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("SPLIT_DH_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_moe_top2_fwd(
+    hs1_buf_id: usize,
+    hs1_off: usize,
+    w_router_off: usize,
+    b_router_off: usize,
+    experts_base_off: usize,
+    hs2_buf_id: usize,
+    hs2_off: usize,
+    saved_y1_buf_id: usize,
+    saved_y1_off: usize,
+    saved_y2_buf_id: usize,
+    saved_y2_off: usize,
+    saved_meta_buf_id: usize,
+    saved_meta_off: usize,
+    m: usize,
+    d: usize,
+    ne: usize,
+    ed: usize,
+    alpha_moe: f32,
+) -> Result<Vec<u32>, String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (bh1, _) = stage_b_resolve_buf(ar, hs1_buf_id)?;
+        let (bh2, _) = stage_b_resolve_buf(ar, hs2_buf_id)?;
+        let (by1, _) = stage_b_resolve_buf(ar, saved_y1_buf_id)?;
+        let (by2, _) = stage_b_resolve_buf(ar, saved_y2_buf_id)?;
+        let (bmt, _) = stage_b_resolve_buf(ar, saved_meta_buf_id)?;
+
+        let p_ms = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemsetD32_v2\0".as_ptr());
+        let p_dtoh = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyDtoH_v2\0".as_ptr());
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_ms: FnCuMemsetD32V2 = std::mem::transmute(p_ms);
+        let fn_dtoh: FnCuMemcpyDtoHV2 = std::mem::transmute(p_dtoh);
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+
+        let _ = fn_ms(ar.d_exp_counts, 0u32, ne.max(16));
+
+        let mut d_h1 = bh1 + (hs1_off as u64) * 4;
+        let mut d_wr = ar.d_params + (w_router_off as u64) * 4;
+        let mut d_br = ar.d_params + (b_router_off as u64) * 4;
+        let mut d_ex = ar.d_params + (experts_base_off as u64) * 4;
+        let mut d_h2 = bh2 + (hs2_off as u64) * 4;
+        let mut d_y1 = by1 + (saved_y1_off as u64) * 4;
+        let mut d_y2 = by2 + (saved_y2_off as u64) * 4;
+        let mut d_mt = bmt + (saved_meta_off as u64) * 4;
+        let mut d_cnt = ar.d_exp_counts;
+        let mut d_u32 = d as u32;
+        let mut ne_u32 = ne as u32;
+        let mut ed_u32 = ed as u32;
+        let mut al = alpha_moe;
+
+        let mut args: [*mut c_void; 13] = [
+            (&mut d_h1 as *mut u64) as *mut c_void,
+            (&mut d_wr as *mut u64) as *mut c_void,
+            (&mut d_br as *mut u64) as *mut c_void,
+            (&mut d_ex as *mut u64) as *mut c_void,
+            (&mut d_h2 as *mut u64) as *mut c_void,
+            (&mut d_y1 as *mut u64) as *mut c_void,
+            (&mut d_y2 as *mut u64) as *mut c_void,
+            (&mut d_mt as *mut u64) as *mut c_void,
+            (&mut d_cnt as *mut u64) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+            (&mut ne_u32 as *mut u32) as *mut c_void,
+            (&mut ed_u32 as *mut u32) as *mut c_void,
+            (&mut al as *mut f32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_moe_fwd as *mut c_void,
+            m as u32, 1, 1,
+            64, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc != 0 {
+            return Err(format!("MOE_FWD_ERR_{}", rc));
+        }
+        let mut cnts = vec![0u32; ne.max(1)];
+        let _ = fn_dtoh(cnts.as_mut_ptr() as *mut c_void, ar.d_exp_counts, ne * 4);
+        Ok(cnts)
+    })
+}
+
+pub fn stage_b_cuda_moe_top2_bwd(
+    dhs2_buf_id: usize,
+    dhs2_off: usize,
+    hs1_buf_id: usize,
+    hs1_off: usize,
+    saved_y1_buf_id: usize,
+    saved_y1_off: usize,
+    saved_y2_buf_id: usize,
+    saved_y2_off: usize,
+    saved_meta_buf_id: usize,
+    saved_meta_off: usize,
+    w_router_off: usize,
+    b_router_off: usize,
+    experts_base_off: usize,
+    dhs1_inout_buf_id: usize,
+    dhs1_inout_off: usize,
+    m: usize,
+    d: usize,
+    ne: usize,
+    ed: usize,
+    alpha_moe: f32,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (bdh2, _) = stage_b_resolve_buf(ar, dhs2_buf_id)?;
+        let (bh1, _) = stage_b_resolve_buf(ar, hs1_buf_id)?;
+        let (by1, _) = stage_b_resolve_buf(ar, saved_y1_buf_id)?;
+        let (by2, _) = stage_b_resolve_buf(ar, saved_y2_buf_id)?;
+        let (bmt, _) = stage_b_resolve_buf(ar, saved_meta_buf_id)?;
+        let (bdh1, _) = stage_b_resolve_buf(ar, dhs1_inout_buf_id)?;
+
+        let mut d_dh2 = bdh2 + (dhs2_off as u64) * 4;
+        let mut d_h1 = bh1 + (hs1_off as u64) * 4;
+        let mut d_y1 = by1 + (saved_y1_off as u64) * 4;
+        let mut d_y2 = by2 + (saved_y2_off as u64) * 4;
+        let mut d_mt = bmt + (saved_meta_off as u64) * 4;
+        let mut d_wr = ar.d_params + (w_router_off as u64) * 4;
+        let mut d_ex = ar.d_params + (experts_base_off as u64) * 4;
+        let mut d_dh1 = bdh1 + (dhs1_inout_off as u64) * 4;
+        let mut d_dwr = ar.d_grads + (w_router_off as u64) * 4;
+        let mut d_dbr = ar.d_grads + (b_router_off as u64) * 4;
+        let mut d_dex = ar.d_grads + (experts_base_off as u64) * 4;
+        let mut d_u32 = d as u32;
+        let mut ne_u32 = ne as u32;
+        let mut ed_u32 = ed as u32;
+        let mut al = alpha_moe;
+
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let mut args: [*mut c_void; 15] = [
+            (&mut d_dh2 as *mut u64) as *mut c_void,
+            (&mut d_h1 as *mut u64) as *mut c_void,
+            (&mut d_y1 as *mut u64) as *mut c_void,
+            (&mut d_y2 as *mut u64) as *mut c_void,
+            (&mut d_mt as *mut u64) as *mut c_void,
+            (&mut d_wr as *mut u64) as *mut c_void,
+            (&mut d_ex as *mut u64) as *mut c_void,
+            (&mut d_dh1 as *mut u64) as *mut c_void,
+            (&mut d_dwr as *mut u64) as *mut c_void,
+            (&mut d_dbr as *mut u64) as *mut c_void,
+            (&mut d_dex as *mut u64) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+            (&mut ne_u32 as *mut u32) as *mut c_void,
+            (&mut ed_u32 as *mut u32) as *mut c_void,
+            (&mut al as *mut f32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_moe_bwd as *mut c_void,
+            m as u32, 1, 1,
+            64, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("MOE_BWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_swiglu_fwd_ex(
+    gate_buf_id: usize,
+    gate_off: usize,
+    up_buf_id: usize,
+    up_off: usize,
+    out_buf_id: usize,
+    out_off: usize,
+    count: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (bg, _) = stage_b_resolve_buf(ar, gate_buf_id)?;
+        let (bu, _) = stage_b_resolve_buf(ar, up_buf_id)?;
+        let (bo, _) = stage_b_resolve_buf(ar, out_buf_id)?;
+        let mut d_g = bg + (gate_off as u64) * 4;
+        let mut d_u = bu + (up_off as u64) * 4;
+        let mut d_o = bo + (out_off as u64) * 4;
+        let mut c_u32 = count as u32;
+        let grid = (c_u32 + 255) / 256;
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let mut args: [*mut c_void; 4] = [
+            (&mut d_g as *mut u64) as *mut c_void,
+            (&mut d_u as *mut u64) as *mut c_void,
+            (&mut d_o as *mut u64) as *mut c_void,
+            (&mut c_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_swiglu_fwd as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("SWIGLU_FWD_EX_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_swiglu_bwd_ex(
+    dy_buf_id: usize,
+    dy_off: usize,
+    gate_buf_id: usize,
+    gate_off: usize,
+    up_buf_id: usize,
+    up_off: usize,
+    dgate_buf_id: usize,
+    dgate_off: usize,
+    dup_buf_id: usize,
+    dup_off: usize,
+    count: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (bdy, _) = stage_b_resolve_buf(ar, dy_buf_id)?;
+        let (bg, _) = stage_b_resolve_buf(ar, gate_buf_id)?;
+        let (bu, _) = stage_b_resolve_buf(ar, up_buf_id)?;
+        let (bdg, _) = stage_b_resolve_buf(ar, dgate_buf_id)?;
+        let (bdu, _) = stage_b_resolve_buf(ar, dup_buf_id)?;
+        let mut d_dy = bdy + (dy_off as u64) * 4;
+        let mut d_g = bg + (gate_off as u64) * 4;
+        let mut d_u = bu + (up_off as u64) * 4;
+        let mut d_dg = bdg + (dgate_off as u64) * 4;
+        let mut d_du = bdu + (dup_off as u64) * 4;
+        let mut c_u32 = count as u32;
+        let grid = (c_u32 + 255) / 256;
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let mut args: [*mut c_void; 6] = [
+            (&mut d_dy as *mut u64) as *mut c_void,
+            (&mut d_g as *mut u64) as *mut c_void,
+            (&mut d_u as *mut u64) as *mut c_void,
+            (&mut d_dg as *mut u64) as *mut c_void,
+            (&mut d_du as *mut u64) as *mut c_void,
+            (&mut c_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_swiglu_bwd as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("SWIGLU_BWD_EX_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_upload_params(params: &Vec<f32>) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if params.len() > ar.total_params {
+            return Err(String::from("PARAMS_EXCEED_ARENA"));
+        }
+        let p_htod = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyHtoD_v2\0".as_ptr());
+        let fn_htod: FnCuMemcpyHtoDV2 = std::mem::transmute(p_htod);
+        let rc = fn_htod(ar.d_params, params.as_ptr() as *const c_void, params.len() * 4);
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(format!("HTOD_PARAMS_ERR_{}", rc))
+        }
+    })
+}
+
+pub fn stage_b_cuda_download_params(out_params: &mut Vec<f32>) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if out_params.len() > ar.total_params {
+            return Err(String::from("OUT_PARAMS_EXCEED_ARENA"));
+        }
+        let p_dtoh = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyDtoH_v2\0".as_ptr());
+        let fn_dtoh: FnCuMemcpyDtoHV2 = std::mem::transmute(p_dtoh);
+        let rc = fn_dtoh(out_params.as_mut_ptr() as *mut c_void, ar.d_params, out_params.len() * 4);
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(format!("DTOH_PARAMS_ERR_{}", rc))
+        }
+    })
+}
+
+pub fn stage_b_cuda_download_grads(out_grads: &mut Vec<f32>) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if out_grads.len() > ar.total_params {
+            return Err(String::from("OUT_GRADS_EXCEED_ARENA"));
+        }
+        let p_dtoh = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyDtoH_v2\0".as_ptr());
+        let fn_dtoh: FnCuMemcpyDtoHV2 = std::mem::transmute(p_dtoh);
+        let rc = fn_dtoh(out_grads.as_mut_ptr() as *mut c_void, ar.d_grads, out_grads.len() * 4);
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(format!("DTOH_GRADS_ERR_{}", rc))
+        }
+    })
+}
+
+pub fn stage_b_cuda_upload_grads(grads: &Vec<f32>) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if grads.len() > ar.total_params {
+            return Err(String::from("IN_GRADS_EXCEED_ARENA"));
+        }
+        let p_htod = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyHtoD_v2\0".as_ptr());
+        let fn_htod: FnCuMemcpyHtoDV2 = std::mem::transmute(p_htod);
+        let rc = fn_htod(ar.d_grads, grads.as_ptr() as *const c_void, grads.len() * 4);
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(format!("HTOD_GRADS_ERR_{}", rc))
+        }
+    })
+}
+
+pub fn stage_b_cuda_upload_param_range(
+    param_off: usize,
+    host_params: &Vec<f32>,
+    len: usize,
+) -> Result<(), String> {
+    if len == 0 {
+        return Ok(());
+    }
+    with_stage_b_arena(|ar| unsafe {
+        if param_off + len > ar.total_params || param_off + len > host_params.len() {
+            return Err(String::from("UPLOAD_PARAM_RANGE_OOB"));
+        }
+        let p_htod = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyHtoD_v2\0".as_ptr());
+        let fn_htod: FnCuMemcpyHtoDV2 = std::mem::transmute(p_htod);
+        let rc = fn_htod(
+            ar.d_params + (param_off as u64) * 4,
+            host_params.as_ptr().add(param_off) as *const c_void,
+            len * 4,
+        );
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(format!("HTOD_PARAM_RANGE_ERR_{}", rc))
+        }
+    })
+}
+
+pub fn stage_b_cuda_download_param_range(
+    param_off: usize,
+    host_params: &mut Vec<f32>,
+    len: usize,
+) -> Result<(), String> {
+    if len == 0 {
+        return Ok(());
+    }
+    with_stage_b_arena(|ar| unsafe {
+        if param_off + len > ar.total_params || param_off + len > host_params.len() {
+            return Err(String::from("DOWNLOAD_PARAM_RANGE_OOB"));
+        }
+        let p_dtoh = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyDtoH_v2\0".as_ptr());
+        let fn_dtoh: FnCuMemcpyDtoHV2 = std::mem::transmute(p_dtoh);
+        let rc = fn_dtoh(
+            host_params.as_mut_ptr().add(param_off) as *mut c_void,
+            ar.d_params + (param_off as u64) * 4,
+            len * 4,
+        );
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(format!("DTOH_PARAM_RANGE_ERR_{}", rc))
+        }
+    })
+}
+
+pub fn stage_b_cuda_accumulate_grad_local_slice(
+    grad_off: usize,
+    local_grads: &Vec<f32>,
+) -> Result<(), String> {
+    let len = local_grads.len();
+    if len == 0 {
+        return Ok(());
+    }
+    with_stage_b_arena(|ar| unsafe {
+        if grad_off + len > ar.total_params {
+            return Err(String::from("ACCUM_LOCAL_SLICE_OOB"));
+        }
+        let p_htod = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyHtoD_v2\0".as_ptr());
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_htod: FnCuMemcpyHtoDV2 = std::mem::transmute(p_htod);
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+
+        let chunk_cap = ar.ws_floats.max(1024);
+        let mut done: usize = 0;
+        while done < len {
+            let cur = (len - done).min(chunk_cap);
+            let mut d_src = ar.d_ws[STAGE_B_WS_SLOTS - 1];
+            let rc_cp = fn_htod(
+                d_src,
+                local_grads.as_ptr().add(done) as *const c_void,
+                cur * 4,
+            );
+            if rc_cp != 0 {
+                return Err(format!("ACCUM_LOCAL_HTOD_ERR_{}", rc_cp));
+            }
+            let mut d_dst = ar.d_grads + ((grad_off + done) as u64) * 4;
+            let mut c_u32 = cur as u32;
+            let block = 256u32;
+            let grid = (c_u32 + block - 1) / block;
+            let mut args: [*mut c_void; 3] = [
+                (&mut d_dst as *mut u64) as *mut c_void,
+                (&mut d_src as *mut u64) as *mut c_void,
+                (&mut c_u32 as *mut u32) as *mut c_void,
+            ];
+            let rc_k = fn_launch(
+                ar.fn_add_inplace as *mut c_void,
+                grid, 1, 1,
+                block, 1, 1,
+                0, ptr::null_mut(),
+                args.as_mut_ptr(), ptr::null_mut(),
+            );
+            if rc_k != 0 {
+                return Err(format!("ACCUM_LOCAL_LAUNCH_ERR_{}", rc_k));
+            }
+            done += cur;
+        }
+        Ok(())
+    })
+}
+
+pub fn stage_b_cuda_accumulate_grad_range(
+    grad_off: usize,
+    host_grads: &Vec<f32>,
+    len: usize,
+) -> Result<(), String> {
+    if len == 0 {
+        return Ok(());
+    }
+    with_stage_b_arena(|ar| unsafe {
+        if grad_off + len > ar.total_params || grad_off + len > host_grads.len() {
+            return Err(String::from("ACCUM_GRAD_RANGE_OOB"));
+        }
+        let p_htod = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyHtoD_v2\0".as_ptr());
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_htod: FnCuMemcpyHtoDV2 = std::mem::transmute(p_htod);
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+
+        // Stream in chunks of ws_floats via d_ws[11]
+        let chunk_cap = ar.ws_floats.max(1024);
+        let mut done: usize = 0;
+        while done < len {
+            let cur = (len - done).min(chunk_cap);
+            let mut d_src = ar.d_ws[STAGE_B_WS_SLOTS - 1];
+            let rc_cp = fn_htod(
+                d_src,
+                host_grads.as_ptr().add(grad_off + done) as *const c_void,
+                cur * 4,
+            );
+            if rc_cp != 0 {
+                return Err(format!("ACCUM_HTOD_ERR_{}", rc_cp));
+            }
+            let mut d_dst = ar.d_grads + ((grad_off + done) as u64) * 4;
+            let mut c_u32 = cur as u32;
+            let block = 256u32;
+            let grid = (c_u32 + block - 1) / block;
+            let mut args: [*mut c_void; 3] = [
+                (&mut d_dst as *mut u64) as *mut c_void,
+                (&mut d_src as *mut u64) as *mut c_void,
+                (&mut c_u32 as *mut u32) as *mut c_void,
+            ];
+            let rc_k = fn_launch(
+                ar.fn_add_inplace as *mut c_void,
+                grid, 1, 1,
+                block, 1, 1,
+                0, ptr::null_mut(),
+                args.as_mut_ptr(), ptr::null_mut(),
+            );
+            if rc_k != 0 {
+                return Err(format!("ACCUM_ADD_LAUNCH_ERR_{}", rc_k));
+            }
+            done += cur;
+        }
+        Ok(())
+    })
+}
+
+pub fn stage_b_cuda_zero_grads() -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let p_ms = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemsetD32_v2\0".as_ptr());
+        let fn_ms: FnCuMemsetD32V2 = std::mem::transmute(p_ms);
+        let rc = fn_ms(ar.d_grads, 0u32, ar.total_params);
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(format!("MEMSET_GRADS_ERR_{}", rc))
+        }
+    })
+}
+
+pub fn stage_b_cuda_upload_buf(buf_id: usize, src: &Vec<f32>) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (dptr, cap) = stage_b_resolve_buf(ar, buf_id)?;
+        if src.len() > cap {
+            return Err(format!("UPLOAD_BUF_OOB_{}_GT_{}", src.len(), cap));
+        }
+        let p_htod = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyHtoD_v2\0".as_ptr());
+        let fn_htod: FnCuMemcpyHtoDV2 = std::mem::transmute(p_htod);
+        let rc = fn_htod(dptr, src.as_ptr() as *const c_void, src.len() * 4);
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(format!("HTOD_BUF_ERR_{}", rc))
+        }
+    })
+}
+
+pub fn stage_b_cuda_download_buf(buf_id: usize, dst: &mut Vec<f32>) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (dptr, cap) = stage_b_resolve_buf(ar, buf_id)?;
+        if dst.len() > cap {
+            return Err(format!("DOWNLOAD_BUF_OOB_{}_GT_{}", dst.len(), cap));
+        }
+        let p_dtoh = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyDtoH_v2\0".as_ptr());
+        let fn_dtoh: FnCuMemcpyDtoHV2 = std::mem::transmute(p_dtoh);
+        let rc = fn_dtoh(dst.as_mut_ptr() as *mut c_void, dptr, dst.len() * 4);
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(format!("DTOH_BUF_ERR_{}", rc))
+        }
+    })
+}
+
+pub fn stage_b_cuda_embed_fwd(
+    tok_ids: &Vec<u32>,
+    param_emb_off: usize,
+    out_buf_id: usize,
+    m: usize,
+    d: usize,
+    v: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if m > ar.max_tokens_m || tok_ids.len() < m {
+            return Err(String::from("EMBED_FWD_M_OOB"));
+        }
+        let (mut d_out, cap) = stage_b_resolve_buf(ar, out_buf_id)?;
+        if m * d > cap {
+            return Err(String::from("EMBED_FWD_OUT_OOB"));
+        }
+        let p_htod = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyHtoD_v2\0".as_ptr());
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_htod: FnCuMemcpyHtoDV2 = std::mem::transmute(p_htod);
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+
+        let _ = fn_htod(ar.d_tok_ids, tok_ids.as_ptr() as *const c_void, m * 4);
+        let mut d_tok = ar.d_tok_ids;
+        let mut d_emb = ar.d_params + (param_emb_off as u64) * 4;
+        let mut m_u32 = m as u32;
+        let mut d_u32 = d as u32;
+        let mut v_u32 = v as u32;
+        let total = (m * d) as u32;
+        let block = 256u32;
+        let grid = (total + block - 1) / block;
+        let mut args: [*mut c_void; 6] = [
+            (&mut d_tok as *mut u64) as *mut c_void,
+            (&mut d_emb as *mut u64) as *mut c_void,
+            (&mut d_out as *mut u64) as *mut c_void,
+            (&mut m_u32 as *mut u32) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+            (&mut v_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_embed_fwd as *mut c_void,
+            grid, 1, 1,
+            block, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("LAUNCH_EMBED_FWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_embed_bwd(
+    tok_ids: &Vec<u32>,
+    dout_buf_id: usize,
+    grad_emb_off: usize,
+    m: usize,
+    d: usize,
+    v: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if m > ar.max_tokens_m || tok_ids.len() < m {
+            return Err(String::from("EMBED_BWD_M_OOB"));
+        }
+        let (mut d_dout, _) = stage_b_resolve_buf(ar, dout_buf_id)?;
+        let p_htod = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyHtoD_v2\0".as_ptr());
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_htod: FnCuMemcpyHtoDV2 = std::mem::transmute(p_htod);
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+
+        let _ = fn_htod(ar.d_tok_ids, tok_ids.as_ptr() as *const c_void, m * 4);
+        let mut d_tok = ar.d_tok_ids;
+        let mut d_demb = ar.d_grads + (grad_emb_off as u64) * 4;
+        let mut m_u32 = m as u32;
+        let mut d_u32 = d as u32;
+        let mut v_u32 = v as u32;
+        let total = (m * d) as u32;
+        let block = 256u32;
+        let grid = (total + block - 1) / block;
+        let mut args: [*mut c_void; 6] = [
+            (&mut d_tok as *mut u64) as *mut c_void,
+            (&mut d_dout as *mut u64) as *mut c_void,
+            (&mut d_demb as *mut u64) as *mut c_void,
+            (&mut m_u32 as *mut u32) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+            (&mut v_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_embed_bwd as *mut c_void,
+            grid, 1, 1,
+            block, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("LAUNCH_EMBED_BWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_gemm_nt(
+    a_buf_id: usize,
+    a_elem_off: usize,
+    param_b_off: usize,
+    param_bias_off: Option<usize>,
+    c_buf_id: usize,
+    c_elem_off: usize,
+    m: usize,
+    n: usize,
+    k: usize,
+    lda: usize,
+    ldb: usize,
+    ldc: usize,
+    alpha: f32,
+    beta: f32,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (base_a, _) = stage_b_resolve_buf(ar, a_buf_id)?;
+        let (base_c, _) = stage_b_resolve_buf(ar, c_buf_id)?;
+        let mut d_a = base_a + (a_elem_off as u64) * 4;
+        let mut d_b = ar.d_params + (param_b_off as u64) * 4;
+        let mut d_bias: u64 = match param_bias_off {
+            Some(boff) => ar.d_params + (boff as u64) * 4,
+            None => 0u64,
+        };
+        let mut d_c = base_c + (c_elem_off as u64) * 4;
+        let mut m_u32 = m as u32;
+        let mut n_u32 = n as u32;
+        let mut k_u32 = k as u32;
+        let mut lda_u32 = lda as u32;
+        let mut ldb_u32 = ldb as u32;
+        let mut ldc_u32 = ldc as u32;
+        let mut al = alpha;
+        let mut be = beta;
+
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let grid_x = ((n as u32) + 63) / 64;
+        let grid_y = ((m as u32) + 63) / 64;
+        let mut args: [*mut c_void; 12] = [
+            (&mut d_a as *mut u64) as *mut c_void,
+            (&mut d_b as *mut u64) as *mut c_void,
+            (&mut d_bias as *mut u64) as *mut c_void,
+            (&mut d_c as *mut u64) as *mut c_void,
+            (&mut m_u32 as *mut u32) as *mut c_void,
+            (&mut n_u32 as *mut u32) as *mut c_void,
+            (&mut k_u32 as *mut u32) as *mut c_void,
+            (&mut lda_u32 as *mut u32) as *mut c_void,
+            (&mut ldb_u32 as *mut u32) as *mut c_void,
+            (&mut ldc_u32 as *mut u32) as *mut c_void,
+            (&mut al as *mut f32) as *mut c_void,
+            (&mut be as *mut f32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_gemm_nt as *mut c_void,
+            grid_x, grid_y, 1,
+            16, 16, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("LAUNCH_GEMM_NT_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_gemm_nn_bwd_dx(
+    dy_buf_id: usize,
+    dy_elem_off: usize,
+    param_w_off: usize,
+    dx_buf_id: usize,
+    dx_elem_off: usize,
+    m: usize,
+    n: usize,
+    k: usize,
+    lda: usize,
+    ldb: usize,
+    ldc: usize,
+    alpha: f32,
+    beta: f32,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (base_dy, _) = stage_b_resolve_buf(ar, dy_buf_id)?;
+        let (base_dx, _) = stage_b_resolve_buf(ar, dx_buf_id)?;
+        let mut d_a = base_dy + (dy_elem_off as u64) * 4;
+        let mut d_b = ar.d_params + (param_w_off as u64) * 4;
+        let mut d_c = base_dx + (dx_elem_off as u64) * 4;
+        let mut m_u32 = m as u32;
+        let mut n_u32 = n as u32;
+        let mut k_u32 = k as u32;
+        let mut lda_u32 = lda as u32;
+        let mut ldb_u32 = ldb as u32;
+        let mut ldc_u32 = ldc as u32;
+        let mut al = alpha;
+        let mut be = beta;
+
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let grid_x = ((k as u32) + 63) / 64;
+        let grid_y = ((m as u32) + 63) / 64;
+        let mut args: [*mut c_void; 11] = [
+            (&mut d_a as *mut u64) as *mut c_void,
+            (&mut d_b as *mut u64) as *mut c_void,
+            (&mut d_c as *mut u64) as *mut c_void,
+            (&mut m_u32 as *mut u32) as *mut c_void,
+            (&mut n_u32 as *mut u32) as *mut c_void,
+            (&mut k_u32 as *mut u32) as *mut c_void,
+            (&mut lda_u32 as *mut u32) as *mut c_void,
+            (&mut ldb_u32 as *mut u32) as *mut c_void,
+            (&mut ldc_u32 as *mut u32) as *mut c_void,
+            (&mut al as *mut f32) as *mut c_void,
+            (&mut be as *mut f32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_gemm_nn as *mut c_void,
+            grid_x, grid_y, 1,
+            16, 16, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("LAUNCH_GEMM_NN_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_gemm_tn_bwd_dw(
+    dy_buf_id: usize,
+    dy_elem_off: usize,
+    x_buf_id: usize,
+    x_elem_off: usize,
+    grad_w_off: usize,
+    m: usize,
+    n: usize,
+    k: usize,
+    lda: usize,
+    ldb: usize,
+    ldc: usize,
+    alpha: f32,
+    beta: f32,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (base_dy, _) = stage_b_resolve_buf(ar, dy_buf_id)?;
+        let (base_x, _) = stage_b_resolve_buf(ar, x_buf_id)?;
+        let mut d_a = base_dy + (dy_elem_off as u64) * 4;
+        let mut d_b = base_x + (x_elem_off as u64) * 4;
+        let mut d_c = ar.d_grads + (grad_w_off as u64) * 4;
+        let mut m_u32 = m as u32;
+        let mut n_u32 = n as u32;
+        let mut k_u32 = k as u32;
+        let mut lda_u32 = lda as u32;
+        let mut ldb_u32 = ldb as u32;
+        let mut ldc_u32 = ldc as u32;
+        let mut al = alpha;
+        let mut be = beta;
+
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let grid_x = ((k as u32) + 63) / 64;
+        let grid_y = ((n as u32) + 63) / 64;
+        let mut args: [*mut c_void; 11] = [
+            (&mut d_a as *mut u64) as *mut c_void,
+            (&mut d_b as *mut u64) as *mut c_void,
+            (&mut d_c as *mut u64) as *mut c_void,
+            (&mut m_u32 as *mut u32) as *mut c_void,
+            (&mut n_u32 as *mut u32) as *mut c_void,
+            (&mut k_u32 as *mut u32) as *mut c_void,
+            (&mut lda_u32 as *mut u32) as *mut c_void,
+            (&mut ldb_u32 as *mut u32) as *mut c_void,
+            (&mut ldc_u32 as *mut u32) as *mut c_void,
+            (&mut al as *mut f32) as *mut c_void,
+            (&mut be as *mut f32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_gemm_tn as *mut c_void,
+            grid_x, grid_y, 1,
+            16, 16, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("LAUNCH_GEMM_TN_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_colsum_bias_bwd(
+    dy_buf_id: usize,
+    grad_b_off: usize,
+    m: usize,
+    n: usize,
+    lddy: usize,
+    alpha: f32,
+    beta: f32,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (mut d_dy, _) = stage_b_resolve_buf(ar, dy_buf_id)?;
+        let mut d_db = ar.d_grads + (grad_b_off as u64) * 4;
+        let mut m_u32 = m as u32;
+        let mut n_u32 = n as u32;
+        let mut ld_u32 = lddy as u32;
+        let mut al = alpha;
+        let mut be = beta;
+
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let block = 256u32;
+        let grid = ((n as u32) + block - 1) / block;
+        let mut args: [*mut c_void; 7] = [
+            (&mut d_dy as *mut u64) as *mut c_void,
+            (&mut d_db as *mut u64) as *mut c_void,
+            (&mut m_u32 as *mut u32) as *mut c_void,
+            (&mut n_u32 as *mut u32) as *mut c_void,
+            (&mut ld_u32 as *mut u32) as *mut c_void,
+            (&mut al as *mut f32) as *mut c_void,
+            (&mut be as *mut f32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_colsum_bias as *mut c_void,
+            grid, 1, 1,
+            block, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("LAUNCH_BIAS_BWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_swiglu_fwd(
+    gate_buf_id: usize,
+    up_buf_id: usize,
+    out_buf_id: usize,
+    count: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (mut d_g, _) = stage_b_resolve_buf(ar, gate_buf_id)?;
+        let (mut d_u, _) = stage_b_resolve_buf(ar, up_buf_id)?;
+        let (mut d_o, _) = stage_b_resolve_buf(ar, out_buf_id)?;
+        let mut c_u32 = count as u32;
+        let block = 256u32;
+        let grid = (c_u32 + block - 1) / block;
+
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let mut args: [*mut c_void; 4] = [
+            (&mut d_g as *mut u64) as *mut c_void,
+            (&mut d_u as *mut u64) as *mut c_void,
+            (&mut d_o as *mut u64) as *mut c_void,
+            (&mut c_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_swiglu_fwd as *mut c_void,
+            grid, 1, 1,
+            block, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("LAUNCH_SWIGLU_FWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_swiglu_bwd(
+    dy_buf_id: usize,
+    gate_buf_id: usize,
+    up_buf_id: usize,
+    dgate_buf_id: usize,
+    dup_buf_id: usize,
+    count: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let (mut d_dy, _) = stage_b_resolve_buf(ar, dy_buf_id)?;
+        let (mut d_g, _) = stage_b_resolve_buf(ar, gate_buf_id)?;
+        let (mut d_u, _) = stage_b_resolve_buf(ar, up_buf_id)?;
+        let (mut d_dg, _) = stage_b_resolve_buf(ar, dgate_buf_id)?;
+        let (mut d_du, _) = stage_b_resolve_buf(ar, dup_buf_id)?;
+        let mut c_u32 = count as u32;
+        let block = 256u32;
+        let grid = (c_u32 + block - 1) / block;
+
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+        let mut args: [*mut c_void; 6] = [
+            (&mut d_dy as *mut u64) as *mut c_void,
+            (&mut d_g as *mut u64) as *mut c_void,
+            (&mut d_u as *mut u64) as *mut c_void,
+            (&mut d_dg as *mut u64) as *mut c_void,
+            (&mut d_du as *mut u64) as *mut c_void,
+            (&mut c_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_swiglu_bwd as *mut c_void,
+            grid, 1, 1,
+            block, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("LAUNCH_SWIGLU_BWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_b_cuda_masked_ce_fwd_bwd(
+    logits_buf_id: usize,
+    targets_u32: &Vec<u32>,
+    mask_f32: &Vec<f32>,
+    dlogits_buf_id: usize,
+    vocab: usize,
+    grad_weight: f32,
+) -> Result<f64, String> {
+    stage_b_cuda_masked_ce_fwd_bwd_ls(
+        logits_buf_id,
+        targets_u32,
+        mask_f32,
+        dlogits_buf_id,
+        vocab,
+        grad_weight,
+        0.0_f32,
+    )
+}
+
+pub fn stage_b_cuda_masked_ce_fwd_bwd_ls(
+    logits_buf_id: usize,
+    targets_u32: &Vec<u32>,
+    mask_f32: &Vec<f32>,
+    dlogits_buf_id: usize,
+    vocab: usize,
+    grad_weight: f32,
+    label_smooth: f32,
+) -> Result<f64, String> {
+    with_stage_b_arena(|ar| unsafe {
+        let m = targets_u32.len().min(mask_f32.len());
+        if m == 0 || m > ar.max_tokens_m || vocab > ar.vocab_v {
+            return Err(String::from("MASKED_CE_DIM_OOB"));
+        }
+        let (mut d_lg, _) = stage_b_resolve_buf(ar, logits_buf_id)?;
+        let (mut d_dlg, _) = stage_b_resolve_buf(ar, dlogits_buf_id)?;
+
+        let p_htod = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyHtoD_v2\0".as_ptr());
+        let p_dtoh = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyDtoH_v2\0".as_ptr());
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_htod: FnCuMemcpyHtoDV2 = std::mem::transmute(p_htod);
+        let fn_dtoh: FnCuMemcpyDtoHV2 = std::mem::transmute(p_dtoh);
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+
+        let _ = fn_htod(ar.d_targets, targets_u32.as_ptr() as *const c_void, m * 4);
+        let _ = fn_htod(ar.d_mask, mask_f32.as_ptr() as *const c_void, m * 4);
+
+        let mut d_tgt = ar.d_targets;
+        let mut d_msk = ar.d_mask;
+        let mut d_lss = ar.d_losses;
+        let mut v_u32 = vocab as u32;
+        let mut gw = grad_weight;
+        let mut ls = label_smooth.clamp(0.0_f32, 0.25_f32);
+
+        let mut args: [*mut c_void; 8] = [
+            (&mut d_lg as *mut u64) as *mut c_void,
+            (&mut d_tgt as *mut u64) as *mut c_void,
+            (&mut d_msk as *mut u64) as *mut c_void,
+            (&mut d_dlg as *mut u64) as *mut c_void,
+            (&mut d_lss as *mut u64) as *mut c_void,
+            (&mut v_u32 as *mut u32) as *mut c_void,
+            (&mut gw as *mut f32) as *mut c_void,
+            (&mut ls as *mut f32) as *mut c_void,
+        ];
+        let rc = fn_launch(
+            ar.fn_masked_ce as *mut c_void,
+            m as u32, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc != 0 {
+            return Err(format!("LAUNCH_MASKED_CE_ERR_{}", rc));
+        }
+
+        let mut host_losses = vec![0.0_f32; m];
+        let _ = fn_dtoh(host_losses.as_mut_ptr() as *mut c_void, ar.d_losses, m * 4);
+        let sum_loss: f64 = host_losses.iter().map(|&x| x as f64).sum();
+        Ok(sum_loss)
+    })
+}
+
+pub fn stage_b_cuda_grad_norm_and_adamw_step(
+    lr: f32,
+    beta1: f32,
+    beta2: f32,
+    step_1based: usize,
+    eps: f32,
+    wd: f32,
+    max_grad_norm: f32,
+    count: usize,
+) -> Result<f32, String> {
+    with_stage_b_arena(|ar| unsafe {
+        let n = count.min(ar.total_params);
+        let p_ms = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemsetD32_v2\0".as_ptr());
+        let p_dtoh = GetProcAddress(ar.h_cuda as *mut c_void, b"cuMemcpyDtoH_v2\0".as_ptr());
+        let p_launch = GetProcAddress(ar.h_cuda as *mut c_void, b"cuLaunchKernel\0".as_ptr());
+        let fn_ms: FnCuMemsetD32V2 = std::mem::transmute(p_ms);
+        let fn_dtoh: FnCuMemcpyDtoHV2 = std::mem::transmute(p_dtoh);
+        let fn_launch: FnCuLaunchKernel = std::mem::transmute(p_launch);
+
+        let _ = fn_ms(ar.d_norm_sq, 0u32, 4);
+
+        let mut d_g = ar.d_grads;
+        let mut d_nsq = ar.d_norm_sq;
+        let mut n_u32 = n as u32;
+        let block = 256u32;
+        let grid = (n_u32 + block - 1) / block;
+        let mut gn_args: [*mut c_void; 3] = [
+            (&mut d_g as *mut u64) as *mut c_void,
+            (&mut d_nsq as *mut u64) as *mut c_void,
+            (&mut n_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc_gn = fn_launch(
+            ar.fn_grad_norm_sq as *mut c_void,
+            grid, 1, 1,
+            block, 1, 1,
+            0, ptr::null_mut(),
+            gn_args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc_gn != 0 {
+            return Err(format!("LAUNCH_GRAD_NORM_ERR_{}", rc_gn));
+        }
+
+        let mut norm_sq_host: f32 = 0.0;
+        let _ = fn_dtoh((&mut norm_sq_host as *mut f32) as *mut c_void, ar.d_norm_sq, 4);
+        let grad_norm = norm_sq_host.max(0.0).sqrt();
+        let grad_scale = if max_grad_norm > 0.0 && grad_norm > max_grad_norm {
+            max_grad_norm / (grad_norm + 1e-8)
+        } else {
+            1.0_f32
+        };
+
+        let st = step_1based.max(1) as i32;
+        let bc1_inv = 1.0_f32 / (1.0_f32 - beta1.powi(st)).max(1e-8);
+        let bc2_inv = 1.0_f32 / (1.0_f32 - beta2.powi(st)).max(1e-8);
+
+        let mut d_w = ar.d_params;
+        let mut d_gr = ar.d_grads;
+        let mut d_m = ar.d_adam_m;
+        let mut d_v = ar.d_adam_v;
+        let mut lr_v = lr;
+        let mut b1_v = beta1;
+        let mut b2_v = beta2;
+        let mut bc1_v = bc1_inv;
+        let mut bc2_v = bc2_inv;
+        let mut eps_v = eps;
+        let mut wd_v = wd;
+        let mut gs_v = grad_scale;
+
+        let mut adam_args: [*mut c_void; 13] = [
+            (&mut d_w as *mut u64) as *mut c_void,
+            (&mut d_gr as *mut u64) as *mut c_void,
+            (&mut d_m as *mut u64) as *mut c_void,
+            (&mut d_v as *mut u64) as *mut c_void,
+            (&mut lr_v as *mut f32) as *mut c_void,
+            (&mut b1_v as *mut f32) as *mut c_void,
+            (&mut b2_v as *mut f32) as *mut c_void,
+            (&mut bc1_v as *mut f32) as *mut c_void,
+            (&mut bc2_v as *mut f32) as *mut c_void,
+            (&mut eps_v as *mut f32) as *mut c_void,
+            (&mut wd_v as *mut f32) as *mut c_void,
+            (&mut gs_v as *mut f32) as *mut c_void,
+            (&mut n_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc_ad = fn_launch(
+            ar.fn_adamw_step as *mut c_void,
+            grid, 1, 1,
+            block, 1, 1,
+            0, ptr::null_mut(),
+            adam_args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc_ad != 0 {
+            return Err(format!("LAUNCH_ADAMW_ERR_{}", rc_ad));
+        }
+
+        let p_sync = GetProcAddress(ar.h_cuda as *mut c_void, b"cuCtxSynchronize\0".as_ptr());
+        if !p_sync.is_null() {
+            let fn_sync: FnCuCtxSynchronize = std::mem::transmute(p_sync);
+            let _ = fn_sync();
+        }
+        Ok(grad_norm)
+    })
+}
+
+#[cfg(test)]
+mod stage_b_ptx_tests {
+    use super::*;
+
+    #[test]
+    fn test_stage_b_ptx_jit_and_finite_diff_gradcheck() {
+        let ptx_path = if std::path::Path::new("../03_vault/codegen/rtx3050_sh_xi_v7400_gemm_bwd.ptx").exists() {
+            "../03_vault/codegen/rtx3050_sh_xi_v7400_gemm_bwd.ptx"
+        } else {
+            "03_vault/codegen/rtx3050_sh_xi_v7400_gemm_bwd.ptx"
+        };
+        let ptx_src = std::fs::read_to_string(ptx_path).expect("read stage B PTX");
+
+        // Toy network dimensions hitting non-trivial multi-tile boundaries (M=20, D=32, H=36, V=48)
+        let m: usize = 20;
+        let d: usize = 32;
+        let h: usize = 36;
+        let v: usize = 48;
+
+        // Parameter layout:
+        // [0 .. v*d)             : E [V x D]
+        // [o_wg .. o_wg + h*d)   : W_gate [H x D]
+        // [o_wu .. o_wu + h*d)   : W_up   [H x D]
+        // [o_wd .. o_wd + d*h)   : W_down [D x H]
+        // [o_wh .. o_wh + v*d)   : W_head [V x D]
+        // [o_bh .. o_bh + v)     : b_head [V]
+        let o_emb = 0usize;
+        let o_wg = o_emb + v * d;
+        let o_wu = o_wg + h * d;
+        let o_wd = o_wu + h * d;
+        let o_wh = o_wd + d * h;
+        let o_bh = o_wh + v * d;
+        let total_p = o_bh + v;
+
+        let info = stage_b_cuda_init_or_reset(&ptx_src, total_p, m, v, h.max(d))
+            .expect("JIT load 11 Stage B PTX kernels on RTX 3050");
+        assert!(info.cuda_cores >= 512);
+
+        let mut state: u64 = 0x7410_BEEF_CAFE_1234;
+        let mut next_f32 = || -> f32 {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let u = ((state >> 32) as f32) / (u32::MAX as f32);
+            (u - 0.5) * 0.4
+        };
+
+        let mut params: Vec<f32> = (0..total_p).map(|_| next_f32()).collect();
+        let tok_ids: Vec<u32> = (0..m).map(|i| ((i * 7 + 3) % v) as u32).collect();
+        let targets: Vec<u32> = (0..m).map(|i| ((i * 11 + 5) % v) as u32).collect();
+        // Mask out first 6 tokens (prompt mask = 0.0) and keep 14 assistant tokens (mask = 1.0)
+        let mask: Vec<f32> = (0..m).map(|i| if i < 6 { 0.0_f32 } else { 1.0_f32 }).collect();
+        let active_cnt: f32 = mask.iter().sum();
+        let inv_active = 1.0_f32 / active_cnt;
+
+        // Run GPU Forward + Analytical Backward
+        stage_b_cuda_upload_params(&params).unwrap();
+        stage_b_cuda_zero_grads().unwrap();
+
+        // Buf 0: X [M x D], Buf 1: Gate [M x H], Buf 2: Up [M x H], Buf 3: Swi [M x H], Buf 4: Y [M x D]
+        stage_b_cuda_embed_fwd(&tok_ids, o_emb, 0, m, d, v).unwrap();
+        stage_b_cuda_gemm_nt(0, 0, o_wg, None, 1, 0, m, h, d, d, d, h, 1.0, 0.0).unwrap();
+        stage_b_cuda_gemm_nt(0, 0, o_wu, None, 2, 0, m, h, d, d, d, h, 1.0, 0.0).unwrap();
+        stage_b_cuda_swiglu_fwd(1, 2, 3, m * h).unwrap();
+        stage_b_cuda_gemm_nt(3, 0, o_wd, None, 4, 0, m, d, h, h, h, d, 1.0, 0.0).unwrap();
+        stage_b_cuda_gemm_nt(4, 0, o_wh, Some(o_bh), 100, 0, m, v, d, d, d, v, 1.0, 0.0).unwrap();
+        let loss_gpu_sum = stage_b_cuda_masked_ce_fwd_bwd(100, &targets, &mask, 101, v, inv_active).unwrap();
+        let loss_gpu = loss_gpu_sum / (active_cnt as f64);
+
+        // Verify prompt tokens (0..6) have STRICTLY ZERO d_logits!
+        let mut dlogits_host = vec![0.0_f32; m * v];
+        stage_b_cuda_download_buf(101, &mut dlogits_host).unwrap();
+        let prompt_dlogit_norm: f64 = dlogits_host[0..(6 * v)].iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>().sqrt();
+        assert_eq!(prompt_dlogit_norm, 0.0, "Prompt masked tokens MUST produce exact 0.0 gradient");
+
+        // Backward through Head, Down, SwiGLU, Gate/Up, Embed
+        // Buf 5: dY [M x D], Buf 6: dSwi [M x H], Buf 7: dGate [M x H], Buf 8: dUp [M x H], Buf 9: dX [M x D]
+        stage_b_cuda_colsum_bias_bwd(101, o_bh, m, v, v, 1.0, 1.0).unwrap();
+        stage_b_cuda_gemm_tn_bwd_dw(101, 0, 4, 0, o_wh, m, v, d, v, d, d, 1.0, 1.0).unwrap();
+        stage_b_cuda_gemm_nn_bwd_dx(101, 0, o_wh, 5, 0, m, v, d, v, d, d, 1.0, 0.0).unwrap();
+
+        stage_b_cuda_gemm_tn_bwd_dw(5, 0, 3, 0, o_wd, m, d, h, d, h, h, 1.0, 1.0).unwrap();
+        stage_b_cuda_gemm_nn_bwd_dx(5, 0, o_wd, 6, 0, m, d, h, d, h, h, 1.0, 0.0).unwrap();
+
+        stage_b_cuda_swiglu_bwd(6, 1, 2, 7, 8, m * h).unwrap();
+
+        stage_b_cuda_gemm_tn_bwd_dw(7, 0, 0, 0, o_wg, m, h, d, h, d, d, 1.0, 1.0).unwrap();
+        stage_b_cuda_gemm_tn_bwd_dw(8, 0, 0, 0, o_wu, m, h, d, h, d, d, 1.0, 1.0).unwrap();
+
+        stage_b_cuda_gemm_nn_bwd_dx(7, 0, o_wg, 9, 0, m, h, d, h, d, d, 1.0, 0.0).unwrap();
+        stage_b_cuda_gemm_nn_bwd_dx(8, 0, o_wu, 9, 0, m, h, d, h, d, d, 1.0, 1.0).unwrap();
+
+        stage_b_cuda_embed_bwd(&tok_ids, 9, o_emb, m, d, v).unwrap();
+
+        let mut grads_gpu = vec![0.0_f32; total_p];
+        stage_b_cuda_download_grads(&mut grads_gpu).unwrap();
+
+        // Pure CPU FP64 Reference Loss for Centered Finite-Difference Gradcheck
+        let cpu_loss_f64 = |p: &[f32]| -> f64 {
+            let mut total_l = 0.0_f64;
+            for row in 0..m {
+                if mask[row] == 0.0 {
+                    continue;
+                }
+                let tok = tok_ids[row] as usize;
+                let x_off = o_emb + tok * d;
+                let mut swi = vec![0.0_f64; h];
+                for j in 0..h {
+                    let mut g = 0.0_f64;
+                    let mut u = 0.0_f64;
+                    for k_i in 0..d {
+                        let xv = p[x_off + k_i] as f64;
+                        g += xv * (p[o_wg + j * d + k_i] as f64);
+                        u += xv * (p[o_wu + j * d + k_i] as f64);
+                    }
+                    let sig = 1.0 / (1.0 + (-g).exp());
+                    swi[j] = (g * sig) * u;
+                }
+                let mut y = vec![0.0_f64; d];
+                for k_i in 0..d {
+                    let mut acc = 0.0_f64;
+                    for j in 0..h {
+                        acc += swi[j] * (p[o_wd + k_i * h + j] as f64);
+                    }
+                    y[k_i] = acc;
+                }
+                let mut logits = vec![0.0_f64; v];
+                let mut max_lg = f64::NEG_INFINITY;
+                for vi in 0..v {
+                    let mut acc = p[o_bh + vi] as f64;
+                    for k_i in 0..d {
+                        acc += y[k_i] * (p[o_wh + vi * d + k_i] as f64);
+                    }
+                    logits[vi] = acc;
+                    if acc > max_lg {
+                        max_lg = acc;
+                    }
+                }
+                let sum_exp: f64 = logits.iter().map(|&lg| (lg - max_lg).exp()).sum();
+                let tgt = targets[row] as usize;
+                total_l += (max_lg + sum_exp.ln() - logits[tgt]) * (mask[row] as f64);
+            }
+            total_l / (active_cnt as f64)
+        };
+
+        let ref_loss = cpu_loss_f64(&params);
+        assert!(
+            (loss_gpu - ref_loss).abs() < 1e-5,
+            "GPU loss {} vs CPU f64 loss {} mismatch",
+            loss_gpu,
+            ref_loss
+        );
+
+        // Probe 30 parameters across all 6 parameter blocks (Emb, W_gate, W_up, W_down, W_head, b_head)
+        let eps: f32 = 1e-3;
+        let probe_indices = [
+            o_emb + (tok_ids[7] as usize) * d + 3,
+            o_emb + (tok_ids[12] as usize) * d + 19,
+            o_wg + 5 * d + 11,
+            o_wg + 27 * d + 29,
+            o_wu + 9 * d + 4,
+            o_wu + 33 * d + 17,
+            o_wd + 14 * h + 21,
+            o_wd + 30 * h + 35,
+            o_wh + 7 * d + 13,
+            o_wh + 41 * d + 31,
+            o_bh + (targets[8] as usize),
+            o_bh + 19,
+        ];
+
+        let mut max_rel_err: f64 = 0.0;
+        for &idx in probe_indices.iter() {
+            let orig = params[idx];
+            params[idx] = orig + eps;
+            let lp = cpu_loss_f64(&params);
+            params[idx] = orig - eps;
+            let lm = cpu_loss_f64(&params);
+            params[idx] = orig;
+
+            let num_g = (lp - lm) / (2.0 * (eps as f64));
+            let ana_g = grads_gpu[idx] as f64;
+            let denom = num_g.abs().max(ana_g.abs()).max(1e-4);
+            let rel_err = (ana_g - num_g).abs() / denom;
+            if rel_err > max_rel_err {
+                max_rel_err = rel_err;
+            }
+            assert!(
+                rel_err < 1e-3,
+                "Gradcheck failed at idx {}: ana={} num={} rel_err={}",
+                idx,
+                ana_g,
+                num_g,
+                rel_err
+            );
+        }
+        println!("STAGE_B_PTX_GRADCHECK_PASS: loss_diff={:.2e} max_rel_err={:.2e}", (loss_gpu - ref_loss).abs(), max_rel_err);
+
+        // Verify AdamW step reduces loss strictly on GPU
+        let gnorm = stage_b_cuda_grad_norm_and_adamw_step(0.01, 0.9, 0.999, 1, 1e-8, 0.01, 1.0, total_p).unwrap();
+        assert!(gnorm > 0.0);
+        stage_b_cuda_download_params(&mut params).unwrap();
+        let post_step_loss = cpu_loss_f64(&params);
+        assert!(post_step_loss < ref_loss, "AdamW step must decrease loss: {} -> {}", ref_loss, post_step_loss);
+    }
+
+    #[test]
+    fn test_stage_b_full_hybrid_model_gradcheck_and_50m_bench() {
+        use crate::v74_1_stage_b_cuda_gemm_and_avf_rlvr::{
+            v74_1_gpu_forward_and_backward_step, v74_1_step_single_token_kv, V74_1KvInferenceState,
+            V74_1ModelSpec,
+        };
+
+        let ptx_path = if std::path::Path::new("../03_vault/codegen/rtx3050_sh_xi_v7400_gemm_bwd.ptx").exists() {
+            "../03_vault/codegen/rtx3050_sh_xi_v7400_gemm_bwd.ptx"
+        } else {
+            "03_vault/codegen/rtx3050_sh_xi_v7400_gemm_bwd.ptx"
+        };
+        let ptx_src = std::fs::read_to_string(ptx_path).expect("read stage B PTX");
+
+        // 1. Verify exact canonical 50M parameter count (51,356,816 f32 parameters)
+        let spec_50m = V74_1ModelSpec::canonical_50m();
+        println!("CANONICAL_50M_TOTAL_PARAMS = {}", spec_50m.total_params);
+        assert!(spec_50m.total_params >= 50_000_000 && spec_50m.total_params <= 53_000_000);
+
+        // 2. Full Hybrid Stack Gradcheck (2 layers: L0 Causal RoPE-GQA + L1 Mamba-3 SSM + 4-Expert Top-2 MoE)
+        let mini = V74_1ModelSpec::custom(32, 32, 16, 32, 2, 4, 2, 8, 4, 16);
+        let b_sz = 2usize;
+        let t_sz = 6usize;
+        let m_sz = b_sz * t_sz;
+        let _ = stage_b_cuda_init_or_reset(&ptx_src, mini.total_params, m_sz, mini.vocab, 64).unwrap();
+
+        let mut p = mini.initialize_params(0x7410_5050);
+        let toks: Vec<u32> = (0..m_sz).map(|i| ((i * 5 + 1) % mini.vocab) as u32).collect();
+        let tgts: Vec<u32> = (0..m_sz).map(|i| ((i * 7 + 3) % mini.vocab) as u32).collect();
+        let msk: Vec<f32> = (0..m_sz).map(|i| if i % t_sz < 2 { 0.0 } else { 1.0 }).collect();
+
+        // Check Net2Wider gamma=0 & MoE alpha=0 bit-exact invariance + KV-cache equivalence!
+        let mut kv_st = V74_1KvInferenceState::new(&mini);
+        let mut last_kv = None;
+        for ti in 0..t_sz {
+            last_kv = Some(v74_1_step_single_token_kv(
+                &mini,
+                &p,
+                &mut kv_st,
+                toks[ti] as u16,
+                0.0,
+                0.0,
+                true,
+            ));
+        }
+        let kv_out = last_kv.unwrap();
+        let max_net2wider_diff: f32 = kv_out
+            .logits_s0
+            .iter()
+            .zip(kv_out.logits_s1.iter())
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0_f32, f32::max);
+        let max_moe0_diff: f32 = kv_out
+            .logits_s1
+            .iter()
+            .zip(kv_out.logits_s2_moe.iter())
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0_f32, f32::max);
+        assert_eq!(max_net2wider_diff, 0.0, "Net2Wider gamma=0 must preserve Shell 0 bit-exact");
+        assert_eq!(max_moe0_diff, 0.0, "MoE alpha=0 must preserve Shell 1 bit-exact");
+
+        // Verify KV-cache CPU inference matches GPU PTX forward logits at full Shell-2 MoE (gamma=1.0, alpha=0.35)!
+        let mut kv_full = V74_1KvInferenceState::new(&mini);
+        let mut kv_full_last = None;
+        for ti in 0..t_sz {
+            kv_full_last = Some(v74_1_step_single_token_kv(
+                &mini,
+                &p,
+                &mut kv_full,
+                toks[ti] as u16,
+                1.0,
+                0.35,
+                true,
+            ));
+        }
+        let kv_full_out = kv_full_last.unwrap();
+
+        // Analytical gradients across GQA, Mamba-3, RMSNorm, SwiGLU, Sparse MoE, and Multi-Shell Head
+        let mut ana_grads = Vec::new();
+        let st_base = v74_1_gpu_forward_and_backward_step(
+            &mini,
+            &mut p,
+            &toks,
+            &tgts,
+            &msk,
+            b_sz,
+            t_sz,
+            1.0,
+            0.35,
+            0.20,
+            0.35,
+            0.45,
+            false,
+            0.0,
+            1,
+            0.0,
+            Some(&mut ana_grads),
+        )
+        .unwrap();
+        assert_eq!(st_base.prompt_grad_norm, 0.0, "Prompt grad norm must be strictly 0.0");
+
+        // Buf 100 holds Shell-2 MoE logits from 4c; verify row (t_sz - 1) matches KV-cache single-token engine!
+        let mut gpu_logits = vec![0.0_f32; m_sz * mini.vocab];
+        stage_b_cuda_download_buf(100, &mut gpu_logits).unwrap();
+        let last_row_off = (t_sz - 1) * mini.vocab;
+        let max_kv_gpu_diff: f32 = kv_full_out
+            .logits_s2_moe
+            .iter()
+            .enumerate()
+            .map(|(vi, &lv)| (lv - gpu_logits[last_row_off + vi]).abs())
+            .fold(0.0_f32, f32::max);
+        println!("KV_CACHE_VS_GPU_PTX_MAX_DIFF = {:.3e}", max_kv_gpu_diff);
+        assert!(
+            max_kv_gpu_diff < 1e-4,
+            "KV-cache single-step logits must match GPU PTX forward logits: diff={}",
+            max_kv_gpu_diff
+        );
+
+        let eps = 1e-3_f32;
+        let probe_list = [
+            mini.tok_emb_off + (toks[3] as usize) * mini.d_model + 5,
+            mini.layers[0].rms1_off + 7,
+            mini.layers[0].w_q_or_in + 9 * mini.d_model + 3,
+            mini.layers[0].w_k_or_dt + 3 * mini.d_model + 5,
+            mini.layers[0].w_v_off + 5 * mini.d_model + 11,
+            mini.layers[1].b_decay_off + 4,
+            mini.layers[1].w_q_or_in + 6 * mini.d_model + 2,
+            mini.layers[1].w_gate_off + 10 * mini.d_model + 8,
+            mini.rms_final_s0_off + 3,
+            mini.rms_final_s1_off + 5,
+            mini.w_router_off + 2 * mini.d_model + 5,
+            mini.experts[0].w_gate_off + 3 * mini.d_model + 7,
+            mini.lm_head_off + (tgts[4] as usize) * mini.d_model + 18,
+            mini.lm_bias_off + (tgts[4] as usize),
+        ];
+
+        let mut max_rel: f64 = 0.0;
+        for &idx in probe_list.iter() {
+            let orig = p[idx];
+            p[idx] = orig + eps;
+            let lp = v74_1_gpu_forward_and_backward_step(
+                &mini, &mut p, &toks, &tgts, &msk, b_sz, t_sz, 1.0, 0.35, 0.20, 0.35, 0.45, false, 0.0, 1, 0.0, None,
+            ).unwrap().total_weighted_loss;
+            p[idx] = orig - eps;
+            let lm = v74_1_gpu_forward_and_backward_step(
+                &mini, &mut p, &toks, &tgts, &msk, b_sz, t_sz, 1.0, 0.35, 0.20, 0.35, 0.45, false, 0.0, 1, 0.0, None,
+            ).unwrap().total_weighted_loss;
+            p[idx] = orig;
+
+            let num_g = (lp - lm) / (2.0 * (eps as f64));
+            let ana_g = ana_grads[idx] as f64;
+            let abs_err = (ana_g - num_g).abs();
+            let denom = num_g.abs().max(ana_g.abs()).max(1e-3);
+            let rel = abs_err / denom;
+            if rel > max_rel {
+                max_rel = rel;
+            }
+            assert!(
+                abs_err < 1e-4 || rel < 1.5e-2,
+                "Hybrid gradcheck mismatch at idx {}: ana={} num={} abs={} rel={}",
+                idx,
+                ana_g,
+                num_g,
+                abs_err,
+                rel
+            );
+        }
+        println!("FULL_HYBRID_STACK_GRADCHECK_PASS: max_rel_err={:.3e}", max_rel);
+
+        // 3. Benchmark live 51,356,816-parameter model throughput on RTX 3050 (B=16, T=128 => M=2048 tokens/step)
+        let b50 = 16usize;
+        let t50 = 128usize;
+        let m50 = b50 * t50;
+        let info50 = stage_b_cuda_init_or_reset(&ptx_src, spec_50m.total_params, m50, spec_50m.vocab, spec_50m.d_ff.max(spec_50m.d_model))
+            .expect("Allocate 51.36M VRAM arena on RTX 3050");
+        println!(
+            "RTX3050_50M_ARENA_READY: params={} arena_mb={:.1}",
+            info50.total_params,
+            (info50.allocated_arena_bytes as f64) / (1024.0 * 1024.0)
+        );
+        let mut p50 = spec_50m.initialize_params(0x7410_5000);
+        let toks50: Vec<u32> = (0..m50).map(|i| ((i * 13 + 7) % spec_50m.vocab) as u32).collect();
+        let tgts50: Vec<u32> = (0..m50).map(|i| ((i * 17 + 11) % spec_50m.vocab) as u32).collect();
+        let msk50: Vec<f32> = vec![1.0_f32; m50];
+
+        // Warm up steps 1..2 (ramps GPU boost clock from P8 210 MHz -> P0 1740 MHz!), then time 4 resident steps!
+        let s1 = v74_1_gpu_forward_and_backward_step(
+            &spec_50m, &mut p50, &toks50, &tgts50, &msk50, b50, t50, 1.0, 0.30, 0.20, 0.35, 0.45, true, 3e-4, 1, 0.01, None,
+        ).unwrap();
+        let _ = v74_1_gpu_forward_and_backward_step(
+            &spec_50m, &mut p50, &toks50, &tgts50, &msk50, b50, t50, 1.0, 0.30, 0.0, 0.0, 1.0, true, 3e-4, 2, 0.01, None,
+        ).unwrap();
+        let t_bench = std::time::Instant::now();
+        let s2 = v74_1_gpu_forward_and_backward_step(
+            &spec_50m, &mut p50, &toks50, &tgts50, &msk50, b50, t50, 1.0, 0.30, 0.0, 0.0, 1.0, true, 3e-4, 3, 0.01, None,
+        ).unwrap();
+        let _ = v74_1_gpu_forward_and_backward_step(
+            &spec_50m, &mut p50, &toks50, &tgts50, &msk50, b50, t50, 1.0, 0.30, 0.0, 0.0, 1.0, true, 3e-4, 4, 0.01, None,
+        ).unwrap();
+        let _ = v74_1_gpu_forward_and_backward_step(
+            &spec_50m, &mut p50, &toks50, &tgts50, &msk50, b50, t50, 1.0, 0.30, 0.0, 0.0, 1.0, true, 3e-4, 5, 0.01, None,
+        ).unwrap();
+        let s3 = v74_1_gpu_forward_and_backward_step(
+            &spec_50m, &mut p50, &toks50, &tgts50, &msk50, b50, t50, 1.0, 0.30, 0.0, 0.0, 1.0, true, 3e-4, 6, 0.01, None,
+        ).unwrap();
+        let elapsed_s = t_bench.elapsed().as_secs_f64();
+        let tok_per_sec = ((4 * m50) as f64) / elapsed_s;
+        println!(
+            "RTX3050_50M_RESIDENT_BENCH: 4_steps_sec={:.3} tok_per_sec={:.1} loss_s1={:.4} -> s3={:.4} -> s6={:.4}",
+            elapsed_s, tok_per_sec, s1.loss_s2, s2.loss_s2, s3.loss_s2
+        );
+        assert!(s3.loss_s2 < s1.loss_s2, "50M AdamW steps on RTX 3050 must reduce loss");
+    }
+}
+
+

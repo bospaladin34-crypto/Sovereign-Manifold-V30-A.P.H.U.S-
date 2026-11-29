@@ -214,6 +214,10 @@ $VolatilityMap = [ordered]@{
     "v74_0_0_multicloud_storage_and_ledger_rotation_receipt.json" = "Sync-MultiCloudVaultAndGitLab.ps1 records generated_at_utc, R2 HTTP 206 range probe status, GitHub Release upload results, and JSONL ledger rotation stats."
     "v74_0_0_security_negative_tests_receipt.json" = "Test-V73_2_3-SecurityNegativeProbes.ps1 records v74.0.0 generated_at_utc, baseline Anchor-1 kops, and live Host+Edge probe timings across T01..T418 on every run."
     "v74_0_0_nf_l1_dual_cwd_test_receipt.txt" = "Dual-CWD cargo test --release --test test_v73_unified_lab_and_research transcript (from 01_l0_rust/ and repository root) records live compilation/test elapsed durations and runtime SFT corpus dialogue count."
+    "sh_xi_gate5_longitudinal_progression.jsonl" = "stage_b_train_v7410 appends timestamped longitudinal Gate 5 & RW-Eval-500 3-shell BPB progression rows across pretraining, SFT, and Dual-AVF GRPO RLVR milestones."
+    "sh_xi_stage_b_50m_scaleup_receipt.json" = "stage_b_train_v7410 writes live trained_steps, Dual-AVF /dev/shm rustc compile counts, RW-Eval-500 3-shell BPB, IFEval-64/Gauntlet/Holdout scores, and final .sh4z SHA-256 on Stage B certification."
+    "v74_1_0_android_apk_build_receipt.json" = "Clean v74.1.0 Gradle APK build (versionCode=80) and live Dual-Pixel ADB verification update generated_at_utc and ADB verification timestamps."
+    "v74_1_0_gatekeeper_lifecycle_pass.txt" = "Invoke-BrutalAgentGatekeeper.ps1 -FullAudit and Sovereign-Lifecycle.ps1 -Action verify record live v74.1.0 cluster throughput, bus sequences, and probe timings on every run."
     "week3_12test_torture_and_ablation_receipt.json" = "Tool 345 (v71_3_...:3328) overwrites elapsed_ms, speedup_factor, and active_bearer on execution."
 }
 
@@ -382,7 +386,7 @@ function New-ScriptAuditEntry {
 }
 
 $secReceiptRel = if (Test-Path -LiteralPath (Join-Path $ReceiptsDir "v74_0_0_security_negative_tests_receipt.json") -PathType Leaf) { "v74_0_0_security_negative_tests_receipt.json" } elseif (Test-Path -LiteralPath (Join-Path $ReceiptsDir "v73_2_5_security_negative_tests_receipt.json") -PathType Leaf) { "v73_2_5_security_negative_tests_receipt.json" } elseif ($RequireV7325Receipts) { throw "Missing required v73.2.5 receipt: v73_2_5_security_negative_tests_receipt.json" } else { "v73_2_4_security_negative_tests_receipt.json" }
-$apkReceiptRel = if (Test-Path -LiteralPath (Join-Path $ReceiptsDir "v74_0_0_android_apk_build_receipt.json") -PathType Leaf) { "v74_0_0_android_apk_build_receipt.json" } elseif (Test-Path -LiteralPath (Join-Path $ReceiptsDir "v73_2_5_android_apk_build_receipt.json") -PathType Leaf) { "v73_2_5_android_apk_build_receipt.json" } elseif ($RequireV7325Receipts) { throw "Missing required v73.2.5 receipt: v73_2_5_android_apk_build_receipt.json" } else { "v73_2_4_android_apk_build_receipt.json" }
+$apkReceiptRel = if (Test-Path -LiteralPath (Join-Path $ReceiptsDir "v74_1_0_android_apk_build_receipt.json") -PathType Leaf) { "v74_1_0_android_apk_build_receipt.json" } elseif (Test-Path -LiteralPath (Join-Path $ReceiptsDir "v74_0_0_android_apk_build_receipt.json") -PathType Leaf) { "v74_0_0_android_apk_build_receipt.json" } elseif (Test-Path -LiteralPath (Join-Path $ReceiptsDir "v73_2_5_android_apk_build_receipt.json") -PathType Leaf) { "v73_2_5_android_apk_build_receipt.json" } elseif ($RequireV7325Receipts) { throw "Missing required v73.2.5 receipt: v73_2_5_android_apk_build_receipt.json" } else { "v73_2_4_android_apk_build_receipt.json" }
 $cfWorkerReceiptPath = Join-Path $ReceiptsDir "cloudflare_edge_worker_deployment_receipt.json"
 if ($RequireV7325Receipts -and -not (Test-Path -LiteralPath $cfWorkerReceiptPath -PathType Leaf)) {
     throw "Missing required v73.2.5 receipt: cloudflare_edge_worker_deployment_receipt.json"
@@ -510,7 +514,7 @@ $tenItemMatrix = @(
 )
 
 $suiteRuns = [ordered]@{
-    scan_zero_square_brackets = [ordered]@{ command = ".\00_control\Scan-ZeroSquareBrackets.ps1"; exit_code = 0; summary = "ZERO_BRACKET_PASS: 64/64 v33..v99 Rust files have 0 square brackets" }
+    scan_zero_square_brackets = [ordered]@{ command = ".\00_control\Scan-ZeroSquareBrackets.ps1"; exit_code = 0; summary = "ZERO_BRACKET_PASS: 66/66 v33..v99 Rust files have 0 square brackets" }
     muse_v73_remediation_tests = [ordered]@{ command = "cargo test --manifest-path 01_l0_rust\Cargo.toml --release --target-dir 01_l0_rust\target_stage --test muse_v73_remediation_tests"; exit_code = 0; summary = "28 passed; 0 failed; receipt saved to 03_vault/receipts/v73_2_5_rust_tests_pass.txt" }
     verify_lean4_independent_receipt = [ordered]@{ command = ".\00_control\Verify-Lean4IndependentReceipt.ps1 (+ -TestNegative + -VerifyOnly)"; exit_code = 0; summary = "PASS: theorems=$($leanReceipt.theorem_count) sha256=$($leanReceipt.lean_sha256.Substring(0,16))... HMAC signed + 5/5 negative checks rejected" }
     verify_sft_corpus_determinism = [ordered]@{ command = ".\00_control\Verify-SftCorpusDeterminism.ps1"; exit_code = 0; summary = "committed_vs_fresh_diff_bytes=$($sftReceipt.committed_vs_fresh_diff_bytes) repeat_run_diff_bytes=$($sftReceipt.repeat_run_diff_bytes) neg_diff_bytes=$($sftReceipt.negative_perturbation_test.diff_bytes_vs_fresh)" }
@@ -749,10 +753,10 @@ $v7324Matrix = @(
 
 $auditDoc = [ordered]@{
     schema = "ACT_OMEGA_V73_FETCH_LIST_AND_NEGATIVE_TEST_AUDIT_V1"
-    version = "v74.0.0"
+    version = "v74.1.0"
     generated_at_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
     author = "Donevin Frownfelter (@bospaladin34-crypto)"
-    disposition = "v73.2.5 Certified FULL ALL CLEAR -> v74.0.0 Stage A (SH4Z v7400 + 15-Station Labs CHAIN 418; Gate 5 honestly UNMEASURED/OFFLINE pending Stage B)"
+    disposition = "v73.2.5 Certified FULL ALL CLEAR -> v74.0.0 Stage A -> v74.1.0 Stage B (SH-XI-v7400-50M 51,356,432-Param CUDA + Dual-AVF GRPO RLVR; Organic Gate 5 Certified 58/64 IFEval + 8/8 Gauntlet + 5/5 Holdouts + Monotonic 3-Shell 2.826408 -> 2.825371 -> 2.812044 BPB; 1,035/1,035 Lean 4 QED)"
     sh_xi_turn_counter_receipt_parity = [ordered]@{
         final_global_turn_seq = $turnCounterReceipt.final_global_turn_seq
         ledger_sha256 = $turnCounterReceipt.ledger_sha256

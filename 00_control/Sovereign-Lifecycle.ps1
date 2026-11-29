@@ -1,5 +1,5 @@
 # C:\sovereign_manifold_v31\00_control\Sovereign-Lifecycle.ps1
-# ACT-Omega Net v74.0.0 (SH4Z v7400 TLV | CHAIN 418 | Live Lean 4 Formal QED) -- Unified Safe Cluster Start / Stop / Handover / Verify / Status Controller
+# ACT-Omega Net v74.1.0 (SH4Z v7400 TLV | SH-XI-v7400-50M Gate 5 Certified | CHAIN 418 | 1,035/1,035 Lean 4 QED) -- Unified Safe Cluster Start / Stop / Handover / Verify / Status Controller
 param(
     [ValidateSet("start", "stop", "stop-all", "restart", "status", "handover", "verify")]
     [string]$Action = "status",

@@ -1,7 +1,7 @@
 {
-  "name": "ACT-Omega Net v74.0.0 (SH4Z v7400 TLV | CHAIN 418 | Live Lean 4 QED | 15-Station Omega Labs + VPC Mesh + SH-XI MoE) — Sovereign Harmonic HUD",
+  "name": "ACT-Omega Net v74.1.0 (SH4Z v7400 TLV | SH-XI-50M Gate 5 Certified | CHAIN 418 | Live Lean 4 QED | 15-Station Omega Labs + VPC Mesh) — Sovereign Harmonic HUD",
   "short_name": "ACT-Omega HUD",
-  "description": "7-Mode Vesper Mica Shell (CLS 0.00, Interactive 15-Station Labs Tab) & 4-Tier Tri-Silicon Topological Cockpit HUD (Dynamic 15-Station Omega Labs Bridge, Cloudflare VPC Mesh & Hyperdrive PGWire -> DuckDB, Contextual SH4Z v7400 384D/768D + 32/256 Sparse MoE, 84,480 Neurons, 262,144 Bijected Cachelines, 418 Native Tools, Substantive Lean 4 Formal Proofs QED, 70 MCP Tools, 15.965 Hz Decadic Clock)",
+  "description": "7-Mode Vesper Mica Shell (CLS 0.00, Interactive 15-Station Labs Tab) & 4-Tier Tri-Silicon Topological Cockpit HUD (SH-XI-v7400-50M 51.36M Params Organic Gate 5 Certified, Dynamic 15-Station Omega Labs Bridge, Cloudflare VPC Mesh & Hyperdrive PGWire -> DuckDB, 84,480 Neurons, 262,144 Bijected Cachelines, 418 Native Tools, Substantive Lean 4 Formal Proofs QED, 70 MCP Tools, 15.965 Hz Decadic Clock)",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

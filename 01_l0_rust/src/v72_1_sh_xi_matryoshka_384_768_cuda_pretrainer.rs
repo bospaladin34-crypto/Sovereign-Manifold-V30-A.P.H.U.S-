@@ -8304,9 +8304,9 @@ pub fn v72_1_converse_execute_with_params(
         Err(_) => return v72_1_offline_weights_not_loaded(&prompt),
     };
     let h_hash = v72_1_fnv1a64_str(&prompt) as usize;
-    let ent0 = fw_tel.shell0_entropy_bits;
-    let ent1 = fw_tel.shell1_entropy_bits;
-    let mean_prob1 = fw_tel.mean_token_prob_768d;
+    let mut ent0 = fw_tel.shell0_entropy_bits;
+    let mut ent1 = fw_tel.shell1_entropy_bits;
+    let mut mean_prob1 = fw_tel.mean_token_prob_768d;
     let top8_agree = fw_tel.shell0_vs_shell1_top8_agreement;
     let delta_l2 = fw_tel.residual_delta_l2_norm;
     let best_doc_id = fw_tel.retrieved_doc_id;
@@ -8364,6 +8364,38 @@ pub fn v72_1_converse_execute_with_params(
         .wrapping_add(cur_tokens.len() as u64);
     let bpe = v72_1_get_bpe16k_tokenizer();
 
+    let mut turns_50m: Vec<crate::v72_2_sh_xi_sparse_moe_chatml_sft_and_rag::V72_2ChatTurn> =
+        Vec::with_capacity(2);
+    turns_50m.push(crate::v72_2_sh_xi_sparse_moe_chatml_sft_and_rag::V72_2ChatTurn {
+        role: String::from("system"),
+        content: format!("{}You are Sovereign Harmonic XI.", mode_tag),
+    });
+    turns_50m.push(crate::v72_2_sh_xi_sparse_moe_chatml_sft_and_rag::V72_2ChatTurn {
+        role: String::from("user"),
+        content: prompt.clone(),
+    });
+    let (mut tokens_50m, _) =
+        crate::v72_2_sh_xi_sparse_moe_chatml_sft_and_rag::v72_2_build_masked_chatml_sequence(
+            &turns_50m,
+        );
+    tokens_50m.push(TOK_ASSISTANT);
+
+    if let Some(gen50) = crate::v74_1_stage_b_cuda_gemm_and_avf_rlvr::v74_1_generate_with_50m_kv(
+        &tokens_50m,
+        max_tokens_opt.unwrap_or(112).clamp(1, 256),
+        temp_opt.unwrap_or(0.0_f32).clamp(0.0, 2.0),
+        wants_json,
+        wants_zero_bracket,
+        None,
+        rng_state,
+    ) {
+        new_tokens = gen50.new_tokens;
+        if !new_tokens.is_empty() {
+            ent0 = gen50.mean_ent0;
+            ent1 = gen50.mean_ent2;
+            mean_prob1 = gen50.mean_top1_prob;
+        }
+    } else {
     let guard = match SH_XI_TRAINED_MODEL.read() {
         Ok(g) => g,
         Err(p) => p.into_inner(),
@@ -8586,6 +8618,7 @@ pub fn v72_1_converse_execute_with_params(
         }
     } else {
         return v72_1_offline_weights_not_loaded(&prompt);
+    }
     }
 
     let synthesized_answer: String = if new_tokens.is_empty() {

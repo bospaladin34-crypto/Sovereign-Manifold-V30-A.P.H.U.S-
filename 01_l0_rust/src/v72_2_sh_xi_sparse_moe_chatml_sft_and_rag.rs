@@ -113,7 +113,7 @@ pub const C_SH_XI_SESSION_COUNTERS_PATH: &str =
 pub const E_SH_XI_SESSION_COUNTERS_PATH: &str =
     "E:\\Sovereign_Manifold_SSD_Vault\\connectome\\sh_xi_session_turn_counters.json";
 
-fn v72_2_expert_domain_name(slot_id: usize) -> &'static str {
+pub fn v72_2_expert_domain_name(slot_id: usize) -> &'static str {
     match slot_id {
         0 => "E00_Conversational_Dialogue_And_Tone",
         1 => "E01_Idiomatic_Standard_Rust_Codegen",
@@ -2971,7 +2971,7 @@ impl Clone for V72_2TurnCounterLedger {
 static SESSION_TURN_COUNTER_STORE: Mutex<Option<V72_2TurnCounterLedger>> = Mutex::new(None);
 static TEST_COUNTER_PATHS_OVERRIDE: Mutex<Option<(String, String)>> = Mutex::new(None);
 
-fn v72_2_build_masked_chatml_sequence(turns: &Vec<V72_2ChatTurn>) -> (Vec<u16>, Vec<u8>) {
+pub fn v72_2_build_masked_chatml_sequence(turns: &Vec<V72_2ChatTurn>) -> (Vec<u16>, Vec<u8>) {
     let mut seq_toks: Vec<u16> = Vec::with_capacity(256);
     let mut loss_mask: Vec<u8> = Vec::with_capacity(256);
 
@@ -5689,7 +5689,34 @@ pub fn v72_2_converse_execute_full_with_params(
     let mut step: usize = 0;
     let step_budget: usize = max_new_tokens;
     let mut utf8_state = V72_2Utf8ByteState::new();
+    let mut mean_prob_768_eff: f64 = base_res.mean_token_prob_768d;
 
+    if let Some(gen50) = crate::v74_1_stage_b_cuda_gemm_and_avf_rlvr::v74_1_generate_with_50m_kv(
+        &cur_tokens,
+        max_tokens_opt.unwrap_or(112).clamp(1, 256),
+        temp_opt.unwrap_or(0.0_f32).clamp(0.0, 2.0),
+        wants_json,
+        wants_zero_bracket,
+        forbidden_word_opt.as_deref(),
+        rng_state,
+    ) {
+        for tk in gen50.new_tokens.iter() {
+            let cnt = token_counts.entry(*tk).or_insert(0);
+            *cnt += 1;
+        }
+        step = gen50.new_tokens.len();
+        new_tokens = gen50.new_tokens;
+        sum_ent0 = gen50.mean_ent0 * (step.max(1) as f64);
+        sum_ent1 = gen50.mean_ent1 * (step.max(1) as f64);
+        sum_ent2 = gen50.mean_ent2 * (step.max(1) as f64);
+        if step > 0 {
+            mean_prob_768_eff = gen50.mean_top1_prob;
+        }
+        last_top1_expert_id = gen50.top1_expert;
+        last_top2_expert_id = gen50.top2_expert;
+        last_top1_expert_name = String::from(v72_2_expert_domain_name(gen50.top1_expert));
+        last_top2_expert_name = String::from(v72_2_expert_domain_name(gen50.top2_expert));
+    } else {
     while step < step_budget {
         let fw_res = if cur_tokens.len() <= 256 {
             match (inc_state_opt.as_mut(), last_pushed_tok) {
@@ -5990,6 +6017,7 @@ pub fn v72_2_converse_execute_full_with_params(
 
         step += 1;
     }
+    }
 
     let synthesized_answer: String = if new_tokens.is_empty() {
         String::new()
@@ -6048,7 +6076,7 @@ pub fn v72_2_converse_execute_full_with_params(
         new_tokens.len(),
         token_counts.len(),
         mean_ent2,
-        base_res.mean_token_prob_768d,
+        mean_prob_768_eff,
         wants_json,
         json_valid,
         wants_zero_bracket,
@@ -6089,7 +6117,7 @@ pub fn v72_2_converse_execute_full_with_params(
         generated_tokens_len: new_tokens.len(),
         shell0_entropy_bits: if step > 0 { sum_ent0 / (step as f64) } else { base_res.shell0_entropy_bits },
         shell1_entropy_bits: if step > 0 { sum_ent1 / (step as f64) } else { base_res.shell1_entropy_bits },
-        mean_token_prob_768d: base_res.mean_token_prob_768d,
+        mean_token_prob_768d: mean_prob_768_eff,
         shell0_vs_shell1_top8_agreement: base_res.shell0_vs_shell1_top8_agreement,
         residual_delta_l2_norm: base_res.residual_delta_l2_norm,
         retrieved_doc_id: base_res.retrieved_doc_id,

@@ -43,9 +43,13 @@ pub const V74_0_OSP4_MAGIC: u32 = 0x4F53_5034; // "OSP4"
 pub const V74_0_OTRI_MMF_NAME: &str = "Local\\OmegaTriEngineUniforms";
 pub const V74_0_OTRI_MAGIC: u32 = 0x4F54_5249; // "OTRI"
 pub const V74_0_OTRI_CONTRACT_V1: u32 = 0x0001_0201;
+pub const V74_0_OTRI_CONTRACT_V2: u32 = 0x0001_0900;
 pub const V74_0_OTRI_TOTAL_BYTES: usize = 384;
+pub const V74_0_OTRI_EXT_TOTAL_BYTES: usize = 512;
 pub const V74_0_OTRI_UNIFORM_BYTES: usize = 320;
 pub const V74_0_OTRI_UNIFORM_FLOATS: usize = 80;
+pub const V74_0_OTRI_EXT_OFFSET: usize = 384;
+pub const V74_0_OTRI_EXT_FLOATS: usize = 32;
 pub const V74_0_OTRI_TRAILER_OFFSET: usize = 320;
 pub const V74_0_LEAN_MIN_QED_V74: usize = 1027;
 pub const C_SH_OMEGA_LABS_V7400_JSONL: &str = "03_vault/corpus/sh_omega_labs_v7400.jsonl";
@@ -464,7 +468,12 @@ pub fn v74_0_parse_otri_384b_frame(buf: &Vec<u8>) -> Result<V74OtriSeqlockFrame,
         return Err("OTRI_CRC32_MISMATCH");
     }
 
-    let mut uniforms_f32: Vec<f32> = Vec::with_capacity(V74_0_OTRI_UNIFORM_FLOATS);
+    let full_floats = if contract >= V74_0_OTRI_CONTRACT_V2 && buf.len() >= V74_0_OTRI_EXT_TOTAL_BYTES {
+        V74_0_OTRI_UNIFORM_FLOATS + V74_0_OTRI_EXT_FLOATS
+    } else {
+        V74_0_OTRI_UNIFORM_FLOATS
+    };
+    let mut uniforms_f32: Vec<f32> = Vec::with_capacity(full_floats);
     let mut k = 0usize;
     while k < V74_0_OTRI_UNIFORM_FLOATS {
         let bits = v74_0_read_u32_le(buf, k * 4).ok_or("OTRI_UNIFORM_OOB")?;
@@ -474,6 +483,19 @@ pub fn v74_0_parse_otri_384b_frame(buf: &Vec<u8>) -> Result<V74OtriSeqlockFrame,
         }
         uniforms_f32.push(val);
         k += 1;
+    }
+    if full_floats > V74_0_OTRI_UNIFORM_FLOATS {
+        let mut ek = 0usize;
+        while ek < V74_0_OTRI_EXT_FLOATS {
+            let bits = v74_0_read_u32_le(buf, V74_0_OTRI_EXT_OFFSET + ek * 4).ok_or("OTRI_EXT_UNIFORM_OOB")?;
+            let val = f32::from_bits(bits);
+            if val.is_finite() {
+                uniforms_f32.push(val);
+            } else {
+                uniforms_f32.push(0.0f32);
+            }
+            ek += 1;
+        }
     }
 
     Ok(V74OtriSeqlockFrame {
@@ -534,7 +556,7 @@ pub fn v74_0_encode_otri_384b_frame(
     Some(buf)
 }
 
-/// Live Win32 `Local\OmegaTriEngineUniforms` (`OTRI`, 384 B) MMF Seqlock Reader.
+/// Live Win32 `Local\OmegaTriEngineUniforms` (`OTRI`, 384 B v1.2 + 512 B v1.9) MMF Seqlock Reader.
 pub fn v74_0_read_otri_mmf_live() -> Result<V74OtriSeqlockFrame, &'static str> {
     const FILE_MAP_READ: u32 = 0x0004;
     extern "system" {
@@ -563,7 +585,13 @@ pub fn v74_0_read_otri_mmf_live() -> Result<V74OtriSeqlockFrame, &'static str> {
         if h.is_null() {
             return Err("UNMEASURED/OFFLINE");
         }
-        let p = MapViewOfFile(h, FILE_MAP_READ, 0, 0, V74_0_OTRI_TOTAL_BYTES);
+        // Try mapping 512B (v1.9 extended contract) first, falling back to 384B (v1.2 legacy contract)
+        let mut map_len = V74_0_OTRI_EXT_TOTAL_BYTES;
+        let mut p = MapViewOfFile(h, FILE_MAP_READ, 0, 0, V74_0_OTRI_EXT_TOTAL_BYTES);
+        if p.is_null() {
+            map_len = V74_0_OTRI_TOTAL_BYTES;
+            p = MapViewOfFile(h, FILE_MAP_READ, 0, 0, V74_0_OTRI_TOTAL_BYTES);
+        }
         if p.is_null() {
             CloseHandle(h);
             return Err("UNMEASURED/OFFLINE");
@@ -580,9 +608,9 @@ pub fn v74_0_read_otri_mmf_live() -> Result<V74OtriSeqlockFrame, &'static str> {
                 attempt += 1;
                 continue;
             }
-            let mut snap: Vec<u8> = Vec::with_capacity(V74_0_OTRI_TOTAL_BYTES);
+            let mut snap: Vec<u8> = Vec::with_capacity(map_len);
             let mut idx = 0usize;
-            while idx < V74_0_OTRI_TOTAL_BYTES {
+            while idx < map_len {
                 snap.push(ptr::read_volatile(p.add(idx)));
                 idx += 1;
             }

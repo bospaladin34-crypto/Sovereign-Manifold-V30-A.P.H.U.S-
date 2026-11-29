@@ -81,7 +81,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-const val SOVEREIGN_FALLBACK_VERSION = "v74.0.0" // SCAFFOLD: Compiled APK release fallback — dynamically overridden by live /api/v1/health or /api/v1/telemetry release_version
+const val SOVEREIGN_FALLBACK_VERSION = "v74.1.0" // SCAFFOLD: Compiled APK release fallback — dynamically overridden by live /api/v1/health or /api/v1/telemetry release_version
 @Volatile var SOVEREIGN_APP_VERSION: String = SOVEREIGN_FALLBACK_VERSION
 const val SOVEREIGN_TLV_VERSION = "v7400" // SCAFFOLD: Compiled TLV protocol fallback — dynamically overridden by live host tlv_version
 const val SOVEREIGN_CHAIN_TOOLS = 418 // SCAFFOLD: Compiled CHAIN 418 milestone fallback — dynamically overridden by live host tools_count

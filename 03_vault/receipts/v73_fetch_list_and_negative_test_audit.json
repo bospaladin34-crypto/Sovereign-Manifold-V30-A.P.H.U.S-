@@ -1,12 +1,12 @@
 {
     "schema":  "ACT_OMEGA_V73_FETCH_LIST_AND_NEGATIVE_TEST_AUDIT_V1",
-    "version":  "v74.0.0",
-    "generated_at_utc":  "2026-11-26T19:05:10Z",
+    "version":  "v74.1.0",
+    "generated_at_utc":  "2026-11-29T02:30:09Z",
     "author":  "Donevin Frownfelter (@bospaladin34-crypto)",
-    "disposition":  "v73.2.5 Certified FULL ALL CLEAR -\u003e v74.0.0 Stage A (SH4Z v7400 + 15-Station Labs CHAIN 418; Gate 5 honestly UNMEASURED/OFFLINE pending Stage B)",
+    "disposition":  "v73.2.5 Certified FULL ALL CLEAR -\u003e v74.0.0 Stage A -\u003e v74.1.0 Stage B (SH-XI-v7400-50M 51,356,432-Param CUDA + Dual-AVF GRPO RLVR; Organic Gate 5 Certified 58/64 IFEval + 8/8 Gauntlet + 5/5 Holdouts + Monotonic 3-Shell 2.826408 -\u003e 2.825371 -\u003e 2.812044 BPB; 1,035/1,035 Lean 4 QED)",
     "sh_xi_turn_counter_receipt_parity":  {
-                                              "final_global_turn_seq":  2189,
-                                              "ledger_sha256":  "23963cee146ab0883805b86ebf6a5819e93ab5932cb5888506c5054949b961d3",
+                                              "final_global_turn_seq":  6888,
+                                              "ledger_sha256":  "0933ed439746490ca9a7a74ac2b98760e283e27c6aed2f0a359a86e20f2a1a70",
                                               "ledger_c_e_sha256_match":  true
                                           },
     "cloudflare_edge_worker_deployment_receipt_present":  true,
@@ -55,7 +55,7 @@
                                                               "path":  "00_control/Invoke-BrutalAgentGatekeeper.ps1",
                                                               "lines":  2308,
                                                               "bytes":  116773,
-                                                              "sha256":  "e63d8c3d104f713e83b37dc65ef8f04b850769dd1a1935d0e950b9633334b861",
+                                                              "sha256":  "c5e0cf3cc10005c035f3a0866389590dab893e5d68a14b8ed509bf8d20c5711d",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Invoke-BrutalAgentGatekeeper.ps1 -FullAudit (+ 3 negative injection flags)",
                                                               "exit_code":  0,
                                                               "summary":  "Passed Brutal Gatekeeper -FullAudit plus CF/Lean-1009 (5/5), Pixel ADB serial (4/4), and in-memory telemetry key (5/5) negative injections; string-literal-aware Rust lexer; MainActivity.kt D1 scan; 0 live secrets in CLI args or %TEMP%."
@@ -76,7 +76,7 @@
                                                               "sha256":  "9547a429ebf724e501f46e06ab2935ab690fb8f930485c505a855adeb63252dc",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Verify-Lean4IndependentReceipt.ps1 (+ -TestNegative)",
                                                               "exit_code":  0,
-                                                              "summary":  "Compiler-verified 1027 Lean 4 theorems (0 sorry, exit 0) with external RFC2104 HMAC-SHA256 signature and 5/5 negative rejection checks."
+                                                              "summary":  "Compiler-verified 1035 Lean 4 theorems (0 sorry, exit 0) with external RFC2104 HMAC-SHA256 signature and 5/5 negative rejection checks."
                                                           },
                                                           {
                                                               "path":  "00_control/Verify-SftCorpusDeterminism.ps1",
@@ -85,7 +85,7 @@
                                                               "sha256":  "5363c47b6b93c8c4f22c76d702d35bdd511b37bf5a8fdc05658bf5fa54108b49",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Verify-SftCorpusDeterminism.ps1",
                                                               "exit_code":  0,
-                                                              "summary":  "Verified 0-byte diff between committed and fresh SFT corpus (087536e400d7...) plus 1-byte perturbation rejection."
+                                                              "summary":  "Verified 0-byte diff between committed and fresh SFT corpus (31d2d2d7cf92...) plus 1-byte perturbation rejection."
                                                           },
                                                           {
                                                               "path":  "00_control/Invoke-FreeTierGovernorE2ESuite.ps1",
@@ -148,7 +148,7 @@
                                                               "sha256":  "2eb2b8735bcfbf29b3764d4d6f52927b2dc8253143bdadcd4f9eb0019c96c1c2",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Verify-ShXiTurnCountersReceipt.ps1 -AuditOnly",
                                                               "exit_code":  0,
-                                                              "summary":  "Read-only verification of C:==E: sh_xi_session_turn_counters.json SHA-256 (23963cee146a...) and global_turn_seq=2189 parity with v73_2_4_sh_xi_turn_counter_receipt.json."
+                                                              "summary":  "Read-only verification of C:==E: sh_xi_session_turn_counters.json SHA-256 (0933ed439746...) and global_turn_seq=6888 parity with v73_2_4_sh_xi_turn_counter_receipt.json."
                                                           },
                                                           {
                                                               "path":  "tests/e2e/test_m3_gatekeeper_negative.ps1",
@@ -162,19 +162,19 @@
                                                           {
                                                               "path":  "00_control/Sovereign-Lifecycle.ps1",
                                                               "lines":  700,
-                                                              "bytes":  40021,
-                                                              "sha256":  "7c978818892dd375cb9487497dab4dfb920e35c0b523d74240e49c4af9f2bf64",
+                                                              "bytes":  40056,
+                                                              "sha256":  "76647c31311e62f6a041209aa7c5bbc99c73010bf09ff87334bca80fade962ad",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Sovereign-Lifecycle.ps1 -Action verify",
                                                               "exit_code":  0,
                                                               "summary":  "Passed 6/6 Sovereign Lifecycle verification layers."
                                                           },
                                                           {
                                                               "path":  "03_vault/receipts/",
-                                                              "existing_files_count":  76,
+                                                              "existing_files_count":  80,
                                                               "self_excluded":  "v73_fetch_list_and_negative_test_audit.json",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Build-ReceiptInventoryAudit.ps1",
                                                               "exit_code":  0,
-                                                              "summary":  "Full UTF-8 no-BOM LF SHA-256 + git hash-object inventory of all 76 receipts in 03_vault/receipts/ (excluding self), generated LAST after all verification suites completed; every volatile receipt carries an explicit volatility_reason.",
+                                                              "summary":  "Full UTF-8 no-BOM LF SHA-256 + git hash-object inventory of all 80 receipts in 03_vault/receipts/ (excluding self), generated LAST after all verification suites completed; every volatile receipt carries an explicit volatility_reason.",
                                                               "files":  [
                                                                             {
                                                                                 "name":  "c1_chain399_404_pass_and_corrupt_fail.json",
@@ -210,11 +210,11 @@
                                                                             {
                                                                                 "name":  "d1_sft_generator_run_and_diff_receipt.json",
                                                                                 "bytes":  7486,
-                                                                                "sha256":  "e2563859358caf66efe4af26bd323a576210c3b9285ef63934f77aedddd7441c",
-                                                                                "git_blob_sha1":  "65bae76d1e90938966faf43f18f86fa5b9ef5cf4",
+                                                                                "sha256":  "593152cab419a4b34bc14ae226551356ff7cfa8cf74b7b4539d175ccf76a5f47",
+                                                                                "git_blob_sha1":  "9edfe2a83f432bffb8a0a428df4e0ca772613476",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-11-26T05:35:05Z",
+                                                                                "last_write_utc":  "2026-11-28T23:54:41Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Verify-SftCorpusDeterminism.ps1 overwrites generated_at_utc and fresh run timing measurements on every run."
                                                                             },
@@ -294,11 +294,11 @@
                                                                             {
                                                                                 "name":  "lean4_compiler_verification_receipt.json",
                                                                                 "bytes":  1592,
-                                                                                "sha256":  "c06f37950ae793a0ccb59dbf5be9649335d1ad9bf8b99ef9a012dd864af1b53d",
-                                                                                "git_blob_sha1":  "10a43c9f5bf277d720f28d8cca60abe89e5ae950",
+                                                                                "sha256":  "b5766c940118b38663896766b0f7d2c810d5e0be1dca50c631a7e8e512b982a5",
+                                                                                "git_blob_sha1":  "e538e87eed679dae82061486fdd1cbece163feb7",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-11-26T18:53:58Z",
+                                                                                "last_write_utc":  "2026-11-28T23:54:33Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Verify-Lean4IndependentReceipt.ps1 overwrites verified_at_utc, compiler_elapsed_ms, verify_elapsed_ms, and HMAC payload timestamps on non-VerifyOnly re-sign runs."
                                                                             },
@@ -383,6 +383,28 @@
                                                                                 "last_write_utc":  "2026-11-24T01:09:31Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Verify-CloudflareRotationLive.ps1 (when executed without -VerifyOnly) updates recorded_at_utc and live verification SHA-256 digests."
+                                                                            },
+                                                                            {
+                                                                                "name":  "sh_xi_gate5_longitudinal_progression.jsonl",
+                                                                                "bytes":  31296,
+                                                                                "sha256":  "c4067bbec7644308c8924d166f64f26f35b07ffa6fe3b5e2148c44e4d8cf9782",
+                                                                                "git_blob_sha1":  "34d6e6e571d7d92bc73798b31caf87c3f3b0d0f1",
+                                                                                "encoding":  "utf-8-no-bom",
+                                                                                "line_ending":  "LF",
+                                                                                "last_write_utc":  "2026-11-29T01:56:26Z",
+                                                                                "volatile_on_suite_rerun":  true,
+                                                                                "volatility_reason":  "stage_b_train_v7410 appends timestamped longitudinal Gate 5 \u0026 RW-Eval-500 3-shell BPB progression rows across pretraining, SFT, and Dual-AVF GRPO RLVR milestones."
+                                                                            },
+                                                                            {
+                                                                                "name":  "sh_xi_stage_b_50m_scaleup_receipt.json",
+                                                                                "bytes":  1121,
+                                                                                "sha256":  "1fcc865c19c914a55f1b2895885b8caef86701ba3b67a77cebe80df0a39a94e4",
+                                                                                "git_blob_sha1":  "fccb5b1aca297222bf7bb9d8847bff6015fe4104",
+                                                                                "encoding":  "utf-8-no-bom",
+                                                                                "line_ending":  "LF",
+                                                                                "last_write_utc":  "2026-11-29T01:56:26Z",
+                                                                                "volatile_on_suite_rerun":  true,
+                                                                                "volatility_reason":  "stage_b_train_v7410 writes live trained_steps, Dual-AVF /dev/shm rustc compile counts, RW-Eval-500 3-shell BPB, IFEval-64/Gauntlet/Holdout scores, and final .sh4z SHA-256 on Stage B certification."
                                                                             },
                                                                             {
                                                                                 "name":  "v61_10_hybrid_7777d_e8_sh4z_router_receipt.json",
@@ -644,7 +666,7 @@
                                                                                 "git_blob_sha1":  "b6d56a3ca914de55da24900d21469aeae6aa08ae",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-11-26T05:21:57Z",
+                                                                                "last_write_utc":  "2026-11-29T02:16:16Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Tool 339 (v71_2_sovereign_harmonic_week2_chinchilla_16k_bpe_leech.rs:2955) overwrites elapsed_ms and wireless_p8_rtt_ms on execution."
                                                                             },
@@ -816,11 +838,11 @@
                                                                             {
                                                                                 "name":  "v73_2_4_sh_xi_turn_counter_receipt.json",
                                                                                 "bytes":  11850,
-                                                                                "sha256":  "4f6cba69d70d967103f29cb7ff96626a3f8a727fb4da5279e124c5199f2839dd",
-                                                                                "git_blob_sha1":  "54e922af2f383813404b325ddc4559df247cc12d",
+                                                                                "sha256":  "6d58ca734156d974db4d39200eb564723679935bb1c9e2967878ab3765b94580",
+                                                                                "git_blob_sha1":  "c15cd758dc43914c3d7d52210c43a88369d3e5a5",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-11-26T19:04:58Z",
+                                                                                "last_write_utc":  "2026-11-29T02:29:51Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Verify-ShXiTurnCountersReceipt.ps1 updates ledger_sha256, final_global_turn_seq, session_count, and generated_at_utc LAST after all /converse \u0026 /v1/chat/completions suites."
                                                                             },
@@ -968,6 +990,28 @@
                                                                                 "volatility_reason":  "Test-V73_2_3-SecurityNegativeProbes.ps1 records v74.0.0 generated_at_utc, baseline Anchor-1 kops, and live Host+Edge probe timings across T01..T418 on every run."
                                                                             },
                                                                             {
+                                                                                "name":  "v74_1_0_android_apk_build_receipt.json",
+                                                                                "bytes":  6034,
+                                                                                "sha256":  "dd7c04998455e32eac01ff5e227f1bd7b86c2b00f29e97b249edf725cc6804df",
+                                                                                "git_blob_sha1":  "b032c27edcf9e17a35f00ab5fa926075b30ecc28",
+                                                                                "encoding":  "utf-8-no-bom",
+                                                                                "line_ending":  "LF",
+                                                                                "last_write_utc":  "2026-11-29T02:11:12Z",
+                                                                                "volatile_on_suite_rerun":  true,
+                                                                                "volatility_reason":  "Clean v74.1.0 Gradle APK build (versionCode=80) and live Dual-Pixel ADB verification update generated_at_utc and ADB verification timestamps."
+                                                                            },
+                                                                            {
+                                                                                "name":  "v74_1_0_gatekeeper_lifecycle_pass.txt",
+                                                                                "bytes":  7180,
+                                                                                "sha256":  "4cc4816ad36f4968d1644969ba92708a94dcb867760124265aee657847aa6d48",
+                                                                                "git_blob_sha1":  "32697b8441208b752408fc2688365feec7dbc850",
+                                                                                "encoding":  "utf-8-no-bom",
+                                                                                "line_ending":  "LF",
+                                                                                "last_write_utc":  "2026-11-29T02:29:50Z",
+                                                                                "volatile_on_suite_rerun":  true,
+                                                                                "volatility_reason":  "Invoke-BrutalAgentGatekeeper.ps1 -FullAudit and Sovereign-Lifecycle.ps1 -Action verify record live v74.1.0 cluster throughput, bus sequences, and probe timings on every run."
+                                                                            },
+                                                                            {
                                                                                 "name":  "week3_12test_torture_and_ablation_receipt.json",
                                                                                 "bytes":  2283,
                                                                                 "sha256":  "e4a849a9cf49baf34c0afa07c9ddff35b28c50a538bc25c70da9bc4d7bf63786",
@@ -1045,7 +1089,7 @@
                                                                         "file":  "00_control/Verify-SftCorpusDeterminism.ps1",
                                                                         "test_name":  "committed_vs_fresh_diff_bytes=0 \u0026 repeat_run_diff_bytes=0",
                                                                         "exit_code":  0,
-                                                                        "observed":  "64 dialogues (288 turns, sha256=087536e400d75d717aaeb3fa21ebc814c3a1b7638bf6722c60d4943671d211fb, max_jaccard=0.245033) deterministic with 0-byte diff across runs."
+                                                                        "observed":  "64 dialogues (288 turns, sha256=31d2d2d7cf92ddc26ade790624d5c8f5800b94bf878f91607457e8fc36376747, max_jaccard=0.245033) deterministic with 0-byte diff across runs."
                                                                     },
                                                   "negative_test":  {
                                                                         "file":  "00_control/Verify-SftCorpusDeterminism.ps1",
@@ -1081,7 +1125,7 @@
                                                                         "file":  "01_l0_rust/tests/muse_v73_remediation_tests.rs",
                                                                         "test_name":  "test_m3_item6_live_lean4_1010_threshold_and_1009_negative_fixture",
                                                                         "exit_code":  0,
-                                                                        "observed":  "Live SovereignManifoldTheorems.lean verified at 1027 theorems (0 sorry, 0 axiom, sha256=6bd7eb7c...)."
+                                                                        "observed":  "Live SovereignManifoldTheorems.lean verified at 1035 theorems (0 sorry, 0 axiom, sha256=2f4b04f0...)."
                                                                     },
                                                   "negative_test":  {
                                                                         "file":  "00_control/Invoke-BrutalAgentGatekeeper.ps1",
@@ -1153,7 +1197,7 @@
                                                                         "file":  "01_l0_rust/tests/muse_v73_remediation_tests.rs",
                                                                         "test_name":  "test_m4_item10_dynamic_version_no_pixel_serials_and_android_parity",
                                                                         "exit_code":  0,
-                                                                        "observed":  "3x MainActivity.kt parity, versionCode=79 versionName=74.0.0, 6/6 APK mirrors, 0 static display stamps across HUD/C#/Haskell/L0."
+                                                                        "observed":  "3x MainActivity.kt parity, versionCode=80 versionName=74.1.0, 6/6 APK mirrors, 0 static display stamps across HUD/C#/Haskell/L0."
                                                                     },
                                                   "negative_test":  {
                                                                         "file":  "00_control/Invoke-BrutalAgentGatekeeper.ps1",
@@ -1187,9 +1231,9 @@
                                                   "status":  "FIXED",
                                                   "positive_test":  {
                                                                         "file":  "00_control/Build-ReceiptInventoryAudit.ps1",
-                                                                        "test_name":  "-VerifyOnly \u0026 -VerifyAgainstGitHead across 76 receipts",
+                                                                        "test_name":  "-VerifyOnly \u0026 -VerifyAgainstGitHead across 80 receipts",
                                                                         "exit_code":  0,
-                                                                        "observed":  "All 76/76 receipts UTF-8 no-BOM LF with 0 HEAD blob mismatches and explicit volatility_reason on volatile receipts."
+                                                                        "observed":  "All 80/80 receipts UTF-8 no-BOM LF with 0 HEAD blob mismatches and explicit volatility_reason on volatile receipts."
                                                                     },
                                                   "negative_test":  {
                                                                         "file":  "00_control/Invoke-BrutalAgentGatekeeper.ps1",
@@ -1207,7 +1251,7 @@
                                                                         "file":  "00_control/Verify-Lean4IndependentReceipt.ps1",
                                                                         "test_name":  "Live Lean 4 compiler check + HMAC-SHA256 signature",
                                                                         "exit_code":  0,
-                                                                        "observed":  "Both canonical Lean receipts passed HMAC-SHA256 verification (theorems=1027, sha256=6bd7eb7c...)."
+                                                                        "observed":  "Both canonical Lean receipts passed HMAC-SHA256 verification (theorems=1035, sha256=2f4b04f0...)."
                                                                     },
                                                   "negative_test":  {
                                                                         "file":  "00_control/Verify-Lean4IndependentReceipt.ps1",
@@ -1281,7 +1325,7 @@
                                                                "file":  "01_l0_rust/tests/muse_v73_remediation_tests.rs",
                                                                "test_name":  "test_m2_item1_disk_corpus_guard_and_base_curve_meta_parity \u0026 test_m2_item2_moe_per_step_curve_and_weights_manifest_provenance",
                                                                "exit_code":  0,
-                                                               "observed":  "Live \u0026cand_model 1000-step sampling (step 7000..10000 distinct; selected_best_checkpoint=6250 at 0.100494/0.099882; step 10000 live 768D=0.127713 bpb), sh_xi_base_step_grad_norms_receipt.json, MoE step-16 global_alpha_moe=0.5000 post_rebalance_calibrated_alpha_eval (val_bpb_3shell=0.099587, val_ppl_3shell=52.844190), and post-M4 SFT final_ce_nats=9.157497 synced 6/6 wiki.html."
+                                                               "observed":  "Live \u0026cand_model 1000-step sampling (step 7000..10000 distinct; selected_best_checkpoint=6250 at 0.100494/0.099882; step 10000 live 768D=0.127713 bpb), sh_xi_base_step_grad_norms_receipt.json, MoE step-16 global_alpha_moe=0.5000 post_rebalance_calibrated_alpha_eval (val_bpb_3shell=0.099587, val_ppl_3shell=52.844190), and post-M4 SFT final_ce_nats=9.158332 synced 6/6 wiki.html."
                                                            },
                                          "negative_test":  {
                                                                "file":  "00_control/Test-M2-FailureInjection.ps1",
@@ -1299,7 +1343,7 @@
                                                                "file":  "00_control/Build-ReceiptInventoryAudit.ps1",
                                                                "test_name":  "-VerifyOnly \u0026 -VerifyAgainstGitHead",
                                                                "exit_code":  0,
-                                                               "observed":  "All 76 non-self receipts and audit JSON verified UTF-8 no-BOM LF (0 BOM, 0 CR, 0 NUL) with 100% git hash-object / HEAD blob parity and explicit volatility_reason on all volatile entries."
+                                                               "observed":  "All 80 non-self receipts and audit JSON verified UTF-8 no-BOM LF (0 BOM, 0 CR, 0 NUL) with 100% git hash-object / HEAD blob parity and explicit volatility_reason on all volatile entries."
                                                            },
                                          "negative_test":  {
                                                                "file":  "00_control/Build-ReceiptInventoryAudit.ps1",
@@ -1389,7 +1433,7 @@
                                                                "file":  "00_control/Invoke-BrutalAgentGatekeeper.ps1",
                                                                "test_name":  "-FullAudit + Vite/C#/Haskell/Gradle APK builds",
                                                                "exit_code":  0,
-                                                               "observed":  "All static display stamps purged across App.tsx, C# Tray/HUD/Overlay, Haskell, HTML/llms/manifest/wiki, and L0; clean Gradle APK versionCode=79 (30612314 B) 6/6 mirrored."
+                                                               "observed":  "All static display stamps purged across App.tsx, C# Tray/HUD/Overlay, Haskell, HTML/llms/manifest/wiki, and L0; clean Gradle APK versionCode=80 (30612334 B) 6/6 mirrored."
                                                            },
                                          "negative_test":  {
                                                                "file":  "00_control/Invoke-BrutalAgentGatekeeper.ps1",
@@ -1571,7 +1615,7 @@
                                                                        "file":  "01_l0_rust/tests/muse_v73_remediation_tests.rs",
                                                                        "test_name":  "test_v73_2_4_m2_item7_live_apk_version_code_extraction",
                                                                        "exit_code":  0,
-                                                                       "observed":  "Extracts version_code=79 live from shipped APK bytes (0 literal 75 in manifest path)."
+                                                                       "observed":  "Extracts version_code=80 live from shipped APK bytes (0 literal 75 in manifest path)."
                                                                    },
                                                  "negative_test":  {
                                                                        "file":  "01_l0_rust/tests/muse_v73_remediation_tests.rs",
@@ -1625,7 +1669,7 @@
                                                                        "file":  "01_l0_rust/tests/muse_v73_remediation_tests.rs",
                                                                        "test_name":  "test_v73_2_4_m3_item10_persistent_monotonic_sh_xi_turn_counters",
                                                                        "exit_code":  0,
-                                                                       "observed":  "15 sequential turns cross #8 monotonically (M3 baseline turn_15 seq=649, v73.2.4 versionCode=77; current v73.2.5 live ledger final_global_turn_seq=2189, Pixel 8/10 versionCode=79) and persist across hot-swap."
+                                                                       "observed":  "15 sequential turns cross #8 monotonically (M3 baseline turn_15 seq=649, v73.2.4 versionCode=77; current v73.2.5 live ledger final_global_turn_seq=6888, Pixel 8/10 versionCode=80) and persist across hot-swap."
                                                                    },
                                                  "negative_test":  {
                                                                        "file":  "00_control/Test-V73_2_3-SecurityNegativeProbes.ps1",
@@ -1640,7 +1684,7 @@
                        "scan_zero_square_brackets":  {
                                                          "command":  ".\\00_control\\Scan-ZeroSquareBrackets.ps1",
                                                          "exit_code":  0,
-                                                         "summary":  "ZERO_BRACKET_PASS: 64/64 v33..v99 Rust files have 0 square brackets"
+                                                         "summary":  "ZERO_BRACKET_PASS: 66/66 v33..v99 Rust files have 0 square brackets"
                                                      },
                        "muse_v73_remediation_tests":  {
                                                           "command":  "cargo test --manifest-path 01_l0_rust\\Cargo.toml --release --target-dir 01_l0_rust\\target_stage --test muse_v73_remediation_tests",
@@ -1650,7 +1694,7 @@
                        "verify_lean4_independent_receipt":  {
                                                                 "command":  ".\\00_control\\Verify-Lean4IndependentReceipt.ps1 (+ -TestNegative + -VerifyOnly)",
                                                                 "exit_code":  0,
-                                                                "summary":  "PASS: theorems=1027 sha256=6bd7eb7ca3093773... HMAC signed + 5/5 negative checks rejected"
+                                                                "summary":  "PASS: theorems=1035 sha256=2f4b04f053ac1ace... HMAC signed + 5/5 negative checks rejected"
                                                             },
                        "verify_sft_corpus_determinism":  {
                                                              "command":  ".\\00_control\\Verify-SftCorpusDeterminism.ps1",
@@ -1725,12 +1769,12 @@
                        "verify_sh_xi_turn_counters_receipt":  {
                                                                   "command":  ".\\00_control\\Verify-ShXiTurnCountersReceipt.ps1 -AuditOnly",
                                                                   "exit_code":  0,
-                                                                  "summary":  "PASS: global_turn_seq=2189 sha256=23963cee146a... C:==E:=True"
+                                                                  "summary":  "PASS: global_turn_seq=6888 sha256=0933ed439746... C:==E:=True"
                                                               },
                        "android_apk_clean_build":  {
                                                        "command":  ".\\gradlew.bat clean assembleDebug --console=plain",
                                                        "exit_code":  0,
-                                                       "summary":  "PASS: versionCode=79 versionName=74.0.0 6/6 APK mirrors (30612314 B)"
+                                                       "summary":  "PASS: versionCode=80 versionName=74.1.0 6/6 APK mirrors (30612334 B)"
                                                    },
                        "verify_completion_report_citations":  {
                                                                   "command":  ".\\00_control\\Verify-CompletionReportCitations.ps1 (-VerifyDrive)",
@@ -1740,7 +1784,7 @@
                        "receipt_inventory_audit":  {
                                                        "command":  ".\\00_control\\Build-ReceiptInventoryAudit.ps1 (-VerifyOnly / -VerifyAgainstGitHead)",
                                                        "exit_code":  0,
-                                                       "summary":  "PASS: 76/76 UTF-8 no-BOM LF receipts + SH-XI turn-counter parity + 100% git hash-object / HEAD blob parity"
+                                                       "summary":  "PASS: 80/80 UTF-8 no-BOM LF receipts + SH-XI turn-counter parity + 100% git hash-object / HEAD blob parity"
                                                    }
                    }
 }

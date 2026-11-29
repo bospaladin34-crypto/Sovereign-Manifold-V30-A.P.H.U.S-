@@ -1,9 +1,9 @@
 {
     "schema":  "ACT_OMEGA_V73_FETCH_LIST_AND_NEGATIVE_TEST_AUDIT_V1",
     "version":  "v74.1.0",
-    "generated_at_utc":  "2026-11-29T02:30:09Z",
+    "generated_at_utc":  "2026-11-29T03:38:59Z",
     "author":  "Donevin Frownfelter (@bospaladin34-crypto)",
-    "disposition":  "v73.2.5 Certified FULL ALL CLEAR -\u003e v74.0.0 Stage A -\u003e v74.1.0 Stage B (SH-XI-v7400-50M 51,356,432-Param CUDA + Dual-AVF GRPO RLVR; Organic Gate 5 Certified 58/64 IFEval + 8/8 Gauntlet + 5/5 Holdouts + Monotonic 3-Shell 2.826408 -\u003e 2.825371 -\u003e 2.812044 BPB; 1,035/1,035 Lean 4 QED)",
+    "disposition":  "v73.2.5 Certified FULL ALL CLEAR -\u003e v74.0.0 Stage A -\u003e v74.1.0 Stage B (SH-XI-v7400-50M 51,356,432-Param CUDA + Dual-AVF GRPO RLVR; Organic Gate 5 MEASURED ifeval_lite_64_passed=58 + gauntlet_8turn_passed=8 + unseen_stage_b_holdouts_passed_of_5=5 + Monotonic 3-Shell 2.842434 -\u003e 2.842246 -\u003e 2.831791 BPB; 1,035/1,035 Lean 4 QED)",
     "sh_xi_turn_counter_receipt_parity":  {
                                               "final_global_turn_seq":  6888,
                                               "ledger_sha256":  "0933ed439746490ca9a7a74ac2b98760e283e27c6aed2f0a359a86e20f2a1a70",
@@ -35,9 +35,9 @@
                                                           },
                                                           {
                                                               "path":  "01_l0_rust/tests/muse_v73_remediation_tests.rs",
-                                                              "lines":  2706,
-                                                              "bytes":  125683,
-                                                              "sha256":  "9e1b926387ddccc71a178eb476d6f2788a4be7f7b294d2d12b8eaae607676548",
+                                                              "lines":  2824,
+                                                              "bytes":  131455,
+                                                              "sha256":  "bdb45062b86dfe8b70d9334a124496e0a2b56a94b065d6c243abfa44b1ce1146",
                                                               "run_command":  "cargo test --manifest-path 01_l0_rust\\Cargo.toml --release --target-dir target_stage --test muse_v73_remediation_tests",
                                                               "exit_code":  0,
                                                               "summary":  "Rust integration \u0026 negative tests covering R1-R8, sh_xi pretrainer live \u0026cand_model, MoE footing, telemetry ingest, 11 handler groups, Timing-Allow-Origin, real .e8z PoC on acquire+release, live AXML version_code, D1 11-table parsing, monotonic SH-XI turn counter, and C:/E: invariance."

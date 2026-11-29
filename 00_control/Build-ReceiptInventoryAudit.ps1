@@ -751,12 +751,25 @@ $v7324Matrix = @(
     }
 )
 
+$stageBReceiptPath = Join-Path $ReceiptsDir "sh_xi_stage_b_50m_scaleup_receipt.json"
+$stageBDispositionSuffix = if (Test-Path -LiteralPath $stageBReceiptPath -PathType Leaf) {
+    $sbRec = Get-Content -LiteralPath $stageBReceiptPath -Raw | ConvertFrom-Json
+    $bpb0Str = ([double]$sbRec.val_bpb_384d).ToString("F6", [System.Globalization.CultureInfo]::InvariantCulture)
+    $bpb1Str = ([double]$sbRec.val_bpb_768d).ToString("F6", [System.Globalization.CultureInfo]::InvariantCulture)
+    $bpb2Str = ([double]$sbRec.val_bpb_3shell_moe).ToString("F6", [System.Globalization.CultureInfo]::InvariantCulture)
+    $paramsFmt = ([int64]$sbRec.total_params).ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
+    $thmsFmt = ([int64]$leanReceipt.theorem_count).ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
+    "$($sbRec.version) Stage B ($($sbRec.model_id) ${paramsFmt}-Param CUDA + Dual-AVF GRPO RLVR; Organic Gate 5 $($sbRec.status) ifeval_lite_64_passed=$($sbRec.ifeval_lite_64_passed) + gauntlet_8turn_passed=$($sbRec.gauntlet_8turn_passed) + unseen_stage_b_holdouts_passed_of_5=$($sbRec.unseen_stage_b_holdouts_passed_of_5) + Monotonic 3-Shell $bpb0Str -> $bpb1Str -> $bpb2Str BPB; $thmsFmt/$thmsFmt Lean 4 QED)"
+} else {
+    "Stage B UNMEASURED/OFFLINE"
+}
+
 $auditDoc = [ordered]@{
     schema = "ACT_OMEGA_V73_FETCH_LIST_AND_NEGATIVE_TEST_AUDIT_V1"
-    version = "v74.1.0"
+    version = $(if (Test-Path -LiteralPath $stageBReceiptPath -PathType Leaf) { [string]((Get-Content -LiteralPath $stageBReceiptPath -Raw | ConvertFrom-Json).version) } else { "UNMEASURED/OFFLINE" })
     generated_at_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
     author = "Donevin Frownfelter (@bospaladin34-crypto)"
-    disposition = "v73.2.5 Certified FULL ALL CLEAR -> v74.0.0 Stage A -> v74.1.0 Stage B (SH-XI-v7400-50M 51,356,432-Param CUDA + Dual-AVF GRPO RLVR; Organic Gate 5 Certified 58/64 IFEval + 8/8 Gauntlet + 5/5 Holdouts + Monotonic 3-Shell 2.826408 -> 2.825371 -> 2.812044 BPB; 1,035/1,035 Lean 4 QED)"
+    disposition = "v73.2.5 Certified FULL ALL CLEAR -> v74.0.0 Stage A -> $stageBDispositionSuffix"
     sh_xi_turn_counter_receipt_parity = [ordered]@{
         final_global_turn_seq = $turnCounterReceipt.final_global_turn_seq
         ledger_sha256 = $turnCounterReceipt.ledger_sha256

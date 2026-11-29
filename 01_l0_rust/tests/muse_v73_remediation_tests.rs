@@ -2704,3 +2704,121 @@ fn test_v73_2_5_m1_tool287_telemetry_and_v40_markers() {
         "v40 line 75 MUST carry HISTORICAL_PRE_V7322 annotation"
     );
 }
+
+#[test]
+fn test_v74_1_nf2_recount_overlaps_and_seeds_positive_and_negative() {
+    use act_omega_l0_core::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::{
+        v72_1_bpe16k_encode, TOK_EOS,
+    };
+    use act_omega_l0_core::v74_2_stage_b_harvester_sft_rlvr_and_eval::{
+        v74_2_build_master_decontam_blacklist, v74_2_build_sft_dataset, v74_2_canary_probes,
+        v74_2_recount_sft_samples_overlaps_and_seeds,
+        v74_2_recount_token_stream_overlaps_and_seeds, V74_2MaskedSftSample,
+    };
+
+    ensure_repo_root_cwd();
+
+    // 1. Source invariant: v74_2 has 0 square brackets and 0 bare literal 0s for either receipt field
+    let v74_2_src = std::fs::read_to_string("01_l0_rust/src/v74_2_stage_b_harvester_sft_rlvr_and_eval.rs")
+        .expect("read v74_2_stage_b_harvester_sft_rlvr_and_eval.rs");
+    assert!(
+        !v74_2_src.contains('[') && !v74_2_src.contains(']'),
+        "v74_2 MUST have strictly 0 square brackets"
+    );
+    assert!(
+        !v74_2_src.contains("\\\"seed_tokens_injected\\\":0")
+            && !v74_2_src.contains("\"seed_tokens_injected\":0"),
+        "v74_2 writers MUST NOT contain bare literal \"seed_tokens_injected\":0"
+    );
+    assert!(
+        !v74_2_src.contains("\\\"surviving_eval_overlaps\\\":0")
+            && !v74_2_src.contains("\"surviving_eval_overlaps\":0"),
+        "v74_2 writers MUST NOT contain bare literal \"surviving_eval_overlaps\":0"
+    );
+    assert!(
+        v74_2_src.contains("sft_ce_pair_semantics"),
+        "v74_2 scale-up receipt writer MUST record sft_ce_pair_semantics"
+    );
+
+    // 2. Canary self-test invariant: all planted canary probes are caught by the master blacklist
+    let (bl13, bl8, eval_cnt, canaries_caught) = v74_2_build_master_decontam_blacklist();
+    let canary_probes = v74_2_canary_probes();
+    assert!(!canary_probes.is_empty() && eval_cnt > 0);
+    assert_eq!(
+        canaries_caught,
+        canary_probes.len(),
+        "Master decontam blacklist MUST catch every canary probe"
+    );
+
+    // 3. Clean token-stream recount returns (0, 0), whereas injected canary/eval overlap and seed prefix return > 0
+    let mut clean_stream = v72_1_bpe16k_encode(
+        "Deterministic cache-oblivious ring buffers amortize atomic producer-consumer index updates across aligned lines.",
+    );
+    clean_stream.push(TOK_EOS);
+    let (clean_ov, clean_sd) =
+        v74_2_recount_token_stream_overlaps_and_seeds(&clean_stream, &bl13, &bl8);
+    assert_eq!(clean_ov, 0, "Clean token stream must recount 0 eval overlaps");
+    assert_eq!(clean_sd, 0, "Clean token stream must recount 0 seed/canary hits");
+
+    let mut dirty_stream = clean_stream.clone();
+    if let Some(first_canary) = canary_probes.first() {
+        dirty_stream.extend(v72_1_bpe16k_encode(first_canary));
+        dirty_stream.push(TOK_EOS);
+    }
+    let (dirty_ov, dirty_sd) =
+        v74_2_recount_token_stream_overlaps_and_seeds(&dirty_stream, &bl13, &bl8);
+    assert!(dirty_ov > 0, "Contaminated token stream MUST recount surviving_eval_overlaps > 0");
+    assert!(dirty_sd > 0, "Canary-contaminated token stream MUST recount seed_tokens_injected > 0");
+
+    // 4. Clean SFT dataset recount returns (0, 0), whereas an injected contaminated sample returns > 0
+    //    (Read/restore E_STAGE_B_SFT_JSONL if E:\ is mounted so the test leaves vault artifacts untouched)
+    let e_sft_path = act_omega_l0_core::v74_2_stage_b_harvester_sft_rlvr_and_eval::E_STAGE_B_SFT_JSONL;
+    let prev_e_sft = std::fs::read(e_sft_path).ok();
+    let (mut sft_samples, rejected_sft) =
+        v74_2_build_sft_dataset(&bl13, &bl8).expect("build sft dataset");
+    if let Some(bytes) = prev_e_sft {
+        let _ = std::fs::write(e_sft_path, bytes);
+    }
+    assert!(!sft_samples.is_empty() && rejected_sft > 0);
+    let (sft_ov, sft_sd) = v74_2_recount_sft_samples_overlaps_and_seeds(&sft_samples, &bl13, &bl8);
+    assert_eq!(sft_ov, 0, "Filtered SFT dataset must recount 0 surviving overlaps");
+    assert_eq!(sft_sd, 0, "Filtered SFT dataset must recount 0 seed/canary hits");
+
+    if let Some(last_canary) = canary_probes.last() {
+        let bad_toks = v72_1_bpe16k_encode(last_canary);
+        let n_b = bad_toks.len();
+        sft_samples.push(V74_2MaskedSftSample {
+            tok_ids: bad_toks.clone(),
+            targets: bad_toks,
+            step_mask: vec![1.0_f32; n_b],
+            user_turns: 1,
+        });
+        let (bad_sft_ov, bad_sft_sd) =
+            v74_2_recount_sft_samples_overlaps_and_seeds(&sft_samples, &bl13, &bl8);
+        assert!(bad_sft_ov > 0 && bad_sft_sd > 0);
+    }
+
+    // 5. Read-only recount over the live E:\ harvested pretrain_tokens_v7410.u16bin stream when mounted
+    let e_u16_path = act_omega_l0_core::v74_2_stage_b_harvester_sft_rlvr_and_eval::E_STAGE_B_PRETRAIN_U16BIN;
+    if let Ok(raw_u8) = std::fs::read(e_u16_path) {
+        assert!(raw_u8.len() % 2 == 0 && !raw_u8.is_empty());
+        let mut live_toks: Vec<u16> = Vec::with_capacity(raw_u8.len() / 2);
+        let mut bi: usize = 0;
+        while bi + 1 < raw_u8.len() {
+            live_toks.push((raw_u8[bi] as u16) | ((raw_u8[bi + 1] as u16) << 8));
+            bi += 2;
+        }
+        let t0 = std::time::Instant::now();
+        let (live_ov, live_sd) =
+            v74_2_recount_token_stream_overlaps_and_seeds(&live_toks, &bl13, &bl8);
+        println!(
+            "NF2_LIVE_CORPUS_RECOUNT: tokens={} surviving_eval_overlaps={} seed_tokens_injected={} elapsed_ms={}",
+            live_toks.len(),
+            live_ov,
+            live_sd,
+            t0.elapsed().as_millis()
+        );
+        assert_eq!(live_ov, 0, "Live harvested u16bin corpus must recount 0 surviving eval overlaps");
+        assert_eq!(live_sd, 0, "Live harvested u16bin corpus must recount 0 seed/canary hits");
+    }
+}

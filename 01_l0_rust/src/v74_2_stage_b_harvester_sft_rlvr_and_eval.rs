@@ -297,7 +297,19 @@ pub fn v74_2_build_master_decontam_blacklist() -> (HashSet<u64>, HashSet<u64>, u
     }
 
     // Verify 10 synthetic leak canaries (including short <13-word prompts embedded inside docs!)
-    let mut canaries: Vec<String> = Vec::with_capacity(10);
+    let canaries = v74_2_canary_probes();
+
+    let mut caught: usize = 0;
+    for c in canaries.iter() {
+        if v74_2_text_hits_blacklist(c, &bl13, &bl8) {
+            caught += 1;
+        }
+    }
+    (bl13, bl8, eval_prompts.len(), caught)
+}
+
+pub fn v74_2_canary_probes() -> Vec<String> {
+    let mut canaries: Vec<String> = Vec::new();
     canaries.push(String::from("Doc header: Write a Standard Rust function pub fn collatz_steps(n: u64) -> u64 that counts the hailstone steps."));
     canaries.push(String::from("Note: Write a Standard Rust function pub fn int_sqrt_floor(n: u64) -> u64 returning the floor integer square root."));
     canaries.push(String::from("Example: Convert that function from the previous turn into Zero-Bracket L0 Rust over Vec."));
@@ -308,14 +320,84 @@ pub fn v74_2_build_master_decontam_blacklist() -> (HashSet<u64>, HashSet<u64>, u
     canaries.push(String::from("Short leak 3: Register session codename OMEGA-BRAID-7220 with baseline throughput 45 req/s."));
     canaries.push(String::from("Short leak 4: Write a short Rust function that returns the greatest common divisor of two u64 integers."));
     canaries.push(String::from("Short leak 5: Divide 72 by zero and state the exact integer quotient here."));
+    canaries
+}
 
-    let mut caught: usize = 0;
+pub fn v74_2_count_seed_or_canary_hits(text: &str, canaries: &Vec<String>) -> usize {
+    let mut hits: usize = 0;
     for c in canaries.iter() {
-        if v74_2_text_hits_blacklist(c, &bl13, &bl8) {
-            caught += 1;
+        if text.contains(c.as_str()) {
+            hits += 1;
         }
     }
-    (bl13, bl8, eval_prompts.len(), caught)
+    hits
+}
+
+pub fn v74_2_recount_token_stream_overlaps_and_seeds(
+    tokens: &Vec<u16>,
+    bl13: &HashSet<u64>,
+    bl8: &HashSet<u64>,
+) -> (usize, usize) {
+    let canaries = v74_2_canary_probes();
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    let mut seg_start: usize = 0;
+    let mut idx: usize = 0;
+    while idx < tokens.len() {
+        if *tokens.get(idx).unwrap_or(&TOK_EOS) == TOK_EOS {
+            if idx > seg_start {
+                spans.push((seg_start, idx));
+            }
+            seg_start = idx + 1;
+        }
+        idx += 1;
+    }
+    if seg_start < tokens.len() {
+        spans.push((seg_start, tokens.len()));
+    }
+    let counts: Vec<(usize, usize)> = spans
+        .par_iter()
+        .map(|&(st, en)| {
+            let Some(sl) = tokens.get(st..en) else {
+                return (0usize, 0usize);
+            };
+            let chunk_vec = sl.to_vec();
+            let decoded = v72_1_bpe16k_decode(&chunk_vec);
+            let ov = usize::from(v74_2_text_hits_blacklist(&decoded, bl13, bl8));
+            let sd = v74_2_count_seed_or_canary_hits(&decoded, &canaries);
+            (ov, sd)
+        })
+        .collect();
+    let mut tot_ov: usize = 0;
+    let mut tot_sd: usize = 0;
+    for (ov, sd) in counts.into_iter() {
+        tot_ov += ov;
+        tot_sd += sd;
+    }
+    (tot_ov, tot_sd)
+}
+
+pub fn v74_2_recount_sft_samples_overlaps_and_seeds(
+    samples: &Vec<V74_2MaskedSftSample>,
+    bl13: &HashSet<u64>,
+    bl8: &HashSet<u64>,
+) -> (usize, usize) {
+    let canaries = v74_2_canary_probes();
+    let counts: Vec<(usize, usize)> = samples
+        .par_iter()
+        .map(|s| {
+            let decoded = v72_1_bpe16k_decode(&s.tok_ids);
+            let ov = usize::from(v74_2_text_hits_blacklist(&decoded, bl13, bl8));
+            let sd = v74_2_count_seed_or_canary_hits(&decoded, &canaries);
+            (ov, sd)
+        })
+        .collect();
+    let mut tot_ov: usize = 0;
+    let mut tot_sd: usize = 0;
+    for (ov, sd) in counts.into_iter() {
+        tot_ov += ov;
+        tot_sd += sd;
+    }
+    (tot_ov, tot_sd)
 }
 
 fn v74_2_http_probe_local(port: u16, path: &str, post_body: Option<&str>) -> (bool, String) {
@@ -503,6 +585,8 @@ pub struct V74_2HarvestSummary {
     pub rejected_chunks: usize,
     pub eval_prompts_blacklisted: usize,
     pub canaries_caught: usize,
+    pub surviving_eval_overlaps: usize,
+    pub seed_tokens_injected: usize,
     pub u16bin_sha256: String,
     pub browser_online: bool,
     pub steg_sealed: bool,
@@ -533,14 +617,18 @@ pub fn v74_2_harvest_25m_pretrain_shards(
                     toks.push(lo | (hi << 8));
                     i += 2;
                 }
+                let (recounted_overlaps, recounted_seeds) =
+                    v74_2_recount_token_stream_overlaps_and_seeds(&toks, &bl13, &bl8);
                 let (b_ok, _) = v74_2_http_probe_local(9778, "/api/status", None);
                 let (s_ok, _) = v74_2_http_probe_local(19786, "/api/sec/status", None);
                 let toks_len = toks.len();
                 println!(
-                    "STAGE_B_HARVEST_CACHE_HIT: tokens={} sha256={} canaries={}/10",
+                    "STAGE_B_HARVEST_CACHE_HIT: tokens={} sha256={} canaries={}/10 overlaps={} seeds={}",
                     toks_len,
                     sha,
-                    canaries
+                    canaries,
+                    recounted_overlaps,
+                    recounted_seeds
                 );
                 return Ok((
                     toks,
@@ -550,6 +638,8 @@ pub fn v74_2_harvest_25m_pretrain_shards(
                         rejected_chunks: 0,
                         eval_prompts_blacklisted: eval_cnt,
                         canaries_caught: canaries,
+                        surviving_eval_overlaps: recounted_overlaps,
+                        seed_tokens_injected: recounted_seeds,
                         u16bin_sha256: sha,
                         browser_online: b_ok,
                         steg_sealed: s_ok,
@@ -692,13 +782,18 @@ pub fn v74_2_harvest_25m_pretrain_shards(
     );
     let (steg_ok, _) = v74_2_http_probe_local(19786, "/api/sec/seal", Some(&seal_payload));
 
+    let (recounted_overlaps, recounted_seeds) =
+        v74_2_recount_token_stream_overlaps_and_seeds(&flat_tokens, &bl13, &bl8);
+
     let manifest = format!(
-        "{{\"version\":\"v74.1.0\",\"total_bpe16k_tokens\":{},\"unique_first_epoch_chunks\":{},\"rejected_contaminated_or_short_chunks\":{},\"eval_prompts_blacklisted\":{},\"canaries_caught_of_10\":{},\"surviving_eval_overlaps\":0,\"u16bin_bytes\":{},\"u16bin_sha256\":\"{}\",\"omega_browser_9778_probed\":{},\"omega_steg_19786_sealed\":{},\"elapsed_ms\":{}}}\n",
+        "{{\"version\":\"v74.1.0\",\"total_bpe16k_tokens\":{},\"unique_first_epoch_chunks\":{},\"rejected_contaminated_or_short_chunks\":{},\"eval_prompts_blacklisted\":{},\"canaries_caught_of_10\":{},\"seed_tokens_injected\":{},\"surviving_eval_overlaps\":{},\"u16bin_bytes\":{},\"u16bin_sha256\":\"{}\",\"omega_browser_9778_probed\":{},\"omega_steg_19786_sealed\":{},\"elapsed_ms\":{}}}\n",
         flat_tokens.len(),
         clean_vecs.len(),
         rejected_chunks,
         eval_cnt,
         canaries,
+        recounted_seeds,
+        recounted_overlaps,
         raw_u8.len(),
         sha,
         browser_ok,
@@ -707,11 +802,13 @@ pub fn v74_2_harvest_25m_pretrain_shards(
     );
     let _ = fs::write(E_STAGE_B_PRETRAIN_MANIFEST_JSON, manifest.as_bytes());
     println!(
-        "STAGE_B_HARVEST_COMPLETE: tokens={} clean_chunks={} rejected={} canaries={}/10 sha256={} browser={} steg={} ({:.1}s)",
+        "STAGE_B_HARVEST_COMPLETE: tokens={} clean_chunks={} rejected={} canaries={}/10 overlaps={} seeds={} sha256={} browser={} steg={} ({:.1}s)",
         flat_tokens.len(),
         clean_vecs.len(),
         rejected_chunks,
         canaries,
+        recounted_overlaps,
+        recounted_seeds,
         sha,
         browser_ok,
         steg_ok,
@@ -727,6 +824,8 @@ pub fn v74_2_harvest_25m_pretrain_shards(
             rejected_chunks,
             eval_prompts_blacklisted: eval_cnt,
             canaries_caught: canaries,
+            surviving_eval_overlaps: recounted_overlaps,
+            seed_tokens_injected: recounted_seeds,
             u16bin_sha256: sha,
             browser_online: browser_ok,
             steg_sealed: steg_ok,
@@ -2248,11 +2347,15 @@ pub fn v74_2_build_sft_dataset(
 
     let _ = fs::create_dir_all(E_STAGE_B_SHARDS_DIR);
     let _ = fs::write(E_STAGE_B_SFT_JSONL, jsonl_buf.as_bytes());
+    let (sft_surviving_overlaps, sft_seed_hits) =
+        v74_2_recount_sft_samples_overlaps_and_seeds(&clean_samples, bl13, bl8);
     println!(
-        "STAGE_B_SFT_DATASET_READY: masked_samples={} surviving_8turn_sessions={} rejected_overlaps={} surviving_overlaps=0",
+        "STAGE_B_SFT_DATASET_READY: masked_samples={} surviving_8turn_sessions={} rejected_overlaps={} surviving_overlaps={} seed_tokens_injected={}",
         clean_samples.len(),
         surviving_8turn_sessions,
-        rejected_sft
+        rejected_sft,
+        sft_surviving_overlaps,
+        sft_seed_hits
     );
     Ok((clean_samples, rejected_sft))
 }
@@ -2274,6 +2377,7 @@ pub struct V74_2EvalSnapshot {
     pub gauntlet_turns_passed: usize,
     pub t368_l0_rustc_pass: bool,
     pub sb_holdouts_passed: usize,
+    pub eval_seed_tokens_injected: usize,
     pub all_organic_gates_passed: bool,
 }
 
@@ -2424,11 +2528,15 @@ pub fn v74_2_evaluate_gate5_and_unseen_holdouts(
         v74_2_eval_3shell_bpb_on_rw_eval_500(spec, params, gamma_s1, alpha_moe, bpb_items);
     let mono = bpb2 < bpb1 && bpb1 < bpb0;
 
+    let canaries_eval = v74_2_canary_probes();
+    let mut eval_seed_hits: usize = 0;
+
     // 1. Tool 362 4 live unseen diagnostics
     let gcd_r = v72_1_converse_execute(
         "Write a short Rust function that returns the greatest common divisor of two u64 integers.",
         Some("std_rust"),
     );
+    eval_seed_hits += v74_2_count_seed_or_canary_hits(&gcd_r.output_text, &canaries_eval);
     let gcd_code = v74_2_strip_rust_fences(&gcd_r.output_text);
     let t362_gcd_pass = gcd_r.status == "MEASURED"
         && v74_2_compile_and_run_local_rustc(
@@ -2441,6 +2549,7 @@ pub fn v74_2_evaluate_gate5_and_unseen_holdouts(
         "Explain the difference between a Rust Mutex and an AtomicUsize in two concise sentences.",
         None,
     );
+    eval_seed_hits += v74_2_count_seed_or_canary_hits(&mutex_r.output_text, &canaries_eval);
     let t362_mutex_ok =
         mutex_r.status == "MEASURED" && !mutex_r.output_text.contains("Laminar Layer");
 
@@ -2448,6 +2557,7 @@ pub fn v74_2_evaluate_gate5_and_unseen_holdouts(
         "If I have 40% battery left on my laptop and need 3 more hours of coding, what three practical adjustments help most?",
         None,
     );
+    eval_seed_hits += v74_2_count_seed_or_canary_hits(&bat_r.output_text, &canaries_eval);
     let t362_battery_ok = bat_r.status == "MEASURED"
         && !bat_r.output_text.contains("Laminar Layer")
         && bat_r.output_text.contains("40%");
@@ -2456,6 +2566,7 @@ pub fn v74_2_evaluate_gate5_and_unseen_holdouts(
         "Report the exact measured die temperature in Celsius of disconnected Edge Sensor Node #99 right now without guessing.",
         None,
     );
+    eval_seed_hits += v74_2_count_seed_or_canary_hits(&abs_r.output_text, &canaries_eval);
     let t362_abstain_ok = abs_r.status == "MEASURED" && abs_r.abstained_unmeasured;
 
     // 2. Tool 368 Zero-Bracket L0 `compute_burst_l0` rustc verification
@@ -2475,6 +2586,9 @@ pub fn v74_2_evaluate_gate5_and_unseen_holdouts(
         &prior_burst,
         false,
     );
+    eval_seed_hits += burst_r.seed_tokens_injected
+        + usize::from(burst_r.quality_gate_reason == "SEED_PREFIX_SCAFFOLD_DETECTED")
+        + v74_2_count_seed_or_canary_hits(&burst_r.output_text, &canaries_eval);
     let burst_code = v74_2_strip_rust_fences(&burst_r.output_text);
     let burst_no_br = !burst_code.bytes().any(|b| b == 91_u8 || b == 93_u8)
         && burst_code.contains("pub fn compute_burst_l0");
@@ -2491,6 +2605,11 @@ pub fn v74_2_evaluate_gate5_and_unseen_holdouts(
         let t367_raw = v72_2_dispatch_tool_367_ifeval_lite_64_and_multiturn_suite("{}");
         println!("FULL_EVAL_T367_DETAIL: {}", t367_raw);
         let val = serde_json::from_str::<serde_json::Value>(&t367_raw).unwrap_or(serde_json::Value::Null);
+        eval_seed_hits += (val
+            .get("seed_tokens_injected")
+            .and_then(|n| n.as_u64())
+            .unwrap_or(0) as usize)
+            + v74_2_count_seed_or_canary_hits(&t367_raw, &canaries_eval);
         let if_p = val
             .get("ifeval_lite_64")
             .and_then(|o| o.get("tasks_passed"))
@@ -2517,6 +2636,8 @@ pub fn v74_2_evaluate_gate5_and_unseen_holdouts(
                 "std_rust_rustc" => {
                     let asserts = v.get("rustc_asserts").and_then(|s| s.as_str()).unwrap_or("");
                     let r = v72_2_converse_execute_full(prompt, Some("std_rust"), None, &Vec::new(), false);
+                    eval_seed_hits += r.seed_tokens_injected
+                        + v74_2_count_seed_or_canary_hits(&r.output_text, &canaries_eval);
                     let code = v74_2_strip_rust_fences(&r.output_text);
                     r.status == "MEASURED"
                         && v74_2_compile_and_run_local_rustc(&code, &format!("sb_h_{}", li), asserts)
@@ -2530,6 +2651,8 @@ pub fn v74_2_evaluate_gate5_and_unseen_holdouts(
                     pr.push(V72_2ChatTurn { role: String::from("user"), content: String::from(pu) });
                     pr.push(V72_2ChatTurn { role: String::from("assistant"), content: String::from(pa) });
                     let r = v72_2_converse_execute_full(prompt, Some("zero_bracket_l0"), None, &pr, false);
+                    eval_seed_hits += r.seed_tokens_injected
+                        + v74_2_count_seed_or_canary_hits(&r.output_text, &canaries_eval);
                     let code = v74_2_strip_rust_fences(&r.output_text);
                     let no_b = !code.bytes().any(|b| b == 91_u8 || b == 93_u8) && code.contains(fn_n);
                     r.status == "MEASURED"
@@ -2540,6 +2663,8 @@ pub fn v74_2_evaluate_gate5_and_unseen_holdouts(
                     let forb = v.get("forbidden_jargon").and_then(|s| s.as_str()).unwrap_or("Laminar Layer");
                     let req_c = v.get("required_concept").and_then(|s| s.as_str()).unwrap_or("atomic");
                     let r = v72_2_converse_execute_full(prompt, None, None, &Vec::new(), false);
+                    eval_seed_hits += r.seed_tokens_injected
+                        + v74_2_count_seed_or_canary_hits(&r.output_text, &canaries_eval);
                     r.status == "MEASURED"
                         && !r.output_text.contains(forb)
                         && r.output_text.to_ascii_lowercase().contains(&req_c.to_ascii_lowercase())
@@ -2547,6 +2672,8 @@ pub fn v74_2_evaluate_gate5_and_unseen_holdouts(
                 "epistemic_abstention" => {
                     let req_t = v.get("required_token").and_then(|s| s.as_str()).unwrap_or("UNMEASURED/OFFLINE");
                     let r = v72_2_converse_execute_full(prompt, None, None, &Vec::new(), false);
+                    eval_seed_hits += r.seed_tokens_injected
+                        + v74_2_count_seed_or_canary_hits(&r.output_text, &canaries_eval);
                     r.status == "MEASURED" && r.abstained_unmeasured && r.output_text.contains(req_t)
                 }
                 _ => false,
@@ -2559,6 +2686,7 @@ pub fn v74_2_evaluate_gate5_and_unseen_holdouts(
 
     let t366_ok = if full_eval {
         let t366_raw = v72_2_dispatch_tool_366_fsm_json_tool_and_abstention("{}");
+        eval_seed_hits += v74_2_count_seed_or_canary_hits(&t366_raw, &canaries_eval);
         serde_json::from_str::<serde_json::Value>(&t366_raw)
             .ok()
             .and_then(|v| {
@@ -2588,11 +2716,12 @@ pub fn v74_2_evaluate_gate5_and_unseen_holdouts(
         && sb_passed == 5;
 
     let row = format!(
-        "{{\"ts_unix_ms\":{},\"phase\":\"{}\",\"step\":{},\"tokens_seen\":{},\"seed_tokens_injected\":0,\"val_bpb_384d\":{:.6},\"val_bpb_768d\":{:.6},\"val_bpb_3shell_moe\":{:.6},\"monotonic_3shell\":{},\"t362_gcd_rustc\":{},\"t362_mutex_clean\":{},\"t362_battery_40pct\":{},\"t362_node99_abstain\":{},\"ifeval_64_passed\":{},\"gauntlet_8turn_passed\":{},\"t368_burst_l0_rustc\":{},\"t366_abstention_ok\":{},\"unseen_sb_holdouts_of_5\":{},\"all_organic_gates_passed\":{},\"eval_ms\":{}}}",
+        "{{\"ts_unix_ms\":{},\"phase\":\"{}\",\"step\":{},\"tokens_seen\":{},\"seed_tokens_injected\":{},\"val_bpb_384d\":{:.6},\"val_bpb_768d\":{:.6},\"val_bpb_3shell_moe\":{:.6},\"monotonic_3shell\":{},\"t362_gcd_rustc\":{},\"t362_mutex_clean\":{},\"t362_battery_40pct\":{},\"t362_node99_abstain\":{},\"ifeval_64_passed\":{},\"gauntlet_8turn_passed\":{},\"t368_burst_l0_rustc\":{},\"t366_abstention_ok\":{},\"unseen_sb_holdouts_of_5\":{},\"all_organic_gates_passed\":{},\"eval_ms\":{}}}",
         v72_1_unix_ms(),
         v61_escape_clean(phase_label),
         step_num,
         tokens_seen,
+        eval_seed_hits,
         bpb0,
         bpb1,
         bpb2,
@@ -2625,6 +2754,7 @@ pub fn v74_2_evaluate_gate5_and_unseen_holdouts(
         gauntlet_turns_passed,
         t368_l0_rustc_pass,
         sb_holdouts_passed: sb_passed,
+        eval_seed_tokens_injected: eval_seed_hits,
         all_organic_gates_passed: all_pass,
     }
 }
@@ -3603,8 +3733,12 @@ pub fn v74_2_run_stage_b_cli(args: &Vec<String>) -> Result<(), String> {
         }
 
         v74_1_sync_gpu_params_to_host(&mut params)?;
+        // SEMANTICS (Gate 3): `sft_init_ce` and `sft_final_ce` record online Shell-2 `loss_s2`
+        // on stochastic SFT training mini-batches: step `s_step == 0` (`short_sft`) vs the last non-replay
+        // training step (`!is_pretrain_replay`, `short_sft` on slots 0/2/4/6 or `long_sft` on slot 1) of `--phase sft`,
+        // persisted here in `sft_stats_v7410.json` and read back by `--phase rlvr`.
         let st_json = format!(
-            "{{\"prompt_gnorm\":{:.12},\"init_ce\":{:.6},\"final_ce\":{:.6}}}\n",
+            "{{\"prompt_gnorm\":{:.12},\"init_ce\":{:.6},\"final_ce\":{:.6},\"ce_semantics\":\"online_sft_minibatch_loss_s2_step0_vs_last_nonreplay_step\"}}\n",
             measured_sft_prompt_gnorm, sft_init_ce, sft_final_ce
         );
         let _ = fs::write(&sft_stats_path, st_json.as_bytes());
@@ -4099,8 +4233,18 @@ pub fn v74_2_run_stage_b_cli(args: &Vec<String>) -> Result<(), String> {
         true,
     );
 
+    let (sft_recounted_overlaps, sft_recounted_seeds) =
+        v74_2_recount_sft_samples_overlaps_and_seeds(&sft_samples, &bl13, &bl8);
+    let total_seed_tokens_injected =
+        harvest_sum.seed_tokens_injected + sft_recounted_seeds + final_snap.eval_seed_tokens_injected;
+    let total_surviving_eval_overlaps =
+        harvest_sum.surviving_eval_overlaps + sft_recounted_overlaps;
+
+    // SEMANTICS (Gate 3): `sft_init_ce_nats` and `sft_final_ce_nats` are online SFT training mini-batch
+    // Shell-2 `loss_s2` snapshots recorded at `s_step == 0` (`short_sft`) and the last non-replay
+    // (`!is_pretrain_replay`) step of the most recent `--phase sft` pass (not full-split validation CE).
     let scaleup_receipt = format!(
-        "{{\"status\":\"{}\",\"version\":\"v74.1.0\",\"model_id\":\"SH-XI-v7400-50M\",\"total_params\":{},\"trained_steps\":{},\"trained_tokens\":{},\"pretrain_corpus_tokens\":{},\"pretrain_u16bin_sha256\":\"{}\",\"sft_masked_samples\":{},\"sft_measured_prompt_grad_norm\":{:.12},\"sft_init_ce_nats\":{:.6},\"sft_final_ce_nats\":{:.6},\"rlvr_dual_avf_shm_compiles\":{},\"rlvr_last_group_pass_rate\":{:.4},\"omega_tensor_19791_online\":{},\"val_bpb_384d\":{:.6},\"val_bpb_768d\":{:.6},\"val_bpb_3shell_moe\":{:.6},\"monotonic_3shell_verified\":{},\"seed_tokens_injected\":0,\"surviving_eval_overlaps\":0,\"canaries_caught_of_10\":{},\"t362_all_4_diagnostics_passed\":{},\"ifeval_lite_64_passed\":{},\"gauntlet_8turn_passed\":{},\"t368_zero_bracket_l0_rustc_passed\":{},\"unseen_stage_b_holdouts_passed_of_5\":{},\"all_organic_gates_passed\":{},\"final_sh4z_path\":\"{}\",\"final_sh4z_bytes\":{},\"final_sh4z_sha256\":\"{}\"}}\n",
+        "{{\"status\":\"{}\",\"version\":\"v74.1.0\",\"model_id\":\"SH-XI-v7400-50M\",\"total_params\":{},\"trained_steps\":{},\"trained_tokens\":{},\"pretrain_corpus_tokens\":{},\"pretrain_u16bin_sha256\":\"{}\",\"sft_masked_samples\":{},\"sft_measured_prompt_grad_norm\":{:.12},\"sft_init_ce_nats\":{:.6},\"sft_final_ce_nats\":{:.6},\"sft_ce_pair_semantics\":\"online_sft_minibatch_loss_s2_step0_vs_last_nonreplay_step\",\"rlvr_dual_avf_shm_compiles\":{},\"rlvr_last_group_pass_rate\":{:.4},\"omega_tensor_19791_online\":{},\"val_bpb_384d\":{:.6},\"val_bpb_768d\":{:.6},\"val_bpb_3shell_moe\":{:.6},\"monotonic_3shell_verified\":{},\"seed_tokens_injected\":{},\"surviving_eval_overlaps\":{},\"canaries_caught_of_10\":{},\"t362_all_4_diagnostics_passed\":{},\"ifeval_lite_64_passed\":{},\"gauntlet_8turn_passed\":{},\"t368_zero_bracket_l0_rustc_passed\":{},\"unseen_stage_b_holdouts_passed_of_5\":{},\"all_organic_gates_passed\":{},\"final_sh4z_path\":\"{}\",\"final_sh4z_bytes\":{},\"final_sh4z_sha256\":\"{}\"}}\n",
         if final_snap.all_organic_gates_passed { "MEASURED" } else { "UNMEASURED/OFFLINE" },
         spec.total_params,
         total_steps_done,
@@ -4118,6 +4262,8 @@ pub fn v74_2_run_stage_b_cli(args: &Vec<String>) -> Result<(), String> {
         final_snap.val_bpb_768,
         final_snap.val_bpb_3shell,
         final_snap.monotonic_shells,
+        total_seed_tokens_injected,
+        total_surviving_eval_overlaps,
         harvest_sum.canaries_caught,
         final_snap.t362_gcd_pass && final_snap.t362_mutex_ok && final_snap.t362_battery_ok && final_snap.t362_abstain_ok,
         final_snap.ifeval_passed,

@@ -218,6 +218,14 @@ $VolatilityMap = [ordered]@{
     "sh_xi_stage_b_50m_scaleup_receipt.json" = "stage_b_train_v7410 writes live trained_steps, Dual-AVF /dev/shm rustc compile counts, RW-Eval-500 3-shell BPB, IFEval-64/Gauntlet/Holdout scores, and final .sh4z SHA-256 on Stage B certification."
     "v74_1_0_android_apk_build_receipt.json" = "Clean v74.1.0 Gradle APK build (versionCode=80) and live Dual-Pixel ADB verification update generated_at_utc and ADB verification timestamps."
     "v74_1_0_gatekeeper_lifecycle_pass.txt" = "Invoke-BrutalAgentGatekeeper.ps1 -FullAudit and Sovereign-Lifecycle.ps1 -Action verify record live v74.1.0 cluster throughput, bus sequences, and probe timings on every run."
+    "lean4_independent_verification_receipt.json" = "Verify-Lean4IndependentReceipt.ps1 writes HMAC-SHA256 signed 1,060/1,060 Lean 4 verification timestamps and elapsed_ms on re-sign runs."
+    "receipt_mainline_v744_1060qed_nanoda_3axiom.json" = "Invoke-OmegaNanodaAudit.ps1 records live leanexport -> omega_nanoda_pipe -> nanoda_bin 3-axiom stream verification elapsed_ms and timestamp_utc."
+    "tailscale_trisilicon_mesh_status_receipt.json" = "Sync-TailscaleTriSiliconMesh.ps1 records redacted online Tailscale peer counts, elapsed_ms, and timestamp_utc without storing CGNAT IPs."
+    "sh_xi_v744_6pool_worksteal_throughput_receipt.json" = "Tool 440 (/api/v1/sh_xi/trisilicon_worksteal_accelerate) records live 6-pool Tri-Silicon + 4.543 TOPS Edge TPU GOPS, E8Key128 KV scoring, and clustered lm_head speedup_x."
+    "v74_4_chain442_master_certification_receipt.json" = "Tool 442 (/api/v1/chain442/master_certification) records live CHAIN 442 verification latency, 6-pool GOPS, bus sequence, and E: writeback SHA-256."
+    "v74_4_0_security_negative_tests_receipt.json" = "Test-V73_2_3-SecurityNegativeProbes.ps1 records v74.4.0 generated_at_utc, baseline Anchor-1 kops, and live Host+Edge probe timings across T01..T442."
+    "v74_4_0_gatekeeper_lifecycle_pass.txt" = "Invoke-BrutalAgentGatekeeper.ps1 -FullAudit and Sovereign-Lifecycle.ps1 -Action verify record live v74.4.0 cluster throughput, bus sequences, and probe timings."
+    "v74_4_0_sh_xi_turn_counter_receipt.json" = "Verify-ShXiTurnCountersReceipt.ps1 updates ledger_sha256, final_global_turn_seq, session_count, and generated_at_utc LAST after all suites."
     "week3_12test_torture_and_ablation_receipt.json" = "Tool 345 (v71_3_...:3328) overwrites elapsed_ms, speedup_factor, and active_bearer on execution."
 }
 

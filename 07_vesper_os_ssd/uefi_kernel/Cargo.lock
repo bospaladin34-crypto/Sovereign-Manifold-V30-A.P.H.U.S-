@@ -3,5 +3,12 @@
 version = 4
 
 [[package]]
+name = "vesper_os_hybrid_kernel"
+version = "74.4.0"
+
+[[package]]
 name = "vesper_os_uefi_kernel"
-version = "68.0.0"
+version = "74.4.0"
+dependencies = [
+ "vesper_os_hybrid_kernel",
+]

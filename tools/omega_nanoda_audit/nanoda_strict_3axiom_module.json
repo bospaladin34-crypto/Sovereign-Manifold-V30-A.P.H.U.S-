@@ -1,0 +1,19 @@
+{
+  "use_stdin": true,
+  "num_threads": 12,
+  "stack_size_bytes": 134217728,
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "unpermitted_axiom_hard_error": false,
+  "nat_extension": true,
+  "string_extension": true,
+  "pp_declars": ["ActOmegaV744AgenticVerificationAndMtp.t414_gmtp_zerocopy_kv_and_clustered_head_chain414", "ActOmegaV744AgenticVerificationAndMtp.t415_ttc_cow_branch_memory_bound_chain415", "ActOmegaV744AgenticVerificationAndMtp.t416_alphaproof_pe_elf_runs_to_wx_exclusivity_chain416", "ActOmegaV744AgenticVerificationAndMtp.t417_owebench_full_horizon_and_sealed_holdout_chain417", "ActOmegaV744AgenticVerificationAndMtp.t418_shadow_diff_zero_payload_and_sparse_td_prm_chain418", "ActOmegaV744AgenticVerificationAndMtp.t419_kuroann_probe_reduction_and_medpsy_4bit_floor_chain419", "ActOmegaV744AgenticVerificationAndMtp.t420_tigerstyle_pow2_ring_and_sg128_fullslot_chain420", "ActOmegaV744AgenticVerificationAndMtp.t421_simplex_cusum_two_gate_rollback_and_chain421"],
+  "unknown_pp_declar_hard_error": true,
+  "pp_output_path": "C:\\sovereign_manifold_v31\\tools\\omega_nanoda_audit\\chain421_gate3_verified_statements.lean",
+  "pp_to_stdout": false,
+  "print_axioms": true,
+  "print_success_message": true
+}

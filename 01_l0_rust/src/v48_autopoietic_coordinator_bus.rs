@@ -130,6 +130,10 @@ pub fn publish_coordinator_bus_envelope(
         status_str
     );
 
+    let _ = crate::v74_3_handoff12_nanoda_uarm_cpu_arc_z2x2_cry4_hopf::v74_3_rotate_ledger_if_over_25mib(
+        C_BUS_LEDGER_JSONL,
+        now_ms,
+    );
     if let Ok(mut fc) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -138,6 +142,10 @@ pub fn publish_coordinator_bus_envelope(
         let _ = fc.write_all(json_line.as_bytes());
     }
     if e_ok {
+        let _ = crate::v74_3_handoff12_nanoda_uarm_cpu_arc_z2x2_cry4_hopf::v74_3_rotate_ledger_if_over_25mib(
+            E_BUS_LEDGER_JSONL,
+            now_ms,
+        );
         if let Ok(mut fe) = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -409,6 +417,10 @@ pub fn execute_universal_tool_bus_and_writeback(
         status_str
     );
 
+    let _ = crate::v74_3_handoff12_nanoda_uarm_cpu_arc_z2x2_cry4_hopf::v74_3_rotate_ledger_if_over_25mib(
+        C_BUS_LEDGER_JSONL,
+        now_ms,
+    );
     if let Ok(mut fc) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -417,6 +429,10 @@ pub fn execute_universal_tool_bus_and_writeback(
         let _ = fc.write_all(ledger_line.as_bytes());
     }
     if e_ok {
+        let _ = crate::v74_3_handoff12_nanoda_uarm_cpu_arc_z2x2_cry4_hopf::v74_3_rotate_ledger_if_over_25mib(
+            E_BUS_LEDGER_JSONL,
+            now_ms,
+        );
         if let Ok(mut fe) = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -425,6 +441,13 @@ pub fn execute_universal_tool_bus_and_writeback(
             let _ = fe.write_all(ledger_line.as_bytes());
         }
     }
+
+    let (readback_decision, readback_cusum_q16, _, _, readback_gamma) =
+        crate::v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon::v74_5_record_bus_readback_observation(
+            tool_id,
+            measured_bytes,
+            0,
+        );
 
     let manifest_line = format!(
         "{{\"artifact_seq\":{},\"timestamp_ms\":{},\"source_tool\":\"{}\",\"artifact_kind\":\"{}\",\"file_path\":\"{}\",\"measured_bytes\":{},\"measured_sha256\":\"{}\",\"zero_square_brackets\":true,\"e_drive_mounted\":{}}}\n",
@@ -459,10 +482,13 @@ pub fn execute_universal_tool_bus_and_writeback(
     if let Some(prefix) = trimmed.strip_suffix('}') {
         let sep = if prefix.trim() == "{" { "" } else { "," };
         format!(
-            "{}{}\"autopoietic_bus_seq\":{},\"e_vault_writeback_path\":\"{}\",\"e_vault_writeback_bytes\":{},\"e_vault_writeback_sha256\":\"{}\",\"e_vault_mounted\":{}}}",
+            "{}{}\"autopoietic_bus_seq\":{},\"readback_decision\":\"{}\",\"readback_cusum_q16\":{},\"readback_active_gamma\":{},\"e_vault_writeback_path\":\"{}\",\"e_vault_writeback_bytes\":{},\"e_vault_writeback_sha256\":\"{}\",\"e_vault_mounted\":{}}}",
             prefix,
             sep,
             msg_id,
+            sanitize_json_str(&readback_decision),
+            readback_cusum_q16,
+            readback_gamma,
             sanitize_json_str(&file_path),
             measured_bytes,
             measured_sha256,

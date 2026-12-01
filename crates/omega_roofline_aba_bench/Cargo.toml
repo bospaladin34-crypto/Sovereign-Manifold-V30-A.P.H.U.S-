@@ -1,0 +1,9 @@
+[package]
+name = "omega_roofline_aba_bench"
+version = "74.4.0"
+edition = "2021"
+authors = ["Donevin Frownfelter <bospaladin34@users.noreply.github.com>"]
+description = "ACT-Omega v74.4.0 H14_T420 Zero-Python TigerStyle Roofline & Interleaved A-B-A Bootstrap Harness"
+
+[lib]
+path = "src/lib.rs"

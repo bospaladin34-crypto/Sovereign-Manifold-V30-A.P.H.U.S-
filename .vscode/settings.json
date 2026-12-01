@@ -1,0 +1,32 @@
+{
+  "antigravity.openai.baseUrl": "http://127.0.0.1:8099/v1",
+  "antigravity.openai.apiKey": "local-sovereign",
+  "antigravity.openai.model": "act-omega-trisilicon-v744",
+  "antigravity.openai.maxTokens": 96,
+  "antigravity.customModels": [
+    {
+      "id": "act-omega-trisilicon-v744",
+      "name": "ACT-Omega v74.4.0 Tri-Silicon (:8099 Grounded + G-MTP)",
+      "provider": "openai-compatible",
+      "baseUrl": "http://127.0.0.1:8099/v1",
+      "apiKey": "local-sovereign",
+      "maxTokens": 96
+    },
+    {
+      "id": "gemma-4-e2b-omega",
+      "name": "Pixel 10 Mobile Gemma 4 E2B + 77M G-MTP (:8099)",
+      "provider": "openai-compatible",
+      "baseUrl": "http://127.0.0.1:8099/v1",
+      "apiKey": "local-sovereign",
+      "maxTokens": 96
+    },
+    {
+      "id": "cpu-arc-csav-v3-deterministic",
+      "name": "ACT-Omega Deterministic CSAV v3 Authority (:8099)",
+      "provider": "openai-compatible",
+      "baseUrl": "http://127.0.0.1:8099/v1",
+      "apiKey": "local-sovereign",
+      "maxTokens": 96
+    }
+  ]
+}

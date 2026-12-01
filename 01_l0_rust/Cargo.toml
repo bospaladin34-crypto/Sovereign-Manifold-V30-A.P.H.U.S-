@@ -7,10 +7,19 @@ description = "ACT-Omega v30.0 Deterministic Topological Compute Core"
 
 [dependencies]
 bytemuck = { version = "1.18", features = ["derive"] }
+cpu_arc_ssa_vm = { path = "../crates/cpu_arc_ssa_vm" }
 omega_rnd_core_audit = { path = "../crates/omega_rnd_core_audit" }
+omega_roofline_aba_bench = { path = "../crates/omega_roofline_aba_bench" }
 omega_sec_manifold = { path = "../crates/omega_sec_manifold", features = ["std"] }
+omega_v744_sovereign_core = { path = "crates/omega_v744_sovereign_core" }
 rayon = "1.10"
 serde_json = "1.0"
+sh4z_e8_kv_lut = { path = "../crates/sh4z_e8_kv_lut" }
+sh4z_nvme_ann = { path = "../crates/sh4z_nvme_ann" }
+simplex_readback_supervisor = { path = "../crates/simplex_readback_supervisor" }
+u4_hopf_coset_lock = { path = "../crates/u4_hopf_coset_lock" }
+uarm_dissipative_proj = { path = "../crates/uarm_dissipative_proj" }
+vesper_os_hybrid_kernel = { path = "../crates/vesper_os_hybrid_kernel" }
 
 
 [lib]

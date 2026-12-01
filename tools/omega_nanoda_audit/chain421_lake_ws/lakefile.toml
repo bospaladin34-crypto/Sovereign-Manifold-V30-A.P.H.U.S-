@@ -1,0 +1,6 @@
+name = "omega_chain421_audit"
+version = "74.4.0"
+defaultTargets = ["SovereignManifoldTheorems_v744_Chain421"]
+
+[[lean_lib]]
+name = "SovereignManifoldTheorems_v744_Chain421"

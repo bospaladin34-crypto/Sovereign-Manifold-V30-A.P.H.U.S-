@@ -626,16 +626,16 @@ export const DOMAINS_CATALOG: FunctionalDomainDef[] = [
   {
     id: 8,
     slug: "autopoietic_bus_vault_d1",
-    name: "Autopoietic Coordinator Bus, Omega Labs, E:\\ Vault & Cloudflare D1",
+    name: "Autopoietic Coordinator Bus, Vesper OS v74.4, Omega Labs, E:\\ Vault & Cloudflare D1",
     shortName: "Autopoietic Vault",
-    toolCount: 84,
-    toolRange: "T46-T48, T51, T53-T56, T59-T60, T69-T72, T81, T89-T90, T96-T100, T103, T281-T304, T317, T357-T418",
+    toolCount: 108,
+    toolRange: "T46-T48, T51, T53-T56, T59-T60, T69-T72, T81, T89-T90, T96-T100, T103, T281-T304, T317, T357-T442",
     writebackCat: "tool_outputs",
     ep: "/api/v1/unified/autopoietic_bus_vault_d1",
     accent: "#FFFEFB",
     bg: "#141D26",
     border: "#486581",
-    desc: "5W1H Coordinator Message Bus, 15-Station Omega Labs (OMC6/OSP4/OTRI Seqlock Mesh), Sovereign Harmonic XI, 9-sink universal E:\\ SSD Vault, DuckDB analytics, and Cloudflare D1 sync.",
+    desc: "5W1H Coordinator Message Bus, Vesper OS v74.4.0 Hybrid Microkernel, SH-XI 6-Pool Work-Steal, Dual-Kernel Nanoda QED, :8099 Gateway (78+14=92 MCP), 15-Station Omega Labs, 9-sink E:\\ SSD Vault, DuckDB, and Cloudflare D1.",
     tools: [
       { id: 46, tag: "T46", label: "TOOL 46: MCP Server Portal", ep: "/api/v1/mcp/rpc" },
       { id: 47, tag: "T47", label: "TOOL 47: OpenAI /v1/chat/completions", ep: "/api/v1/openai/compat" },
@@ -724,7 +724,31 @@ export const DOMAINS_CATALOG: FunctionalDomainDef[] = [
       { id: 415, tag: "T415", label: "T415: SH-XI <-> Live Station Agent Co-Pilot", ep: "/api/v1/sovereign_harmonic/lab_agent" },
       { id: 416, tag: "T416", label: "T416: OmegaBraidRE (:19794) PE/CLR #~ CIL, .pdata & Binary Analysis Workbench", ep: "/api/v1/tools/t416" },
       { id: 417, tag: "T417", label: "T417: OmegaEngine (:19795) 3D DirectCompute & HLSL Graphics/Compute Studio + OTRI", ep: "/api/v1/tools/t417" },
-      { id: 418, tag: "T418", label: "T418: CHAIN 418 Master Certification (Live Lean 4 QED)", ep: "/api/v1/chain418/master_certification" }
+      { id: 418, tag: "T418", label: "T418: CHAIN 418 Master Certification (Live Lean 4 QED)", ep: "/api/v1/chain418/master_certification" },
+      { id: 419, tag: "T419", label: "T419: Dual-Kernel Lean 4 + Nanoda 3-Axiom Proof-Pipe Auditor (CHAIN 421)", ep: "/api/v1/v74_4/nanoda_3axiom_audit", styleKind: "green" },
+      { id: 420, tag: "T420", label: "T420: UARM Q32.32 Closed-Form L2 ReLU Lyapunov Dissipative Projector", ep: "/api/v1/v74_4/uarm_dissipative_projector" },
+      { id: 421, tag: "T421", label: "T421: CPU-ARC CSAV v3 Zero-Float SSA Bytecode VM & WASM Verifier", ep: "/api/v1/v74_4/cpu_arc_csav_v3" },
+      { id: 422, tag: "T422", label: "T422: Klein Z2xZ2 O(N) Parallel Wave Scheduler & R^11 Swap", ep: "/api/v1/v74_4/z2x2_wave_scheduler" },
+      { id: 423, tag: "T423", label: "T423: ErCRY4a Common-Mode DVFS Jitter Cancellation & Lorentzian Gate", ep: "/api/v1/v74_4/cry4_dvfs_lorentzian" },
+      { id: 424, tag: "T424", label: "T424: 25 MiB JSONL Ledger Segment Rotator & Zenodo Referral Rollup", ep: "/api/v1/v74_4/ledger_rotator_referrals" },
+      { id: 425, tag: "T425", label: "T425: U(4) -> SU(2)_H Coset Lock, Cartan Index-3 Scrub & Hopf Trap 23", ep: "/api/v1/v74_4/u4_hopf_coset_lock" },
+      { id: 426, tag: "T426", label: "T426: 36 B E8Key128 + 580 B L1 Q14 KV LUT & Cut-and-Project Router", ep: "/api/v1/v74_4/e8kv_lut_cut_project", styleKind: "cyan" },
+      { id: 427, tag: "T427", label: "T427: SubTernary O(1) KV_ptr Rollback, MLP_ONLY Guard & Logit-Free GaaD", ep: "/api/v1/v74_4/subternary_gaad" },
+      { id: 428, tag: "T428", label: "T428: Vesper OS v74.4.0 Hybrid Microkernel (Win11 + Ubuntu 26.04 6/6 POST)", ep: "/api/v1/vesper_os/v74_4_hybrid_microkernel", styleKind: "purple" },
+      { id: 429, tag: "T429", label: "T429: Crustify 3-Pass Safe-FFI Contract & Frozen 41/41 Wave 5D Seal", ep: "/api/v1/v74_4/crustify_wave5d_seal" },
+      { id: 430, tag: "T430", label: "T430: Bochner-Weitzenbock 8x8 Cellular Sheaf Split & SU(2) Wilson Trace", ep: "/api/v1/v74_4/bochner_sheaf_wilson" },
+      { id: 431, tag: "T431", label: "T431: 257-State Byte+EOT Marginalizer, Fisher-Rao SLERP & DistOptimize", ep: "/api/v1/v74_4/byte_eot_slerp_dist_optimize" },
+      { id: 432, tag: "T432", label: "T432: G-MTP Zero-Copy E8Key128 Drafter, 262K Clustered Head & :8090", ep: "/api/v1/v74_4/gmtp_zerocopy_clustered_vocab" },
+      { id: 433, tag: "T433", label: "T433: TTC Rootless CoW Branch Sandbox, 85.17x LazyForkDeltaV1 & :8095", ep: "/api/v1/v74_4/ttc_cow_lazy_fork" },
+      { id: 434, tag: "T434", label: "T434: AlphaProof PeRunsTo / ElfRunsTo W^X Machine-Code Binary Referee", ep: "/api/v1/v74_4/alphaproof_wx_referee" },
+      { id: 435, tag: "T435", label: "T435: OWE-Bench Out-of-Workspace Holdout Referee & 1xT Horizon Governor", ep: "/api/v1/v74_4/owebench_sealed_holdout" },
+      { id: 436, tag: "T436", label: "T436: 64-Bit SWAR 0-B Checkpoint Shadow-Diff & <1% Sparse TD-PRM Probe", ep: "/api/v1/v74_4/swar_shadow_diff_td_prm" },
+      { id: 437, tag: "T437", label: "T437: KuroANN Match-Calibrated NVMe SH4Z Retrieval & MedPsy >=4-Bit Floor", ep: "/api/v1/v74_4/kuroann_nvme_medpsy" },
+      { id: 438, tag: "T438", label: "T438: TigerStyle + 0xSero Interleaved A-B-A Roofline Harness & Loop Guard", ep: "/api/v1/v74_4/tigerstyle_roofline_aba" },
+      { id: 439, tag: "T439", label: "T439: Two-Gate Simplex Read-Back CUSUM + k-NN Novelty Supervisor", ep: "/api/v1/autonomy/simplex_readback", styleKind: "amber" },
+      { id: 440, tag: "T440", label: "T440: SH-XI 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU Work-Steal Accelerator", ep: "/api/v1/sh_xi/trisilicon_worksteal_accelerate", styleKind: "cyan" },
+      { id: 441, tag: "T441", label: "T441: Unified :8099 Sovereign Gateway (78+14=92 MCP) & 41/41 Wave 5D Seal", ep: "/api/v1/gateway8099/status", styleKind: "blue" },
+      { id: 442, tag: "T442", label: "T442: CHAIN 442 Master Certification (v74.4.0 Wave 5D + Live Lean 4 & Nanoda QED)", ep: "/api/v1/chain442/master_certification", styleKind: "gold" }
     ]
   }
 ];
@@ -2101,12 +2125,12 @@ export function VesperArachneHudShimeji({
 
             <button
               onClick={() => {
-                fireMcpTool("chain280_master_certification");
+                fireMcpTool("chain442_master_certification");
                 setContextMenu({ open: false, x: 0, y: 0 });
               }}
               style={{ background: "#24180A", color: "#FFD700", border: "1px solid #FFD700", borderRadius: 4, padding: "3px 6px", cursor: "pointer", textAlign: "left", fontSize: 9 }}
             >
-              👑 MCP: CHAIN 300 Master Cert
+              👑 MCP: CHAIN 442 Master Cert
             </button>
 
             <button
@@ -4263,31 +4287,31 @@ export function VesperProofView({
     ep: string;
   }> = [
     {
-      title: `Lean 4 ${liveLeanBadge(lean4TheoremsQed, isOffline, lean4Qed, false)} (Zero-Sorry / Zero-Axiom)`,
+      title: `Lean 4 + Nanoda 3-Axiom ${liveLeanBadge(lean4TheoremsQed, isOffline, lean4Qed, false)} + Sealed 8/8 CHAIN 421`,
       status: liveLeanBadge(lean4TheoremsQed, isOffline, lean4Qed, false),
       detail: isOffline || !lean4Qed || !lean4TheoremsQed || lean4TheoremsQed <= 0
-        ? ":8097 L0 daemon offline — live lean.exe & RLVF compiler-in-the-loop verification requires local swarm connection."
-        : `All ${lean4TheoremsQed.toLocaleString("en-US")} substantive formal theorems in SovereignManifoldTheorems.lean verified locally (${lean4VerifyMs.toFixed(1)} ms) with 0 sorry, 0 axiom, and Week 4 RLVF GRPO compiler-in-the-loop reward gating.`,
-      btnLabel: "Verify RLVF (Tool 351)",
-      ep: "/api/v1/sovereign_harmonic/week4/rlvf_grpo_compiler_in_the_loop"
+        ? ":8097 L0 daemon offline — live lean.exe & nanoda_bin.exe dual-kernel 3-axiom verification requires local swarm connection."
+        : `All ${lean4TheoremsQed.toLocaleString("en-US")} substantive formal theorems in SovereignManifoldTheorems.lean (${lean4VerifyMs.toFixed(1)} ms) + Sealed 8/8 CHAIN 421 verified independently by lean.exe and nanoda_bin.exe (propext, Classical.choice, Quot.sound; 0 sorry, 0 trustCompiler).`,
+      btnLabel: "Nanoda 3-Axiom Audit (T419)",
+      ep: "/api/v1/v74_4/nanoda_3axiom_audit"
     },
     {
-      title: "SH-XI Empirical Gates & 15-Station Omega Labs (3-Shell + Sparse MoE + OTRI Mesh)",
-      status: isOffline ? "UNMEASURED/OFFLINE" : "LIVE VIA T418",
+      title: "Vesper OS v74.4.0 Hybrid Microkernel, Simplex Supervisor & CHAIN 442 Seal",
+      status: isOffline ? "UNMEASURED/OFFLINE" : "LIVE VIA T442",
       detail: isOffline
-        ? ":8097 L0 daemon offline — SH-XI 3-shell Matryoshka, Sparse MoE & 15-Station Omega Labs certification awaiting live local probe."
-        : "384D Mobile + 768D Host + Disk-Backed Sparse MoE · PromptGradNorm = 0.0 · 15-Station Omega Labs (OMC6/OSP4/OTRI Seqlock Mesh) · Run T418 (CHAIN 418) or T368 for live measured scores.",
-      btnLabel: "Verify CHAIN 418 (T418)",
-      ep: "/api/v1/chain418/master_certification"
+        ? ":8097 L0 daemon offline — Vesper OS v74.4.0 6/6 POST, Wave 5D 41/41 Seal, Two-Gate Simplex Supervisor & 15-Station Omega Labs awaiting live probe."
+        : "Vesper OS v74.4.0 Hybrid Microkernel (Win11 + Ubuntu 26.04 6/6 POST, T428) · Two-Gate Simplex CUSUM+kNN Supervisor (T439) · :8099 Gateway (78+14=92 MCP, T441) · 41/41 Wave 5D Seal · Run T442 (CHAIN 442), T418, or T368 for live measured scores.",
+      btnLabel: "Verify CHAIN 442 (T442)",
+      ep: "/api/v1/chain442/master_certification"
     },
     {
-      title: "7,777D CRT Partition of Unity",
+      title: "7,777D CRT Partition & 36 B E8Key128 Q14 KV LUT (T426)",
       status: isOffline ? "UNMEASURED/OFFLINE" : "3333 / 2828 / 1617",
       detail: isOffline
-        ? ":8097 L0 daemon offline — CRT partition & Stiefel orthogonality awaiting live probe."
-        : `Coprime Chinese Remainder Theorem decomposition across 77 × 101 = 7,777 dimensions (CRT(3,0,4) = 913), zero reconstruction drift, Stiefel orthogonality error = ${stiefelOrthoErr.toExponential(2)}.`,
-      btnLabel: "Verify 7,777D CRT (Tool 289)",
-      ep: "/api/v1/polytope7777/crt_pfa"
+        ? ":8097 L0 daemon offline — CRT partition, E8Key128 KV LUT & Stiefel orthogonality awaiting live probe."
+        : `Coprime Chinese Remainder Theorem decomposition across 77 × 101 = 7,777 dimensions (CRT(3,0,4) = 913), 36 B E8Key128 + 580 B L1 Q14 KV LUT (7.11x compression), Stiefel orthogonality error = ${stiefelOrthoErr.toExponential(2)}.`,
+      btnLabel: "Verify E8Key128 LUT (T426)",
+      ep: "/api/v1/v74_4/e8kv_lut_cut_project"
     },
     {
       title: "Dual-L1D Residency & 262,144 Bijected Cachelines",
@@ -4299,13 +4323,13 @@ export function VesperProofView({
       ep: "/api/v1/v70/bijected_262144_cacheline_manifold"
     },
     {
-      title: "5-Pool Tri-Silicon Unitary Conservation",
-      status: isOffline ? "UNMEASURED/OFFLINE" : "t_A + F + t_B = 1",
+      title: "SH-XI 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU Work-Stealing (T440)",
+      status: isOffline ? "UNMEASURED/OFFLINE" : "6-Pool + H1 = 0",
       detail: isOffline
-        ? ":8097 L0 daemon offline — 5-pool Tri-Silicon conservation awaiting live telemetry."
-        : `Unitary work-stealing conservation across Host AVX2 (S00..S23), RTX 3050 CUDA PTX (S24..S47), Pixel 10 Tensor G5 (S48..S63), Pixel 8 APEX :8098 (S64..S79), and Cloudflare Edge (${clusterKops.toFixed(1)}k ops/s).`,
-      btnLabel: "Verify 5-Pool (Tool 314)",
-      ep: "/api/v1/v70/tri_silicon_conservation_5pool_worksteal"
+        ? ":8097 L0 daemon offline — 6-pool Tri-Silicon + Edge TPU work-stealing conservation awaiting live telemetry."
+        : `Co-scheduled 6-pool work-stealing across Host AVX2 + RTX 3050 sm_86 + Pixel 10 PowerVR SG=128 (:8091) + 4.543 TOPS buenos TPU (:19788) + Pixel 8 Mali-G715 SG=16 (:8092) + Coordinator :8095 (${clusterKops.toFixed(1)}k ops/s, 32x clustered lm_head).`,
+      btnLabel: "Verify SH-XI 6-Pool (T440)",
+      ep: "/api/v1/sh_xi/trisilicon_worksteal_accelerate"
     },
     {
       title: "YubiKey 5C NFC Attestation & Ownership",
@@ -4336,7 +4360,7 @@ export function VesperProofView({
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <button
             type="button"
-            onClick={() => onRunVerifyEndpoint("/api/v1/chain418/master_certification", "CHAIN 418 MASTER CERTIFICATION")}
+            onClick={() => onRunVerifyEndpoint("/api/v1/chain442/master_certification", "CHAIN 442 MASTER CERTIFICATION")}
             style={{
               height: 36,
               borderRadius: 999,
@@ -4349,6 +4373,23 @@ export function VesperProofView({
               cursor: "pointer"
             }}
           >
+            Run CHAIN 442 Cert
+          </button>
+          <button
+            type="button"
+            onClick={() => onRunVerifyEndpoint("/api/v1/chain418/master_certification", "CHAIN 418 MASTER CERTIFICATION")}
+            style={{
+              height: 36,
+              borderRadius: 999,
+              border: "1px solid rgba(0, 229, 160, 0.45)",
+              background: "rgba(0, 229, 160, 0.10)",
+              color: "#7DFFD2",
+              padding: "0 14px",
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: "pointer"
+            }}
+          >
             Run CHAIN 418 Cert
           </button>
           <button
@@ -4357,8 +4398,8 @@ export function VesperProofView({
             style={{
               height: 36,
               borderRadius: 999,
-              border: "1px solid rgba(0, 229, 160, 0.45)",
-              background: "rgba(0, 229, 160, 0.10)",
+              border: "1px solid rgba(0, 229, 160, 0.35)",
+              background: "rgba(0, 229, 160, 0.06)",
               color: "#7DFFD2",
               padding: "0 14px",
               fontSize: 12,
@@ -4552,7 +4593,7 @@ export function VesperProofView({
         skeleton={showSkeleton}
         receiptLines={receiptLines}
         statusMode={telemetrySource}
-        endpointTag="/api/v1/chain368/master_certification"
+        endpointTag="/api/v1/chain442/master_certification"
         sha256={writebackSha256}
         lean4TheoremsQed={lean4TheoremsQed}
         lean4Qed={lean4Qed}
@@ -4891,6 +4932,19 @@ export function VesperToolsView({
 }) {
   const isOffline = telemetrySource === "UNMEASURED/OFFLINE";
 
+  const v744Wave5dFeatured = [
+    { label: "T419 · Nanoda 3-Axiom Audit", ep: "/api/v1/v74_4/nanoda_3axiom_audit" },
+    { label: "T426 · E8Key128 Q14 KV LUT", ep: "/api/v1/v74_4/e8kv_lut_cut_project" },
+    { label: "T428 · Vesper OS v74.4.0 Kernel", ep: "/api/v1/vesper_os/v74_4_hybrid_microkernel" },
+    { label: "T429 · 41/41 Wave 5D Seal", ep: "/api/v1/v74_4/crustify_wave5d_seal" },
+    { label: "T432 · G-MTP Zero-Copy (:8090)", ep: "/api/v1/v74_4/gmtp_zerocopy_clustered_vocab" },
+    { label: "T433 · TTC CoW Lazy-Fork (:8095)", ep: "/api/v1/v74_4/ttc_cow_lazy_fork" },
+    { label: "T439 · Two-Gate Simplex Supervisor", ep: "/api/v1/autonomy/simplex_readback" },
+    { label: "T440 · SH-XI 6-Pool Work-Steal", ep: "/api/v1/sh_xi/trisilicon_worksteal_accelerate" },
+    { label: "T441 · :8099 Gateway (92 MCP)", ep: "/api/v1/gateway8099/status" },
+    { label: "T442 · CHAIN 442 Master Cert", ep: "/api/v1/chain442/master_certification" }
+  ];
+
   const omegaLabsFeatured = [
     { label: "T411 · 15-Station Labs Deck", ep: "/api/v1/lab/v303/deck?verify_sha=1" },
     { label: "T405 · Core Audit & Chaos (:19800)", ep: "/api/v1/tools/t405" },
@@ -4993,6 +5047,35 @@ export function VesperToolsView({
           >
             Open Full Drawer 4 Matrix →
           </button>
+        </div>
+      </div>
+
+      {/* v74.4.0 Vesper OS Hybrid Microkernel, SH-XI 6-Pool Work-Steal, Nanoda 3-Axiom & CHAIN 442 Featured Strip */}
+      <div className="vesper-card" style={{ padding: 16, border: "1px solid rgba(255, 215, 0, 0.42)" }}>
+        <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "#FFD700", marginBottom: 10 }}>
+          {`VESPER OS v74.4.0 MICROKERNEL, SH-XI 6-POOL WORK-STEAL, NANODA 3-AXIOM & CHAIN 442 SUITE (TOOLS 419..442 · ${liveLeanBadge(lean4TheoremsQed, isOffline, lean4Qed, true).toUpperCase()})`}
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {v744Wave5dFeatured.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => onRunEndpoint(item.ep, item.label)}
+              style={{
+                height: 34,
+                borderRadius: 999,
+                border: item.label.startsWith("T442") ? "none" : "1px solid rgba(255, 215, 0, 0.38)",
+                background: item.label.startsWith("T442") ? "#FFD700" : "#151208",
+                color: item.label.startsWith("T442") ? "#07110F" : "#FFE58F",
+                padding: "0 13px",
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: "pointer"
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -6019,6 +6102,23 @@ export function VesperOmegaLabsView({
             }}
           >
             {deckBusy ? "Probing…" : "Probe 15-Station Deck & SHA256SUMS (T411)"}
+          </button>
+          <button
+            type="button"
+            onClick={() => onRunEndpoint("/api/v1/chain442/master_certification", "CHAIN 442 MASTER CERTIFICATION")}
+            style={{
+              height: 36,
+              borderRadius: 999,
+              border: "1px solid rgba(255, 215, 0, 0.55)",
+              background: "rgba(255, 215, 0, 0.14)",
+              color: "#FFE58F",
+              padding: "0 14px",
+              fontSize: 12,
+              fontWeight: 800,
+              cursor: "pointer"
+            }}
+          >
+            CHAIN 442 Cert (T442)
           </button>
           <button
             type="button"
@@ -10146,7 +10246,7 @@ export function App() {
     {
       title: `${liveLeanRatio(tel.lean4_theorems_qed, vesperTelemetrySource === "UNMEASURED/OFFLINE", tel.lean4_qed)} LEAN 4 PROOFS & MEASURED QAT`,
       primary: `Seen PPL ${sh9State.post_train_perplexity.toFixed(4)} | Holdout PPL ${sh9State.post_holdout_perplexity.toFixed(4)} -- ${liveLeanBadge(tel.lean4_theorems_qed, vesperTelemetrySource === "UNMEASURED/OFFLINE", tel.lean4_qed, false)}`,
-      secondary: `${vesperTelemetrySource === "UNMEASURED/OFFLINE" || !tel.lean4_qed || !tel.lean4_theorems_qed ? "UNMEASURED/OFFLINE" : `${tel.lean4_theorems_qed.toLocaleString("en-US")} Formal Theorems`} (SH-XI 3-Shell MoE + SH-Deep-12L RLVF + 262,144 CLs | ${liveChainLabel(tel.tools_count, vesperTelemetrySource === "UNMEASURED/OFFLINE")}) -- ${tel.lean4_verify_ms.toFixed(1)}ms`,
+      secondary: `${vesperTelemetrySource === "UNMEASURED/OFFLINE" || !tel.lean4_qed || !tel.lean4_theorems_qed ? "UNMEASURED/OFFLINE" : `${tel.lean4_theorems_qed.toLocaleString("en-US")} Formal Theorems + Nanoda 8/8 CHAIN 421`} (Vesper OS v74.4.0 + SH-XI 6-Pool Work-Steal | ${liveChainLabel(tel.tools_count, vesperTelemetrySource === "UNMEASURED/OFFLINE")}) -- ${tel.lean4_verify_ms.toFixed(1)}ms`,
       sector: 9,
       endpoint: "/api/v1/card/execute?card_id=7"
     },
@@ -11449,10 +11549,10 @@ export function App() {
                   fontSize: 13.5
                 }}
               >
-                {`SOVEREIGN MANIFOLD TELEMETRY CONSOLE — ACT-OMEGA NET ${liveReleaseLabel(tel.release_version, vesperTelemetrySource === "UNMEASURED/OFFLINE")} (SH4Z v7400 TLV | SH-XI 3-Shell + 16/256 MoE | 15-Station Omega Labs | 84,480 Neurons / 4,055,040 Synapses | 262,144 CLs | 524,288 BPE | ${liveChainLabel(tel.tools_count, vesperTelemetrySource === "UNMEASURED/OFFLINE")} | ${liveLeanBadge(tel.lean4_theorems_qed, vesperTelemetrySource === "UNMEASURED/OFFLINE", tel.lean4_qed, true)} | 4.235 POPS)`}
+                {`SOVEREIGN MANIFOLD TELEMETRY CONSOLE — ACT-OMEGA NET ${liveReleaseLabel(tel.release_version, vesperTelemetrySource === "UNMEASURED/OFFLINE")} (SH4Z v7400 TLV | Vesper OS v74.4.0 | SH-XI 6-Pool Work-Steal | 15-Station Omega Labs | 84,480 Neurons / 4,055,040 Synapses | 262,144 CLs | 78+14=92 MCP | ${liveChainLabel(tel.tools_count, vesperTelemetrySource === "UNMEASURED/OFFLINE")} | ${liveLeanBadge(tel.lean4_theorems_qed, vesperTelemetrySource === "UNMEASURED/OFFLINE", tel.lean4_qed, true)} + Nanoda)`}
               </div>
               <div style={{ color: "#9AA0A6", fontSize: 10, fontFamily: "'JetBrains Mono', Consolas, monospace" }}>
-                {`SH-XI ${liveReleaseLabel(tel.release_version, vesperTelemetrySource === "UNMEASURED/OFFLINE")} + 15-Station Omega Labs (OMC6/OSP4/OTRI Seqlock Mesh): 384D Mobile / 768D Host / 16-of-256 Sparse MoE • ChatML Masked SFT • 384D WGSL RAG • JSON FSM • 262,144 (2^18) Bijected CLs (16.00 MiB) • Vesper Mica CLS 0.00`}
+                {`Vesper OS ${liveReleaseLabel(tel.release_version, vesperTelemetrySource === "UNMEASURED/OFFLINE")} Hybrid Microkernel + SH-XI 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU Work-Steal (T440) + Dual-Kernel Lean 4 & Nanoda 3-Axiom QED + Sealed 8/8 CHAIN 421 + :8099 Gateway (92 MCP) + 15-Station Omega Labs • CLS 0.00`}
               </div>
             </div>
           </div>
@@ -11691,9 +11791,9 @@ export function App() {
             <div style={{ color: "#B388FF", fontWeight: "bold", fontSize: 9.5 }}>NODE 4: 262,144-CL (16.00 MiB) MANIFOLD</div>
             <div style={{ color: "#FFFEFB", fontSize: 10 }}>168,960 .npage + 84,480 .spage + 8,704 .e8z</div>
           </div>
-          <div onClick={() => callEndpoint("/api/v1/tools/t404", "CHAIN 404: v73.2 MASTER CERT")} style={{ cursor: "pointer", borderLeft: "3px solid #00FFCC", paddingLeft: 6 }}>
-            <div style={{ color: "#00FFCC", fontWeight: "bold", fontSize: 9.5 }}>NODE 5: 5-POOL WORKSTEAL + 524K BPE</div>
-            <div style={{ color: "#FFFEFB", fontSize: 10 }}>SH-XI 3-Shell MoE | {liveLeanBadge(tel.lean4_theorems_qed, vesperTelemetrySource === "UNMEASURED/OFFLINE", tel.lean4_qed, true)} | {liveChainLabel(tel.tools_count, vesperTelemetrySource === "UNMEASURED/OFFLINE")}</div>
+          <div onClick={() => callEndpoint("/api/v1/chain442/master_certification", "CHAIN 442: v74.4.0 MASTER CERT")} style={{ cursor: "pointer", borderLeft: "3px solid #00FFCC", paddingLeft: 6 }}>
+            <div style={{ color: "#00FFCC", fontWeight: "bold", fontSize: 9.5 }}>NODE 5: 6-POOL WORKSTEAL + 92 MCP</div>
+            <div style={{ color: "#FFFEFB", fontSize: 10 }}>Vesper OS v74.4 | {liveLeanBadge(tel.lean4_theorems_qed, vesperTelemetrySource === "UNMEASURED/OFFLINE", tel.lean4_qed, true)} | {liveChainLabel(tel.tools_count, vesperTelemetrySource === "UNMEASURED/OFFLINE")}</div>
           </div>
         </div>
         {/* v63.0-v63.2 Top-Strip 5-Metric Observability Bar (Gates, Parity, BPUT Win Metric, 15.965 Hz Clock, Drift & F:\ WORM + YubiKey 5C NFC HRoT) */}
@@ -11775,7 +11875,7 @@ export function App() {
             { id: "TELEMETRY", label: "1: TELEMETRY & SCOPES (A+B)", apply: () => { setDrawerAOpen(true); setDrawerBOpen(true); setBrowserOpen(false); setDrawer1Open(false); setDrawer2Open(false); setDrawer3Open(false); setDrawer4Open(false); } },
             { id: "SYNTHESIS", label: "2: SYNTHESIS, RAG & HASKELL", apply: () => { setDrawerAOpen(false); setDrawerBOpen(false); setBrowserOpen(true); setDrawer1Open(false); setDrawer2Open(false); setDrawer3Open(false); setDrawer4Open(true); } },
             { id: "CONNECTOME", label: "3: 5W1H, SHM & VAULTS (D1-D3)", apply: () => { setDrawerAOpen(false); setDrawerBOpen(false); setBrowserOpen(false); setDrawer1Open(true); setDrawer2Open(true); setDrawer3Open(true); setDrawer4Open(false); } },
-            { id: "TOOLS", label: "4: 356-TOOL COMMAND MATRIX", apply: () => { setDrawerAOpen(false); setDrawerBOpen(false); setBrowserOpen(false); setDrawer1Open(false); setDrawer2Open(false); setDrawer3Open(false); setDrawer4Open(true); } }
+            { id: "TOOLS", label: `4: ${typeof tel.tools_count === "number" && tel.tools_count > 0 && vesperTelemetrySource !== "UNMEASURED/OFFLINE" ? `${tel.tools_count}-TOOL` : "TOOL"} COMMAND MATRIX`, apply: () => { setDrawerAOpen(false); setDrawerBOpen(false); setBrowserOpen(false); setDrawer1Open(false); setDrawer2Open(false); setDrawer3Open(false); setDrawer4Open(true); } }
           ].map((lens) => (
             <button
               key={lens.id}
@@ -14119,17 +14219,56 @@ export function App() {
                   [8-DOMAIN FUNCTIONAL COMMAND DECK — {liveToolsRangeLabel(tel.tools_count, vesperTelemetrySource === "UNMEASURED/OFFLINE").toUpperCase()} ({liveChainLabel(tel.tools_count, vesperTelemetrySource === "UNMEASURED/OFFLINE")} | {liveReleaseLabel(tel.release_version, vesperTelemetrySource === "UNMEASURED/OFFLINE")} | {liveLeanBadge(tel.lean4_theorems_qed, vesperTelemetrySource === "UNMEASURED/OFFLINE", tel.lean4_qed, true).toUpperCase()} | 262,144 CACHELINES | 84,480 NEURONS | 4.05M SYNAPSES)]:
                 </span>
                 <span style={{ color: "#FFB454", fontSize: 9.5, marginLeft: 8, fontWeight: "bold" }}>
-                  15-Station Omega Labs (OMC6/OSP4/OTRI Seqlock Mesh) | SH-XI 3-Shell (384D Mobile + 768D Host + 16/256 MoE) | 262,144 (2^18) Bijected CLs (16.00 MiB) | 5-Pool Work-Steal (t_A+F+t_B=1) | CPU+RTX 3050 CUDA Co-Exec + P8-APEX (:8098)
+                  Vesper OS v74.4.0 Hybrid Microkernel | SH-XI 6-Pool Work-Steal + 4.543 TOPS Edge TPU (T440) | Dual-Kernel Lean 4 + Nanoda 3-Axiom + 8/8 CHAIN 421 | :8099 Gateway (78+14=92 MCP) | 15-Station Omega Labs
                 </span>
               </div>
               <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
                 <button onClick={() => selectVesperMode("labs", "Labs")} style={{ background: "#6EE7FF", color: "#050A0E", border: "none", borderRadius: 4, padding: "3px 8px", fontWeight: "bold", cursor: "pointer", fontSize: 9.5 }}>🧪 OPEN LABS TAB</button>
-                <button onClick={() => callEndpoint("/api/v1/chain418/master_certification", "CHAIN 418: MASTER 15-STATION OMEGA LABS, OMC6/OSP4/OTRI SEQLOCK MESH & SH-XI CERTIFICATION")} style={{ background: "#00E5A0", color: "#050A0E", border: "none", borderRadius: 4, padding: "3px 8px", fontWeight: "bold", cursor: "pointer", fontSize: 9.5 }}>👑 CHAIN 418 MASTER CERT</button>
+                <button onClick={() => callEndpoint("/api/v1/chain442/master_certification", "CHAIN 442: MASTER v74.4.0 VESPER OS, SH-XI 6-POOL WORK-STEAL, NANODA 3-AXIOM & WAVE 5D CERTIFICATION")} style={{ background: "#FFD700", color: "#050A0E", border: "none", borderRadius: 4, padding: "3px 8px", fontWeight: "bold", cursor: "pointer", fontSize: 9.5 }}>👑 CHAIN 442 MASTER CERT</button>
+                <button onClick={() => callEndpoint("/api/v1/chain418/master_certification", "CHAIN 418: MASTER 15-STATION OMEGA LABS, OMC6/OSP4/OTRI SEQLOCK MESH & SH-XI CERTIFICATION")} style={{ background: "#00E5A0", color: "#050A0E", border: "none", borderRadius: 4, padding: "3px 8px", fontWeight: "bold", cursor: "pointer", fontSize: 9.5 }}>CHAIN 418 CERT</button>
                 <button onClick={() => callEndpoint("/api/v1/tools/t404", "CHAIN 404: MASTER SH-XI, UNIFIED LAB, VPC MESH + HYPERDRIVE CERTIFICATION")} style={{ background: "#09261E", color: "#00E5A0", border: "1px solid #00E5A0", borderRadius: 4, padding: "3px 8px", fontWeight: "bold", cursor: "pointer", fontSize: 9.5 }}>CHAIN 404 CERT</button><button onClick={() => callEndpoint("/api/v1/chain368/master_certification", "T368: SH-XI MASTER CERTIFICATION")} style={{ background: "#09261E", color: "#00FFCC", border: "1px solid #00FFCC", borderRadius: 4, padding: "3px 8px", fontWeight: "bold", cursor: "pointer", fontSize: 9.5 }}>T368 SH-XI CERT</button>
-                <button onClick={() => callEndpoint("/api/v1/chain356/master_certification", "CHAIN 356: MASTER v71.5.0, SH-DEEP-12L & 965 QED CERTIFICATION")} style={{ background: "#FFD700", color: "#050A0E", border: "none", borderRadius: 4, padding: "3px 8px", fontWeight: "bold", cursor: "pointer", fontSize: 9.5 }}>CHAIN 356 CERT</button>
+                <button onClick={() => callEndpoint("/api/v1/chain356/master_certification", "CHAIN 356: MASTER v71.5.0, SH-DEEP-12L & 965 QED CERTIFICATION")} style={{ background: "#1F1635", color: "#FFD700", border: "1px solid #FFD700", borderRadius: 4, padding: "3px 8px", fontWeight: "bold", cursor: "pointer", fontSize: 9.5 }}>CHAIN 356 CERT</button>
                 <button onClick={() => callEndpoint("/api/v1/chain316/master_certification", "CHAIN 316: MASTER v70.0.0, 262,144 BIJECTED CACHELINES, 5-POOL WORKSTEAL & 840 QED CERTIFICATION")} style={{ background: "#00E5FF", color: "#050A0E", border: "none", borderRadius: 4, padding: "3px 8px", fontWeight: "bold", cursor: "pointer", fontSize: 9.5 }}>CHAIN 316 CERT</button>
                 <button onClick={() => callEndpoint("/api/v1/chain308/master_certification", "CHAIN 308: MASTER v69.0.0, OMEGALANG v16 TLV, 84,480 NEURONS & 820 QED CERTIFICATION")} style={{ background: "#56D364", color: "#050A0E", border: "none", borderRadius: 4, padding: "3px 8px", fontWeight: "bold", cursor: "pointer", fontSize: 9.5 }}>CHAIN 308 CERT</button>
                 <button onClick={() => callEndpoint("/api/v1/harmonic/tool_chain?q=chain89_parallel_dag", "CHAIN 89: 89-TOOL PARALLEL DAG")} style={{ background: "#E94E34", color: "#FFFEFB", border: "none", borderRadius: 4, padding: "3px 8px", fontWeight: "bold", cursor: "pointer", fontSize: 9.5 }}>CHAIN 89 DAG</button>
+              </div>
+            </div>
+
+            {/* Dedicated v74.4.0 Handoffs #12-#14, Wave 5A-5D, Vesper OS v74.4.0, SH-XI 6-Pool Work-Steal & CHAIN 442 Suite (Tools 419..442 | Live Lean 4 + Nanoda QED) */}
+            <div style={{ background: "#0E1008", border: "1.5px solid #FFD700", borderRadius: 5, padding: "7px 10px", marginBottom: 8 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6, marginBottom: 5 }}>
+                <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 10.5 }}>
+                  [{liveReleaseLabel(tel.release_version, vesperTelemetrySource === "UNMEASURED/OFFLINE")} VESPER OS v74.4.0 HYBRID MICROKERNEL + SH-XI 6-POOL WORK-STEAL + NANODA 3-AXIOM + :8099 GATEWAY (TOOLS 419..442 | {liveLeanBadge(tel.lean4_theorems_qed, vesperTelemetrySource === "UNMEASURED/OFFLINE", tel.lean4_qed, false).toUpperCase()} + 8/8 CHAIN 421)]:
+                </span>
+                <span style={{ color: "#00E5A0", fontSize: 9.5, fontWeight: "bold" }}>
+                  78 + 14 = 92 MCP Tools | 41/41 Wave 5D Seal | Two-Gate Simplex Supervisor | Dual-Pixel vc=81
+                </span>
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/nanoda_3axiom_audit", "TOOL 419: DUAL-KERNEL LEAN 4 + NANODA 3-AXIOM PROOF-PIPE AUDITOR (SEALED 8/8 CHAIN 421)")} style={{ background: "#0D2618", color: "#56D364", border: "1px solid #56D364", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>📜 T419: Nanoda 3-Axiom Audit</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/uarm_dissipative_projector", "TOOL 420: UARM Q32.32 CLOSED-FORM L2 RELU LYAPUNOV PROJECTOR")} style={{ background: "#091F2C", color: "#00E5FF", border: "1px solid #00E5FF", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T420: UARM Q32 Lyapunov</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/cpu_arc_csav_v3", "TOOL 421: CPU-ARC CSAV v3 ZERO-FLOAT SSA BYTECODE VM")} style={{ background: "#1F1030", color: "#B388FF", border: "1px solid #B388FF", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T421: CPU-ARC CSAV v3</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/z2x2_wave_scheduler", "TOOL 422: KLEIN Z2xZ2 PARALLEL WAVE SCHEDULER & R^11 SWAP")} style={{ background: "#002B24", color: "#00FFCC", border: "1px solid #00FFCC", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T422: Klein Z2xZ2 Wave</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/cry4_dvfs_lorentzian", "TOOL 423: ERCRY4A DVFS JITTER CANCELLATION & LORENTZIAN GATE")} style={{ background: "#3A1C00", color: "#FFB454", border: "1px solid #FFB454", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T423: ErCRY4a DVFS</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/ledger_rotator_referrals", "TOOL 424: 25 MiB LEDGER ROTATOR & ZENODO REFERRAL AUDITOR")} style={{ background: "#2B2100", color: "#FFEA00", border: "1px solid #FFEA00", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T424: 25MiB Ledger Rotator</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/u4_hopf_coset_lock", "TOOL 425: U(4)->SU(2)_H HOPF FIBRATION COSET LOCK")} style={{ background: "#261038", color: "#FF9EFF", border: "1px solid #FF9EFF", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T425: U(4) Hopf Coset</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/e8kv_lut_cut_project", "TOOL 426: 36 B E8KEY128 + 580 B L1 Q14 KV LUT & CUT-AND-PROJECT ROUTER")} style={{ background: "#091F2C", color: "#8BE9FF", border: "1px solid #8BE9FF", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>💎 T426: E8Key128 KV LUT</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/subternary_gaad", "TOOL 427: SUBTERNARY O(1) KV ROLLBACK & LOGIT-FREE GAAD")} style={{ background: "#1B1F2B", color: "#A8C7FA", border: "1px solid #A8C7FA", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T427: SubTernary GaaD</button>
+                <button onClick={() => callEndpoint("/api/v1/vesper_os/v74_4_hybrid_microkernel", "TOOL 428: VESPER OS v74.4.0 HYBRID MICROKERNEL (WIN11 + UBUNTU 26.04 6/6 POST)")} style={{ background: "#261038", color: "#D0BCFF", border: "1px solid #D0BCFF", borderRadius: 4, padding: "4px 8px", cursor: "pointer", fontFamily: "monospace", fontSize: 9.5, fontWeight: "bold" }}>🖥️ T428: Vesper OS v74.4.0 Kernel</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/crustify_wave5d_seal", "TOOL 429: CRUSTIFY 3-PASS SAFE-FFI & FROZEN 41/41 WAVE 5D SEAL")} style={{ background: "#0D2618", color: "#56D364", border: "1px solid #56D364", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>🔒 T429: 41/41 Wave 5D Seal</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/bochner_sheaf_wilson", "TOOL 430: BOCHNER-WEITZENBOCK SHEAF SPLIT & SU(2) WILSON LOOP")} style={{ background: "#002B24", color: "#00FFCC", border: "1px solid #00FFCC", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T430: Bochner Sheaf</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/byte_eot_slerp_dist_optimize", "TOOL 431: 257-STATE BYTE+EOT SLERP & DISTOPTIMIZE REDUCER")} style={{ background: "#3A1C00", color: "#FFB454", border: "1px solid #FFB454", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T431: Byte+EOT SLERP</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/gmtp_zerocopy_clustered_vocab", "TOOL 432: G-MTP ZERO-COPY E8KEY128 DRAFTER & 262K CLUSTERED HEAD (:8090)")} style={{ background: "#091F2C", color: "#00E5FF", border: "1px solid #00E5FF", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T432: G-MTP Zero-Copy (:8090)</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/ttc_cow_lazy_fork", "TOOL 433: TTC ROOTLESS COW LAZY-FORK TREE SEARCH (:8095)")} style={{ background: "#1F1030", color: "#B388FF", border: "1px solid #B388FF", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T433: TTC Lazy-Fork (:8095)</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/alphaproof_wx_referee", "TOOL 434: ALPHAPROOF PE32/ELF W^X MACHINE-CODE REFEREE")} style={{ background: "#0D2618", color: "#56D364", border: "1px solid #56D364", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T434: AlphaProof W^X</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/owebench_sealed_holdout", "TOOL 435: OWE-BENCH OUT-OF-WORKSPACE HOLDOUT REFEREE")} style={{ background: "#2B2100", color: "#FFEA00", border: "1px solid #FFEA00", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T435: OWE-Bench Gate</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/swar_shadow_diff_td_prm", "TOOL 436: 64-BIT SWAR SHADOW-DIFF & SPARSE TD-PRM")} style={{ background: "#1B1F2B", color: "#A8C7FA", border: "1px solid #A8C7FA", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T436: SWAR + TD-PRM</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/kuroann_nvme_medpsy", "TOOL 437: KUROANN NVME SH4Z RETRIEVAL & MEDPSY >=4-BIT GUARD")} style={{ background: "#261038", color: "#FF9EFF", border: "1px solid #FF9EFF", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T437: KuroANN NVMe</button>
+                <button onClick={() => callEndpoint("/api/v1/v74_4/tigerstyle_roofline_aba", "TOOL 438: TIGERSTYLE + 0xSERO INTERLEAVED A-B-A ROOFLINE HARNESS")} style={{ background: "#3A1C00", color: "#FFB454", border: "1px solid #FFB454", borderRadius: 4, padding: "4px 7px", cursor: "pointer", fontFamily: "monospace", fontSize: 9, fontWeight: "bold" }}>T438: TigerStyle A-B-A</button>
+                <button onClick={() => callEndpoint("/api/v1/autonomy/simplex_readback", "TOOL 439: TWO-GATE SIMPLEX READ-BACK CUSUM + KNN SUPERVISOR")} style={{ background: "#2B2100", color: "#FFD700", border: "1px solid #FFD700", borderRadius: 4, padding: "4px 8px", cursor: "pointer", fontFamily: "monospace", fontSize: 9.5, fontWeight: "bold" }}>🛡️ T439: Two-Gate Simplex Supervisor</button>
+                <button onClick={() => callEndpoint("/api/v1/sh_xi/trisilicon_worksteal_accelerate", "TOOL 440: SH-XI 6-POOL TRI-SILICON + 4.543 TOPS EDGE TPU WORK-STEAL ACCELERATOR")} style={{ background: "#00E5A0", color: "#050A0E", border: "none", borderRadius: 4, padding: "4px 8px", cursor: "pointer", fontFamily: "monospace", fontSize: 9.5, fontWeight: "bold" }}>⚡ T440: SH-XI 6-Pool Work-Steal</button>
+                <button onClick={() => callEndpoint("/api/v1/gateway8099/status", "TOOL 441: UNIFIED :8099 GATEWAY (78+14=92 MCP) & TAILSCALE MESH")} style={{ background: "#091F2C", color: "#6EE7FF", border: "1px solid #6EE7FF", borderRadius: 4, padding: "4px 8px", cursor: "pointer", fontFamily: "monospace", fontSize: 9.5, fontWeight: "bold" }}>🌐 T441: :8099 Gateway (92 MCP)</button>
+                <button onClick={() => callEndpoint("/api/v1/chain442/master_certification", "TOOL 442: CHAIN 442 MASTER CERTIFICATION (v74.4.0 WAVE 5D + VESPER OS + NANODA QED)")} style={{ background: "#FFD700", color: "#050A0E", border: "none", borderRadius: 4, padding: "4px 8px", cursor: "pointer", fontFamily: "monospace", fontSize: 9.5, fontWeight: "bold" }}>👑 T442: CHAIN 442 CERT ({liveLeanBadge(tel.lean4_theorems_qed, vesperTelemetrySource === "UNMEASURED/OFFLINE", tel.lean4_qed, false)})</button>
               </div>
             </div>
 
@@ -14438,7 +14577,9 @@ export function App() {
               <button onClick={() => callEndpoint(`/api/v1/converse/dialectical_debate?q=${encodeURIComponent(cmdPrompt)}`, "SOCRATIC DEBATE T74")} style={{ background: "#002B24", color: "#00FFCC", border: "1px solid #00FFCC", borderRadius: 4, padding: "4px 10px", fontWeight: "bold", cursor: "pointer", fontSize: 10.5 }}>DEBATE (T74)</button>
               <button onClick={() => callEndpoint(`/api/v1/agent_gateway/interact?agent_id=hud&q=${encodeURIComponent(cmdPrompt)}`, "EXECUTE PROMPT")} style={{ background: "#1C2632", color: "#FFFEFB", border: "1px solid #FFB454", borderRadius: 4, padding: "4px 12px", fontWeight: "bold", cursor: "pointer", fontSize: 10.5 }}>EXECUTE</button>
               <button onClick={() => selectVesperMode("labs", "Labs")} style={{ background: "#6EE7FF", color: "#050A0E", border: "none", borderRadius: 4, padding: "4px 10px", fontWeight: "bold", cursor: "pointer", fontSize: 10.5 }}>🧪 LABS</button>
-              <button onClick={() => callEndpoint("/api/v1/chain418/master_certification", "CHAIN 418: MASTER CERT")} style={{ background: "#00E5A0", color: "#050A0E", border: "none", borderRadius: 4, padding: "4px 12px", fontWeight: "bold", cursor: "pointer", fontSize: 10.5 }}>CHAIN 418</button>
+              <button onClick={() => callEndpoint("/api/v1/chain442/master_certification", "CHAIN 442: MASTER CERT")} style={{ background: "#FFD700", color: "#050A0E", border: "none", borderRadius: 4, padding: "4px 12px", fontWeight: "bold", cursor: "pointer", fontSize: 10.5 }}>👑 CHAIN 442</button>
+              <button onClick={() => callEndpoint("/api/v1/sh_xi/trisilicon_worksteal_accelerate", "T440: SH-XI 6-POOL WORK-STEAL")} style={{ background: "#00E5A0", color: "#050A0E", border: "none", borderRadius: 4, padding: "4px 10px", fontWeight: "bold", cursor: "pointer", fontSize: 10 }}>T440 6-POOL</button>
+              <button onClick={() => callEndpoint("/api/v1/chain418/master_certification", "CHAIN 418: MASTER CERT")} style={{ background: "#09261E", color: "#00E5A0", border: "1px solid #00E5A0", borderRadius: 4, padding: "4px 10px", fontWeight: "bold", cursor: "pointer", fontSize: 10 }}>CHAIN 418</button>
               <button onClick={() => callEndpoint("/api/v1/tools/t404", "CHAIN 404: MASTER CERT")} style={{ background: "#09261E", color: "#00E5A0", border: "1px solid #00E5A0", borderRadius: 4, padding: "4px 10px", fontWeight: "bold", cursor: "pointer", fontSize: 10 }}>CHAIN 404</button><button onClick={() => callEndpoint("/api/v1/chain368/master_certification", "T368: SH-XI MASTER CERT")} style={{ background: "#14262E", color: "#00FFCC", border: "1px solid #00FFCC", borderRadius: 4, padding: "4px 10px", fontWeight: "bold", cursor: "pointer", fontSize: 10 }}>T368 CERT</button>
               <button onClick={() => callEndpoint("/api/v1/chain210/suite", "CHAIN 210: OMNI-SUITE")} style={{ background: "#00FFCC", color: "#050A0E", border: "none", borderRadius: 4, padding: "4px 12px", fontWeight: "bold", cursor: "pointer", fontSize: 10.5 }}>CHAIN 210</button>
               <button onClick={() => callEndpoint("/api/v1/harmonic/tool_chain?q=chain89_parallel_dag", "CHAIN 89")} style={{ background: "#E94E34", color: "#FFFEFB", border: "none", borderRadius: 4, padding: "4px 12px", fontWeight: "bold", cursor: "pointer", fontSize: 10.5 }}>CHAIN 89</button>
@@ -14541,7 +14682,7 @@ export function App() {
               autoFocus
               value={cmdPaletteFilter}
               onChange={(e) => setCmdPaletteFilter(e.target.value)}
-              placeholder="Type tool number (e.g. T418, T417, T416, T415, T411, Labs, OTRI, OSP4, OMC6, T368, SH-XI, MoE, RAG, 262144), card, or domain..."
+              placeholder="Type tool number (e.g. T442, T441, T440, T439, T428, T426, T419, T418, Vesper OS, Nanoda, Simplex, 8099, Labs, SH-XI), card, or domain..."
               style={{
                 width: "100%",
                 background: "#05080C",
@@ -14556,6 +14697,30 @@ export function App() {
             />
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 6, maxHeight: 340, overflowY: "auto" }}>
               {[
+                { label: `CHAIN 442: ${liveReleaseLabel(tel.release_version, vesperTelemetrySource === "UNMEASURED/OFFLINE")} Vesper OS Hybrid Microkernel, SH-XI 6-Pool Work-Steal, Nanoda 3-Axiom & Wave 5D Master Certification (${liveToolsRangeLabel(tel.tools_count, vesperTelemetrySource === "UNMEASURED/OFFLINE")} & ${liveLeanBadge(tel.lean4_theorems_qed, vesperTelemetrySource === "UNMEASURED/OFFLINE", tel.lean4_qed, true)} + Sealed 8/8 CHAIN 421)`, ep: "/api/v1/chain442/master_certification" },
+                { label: "T441: Unified :8099 OpenAI + MCP Sovereign Gateway (78+14=92 MCP Tools) & 41/41 Wave 5D Seal", ep: "/api/v1/gateway8099/status" },
+                { label: "T440: SH-XI 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU Work-Steal Accelerator (32x Clustered lm_head)", ep: "/api/v1/sh_xi/trisilicon_worksteal_accelerate" },
+                { label: "T439: Two-Gate Simplex Read-Back CUSUM + k-NN Novelty Supervisor (ProposeOnly / Rollback)", ep: "/api/v1/autonomy/simplex_readback" },
+                { label: "T438: TigerStyle + 0xSero Interleaved A-B-A Roofline Harness & Loop Guard", ep: "/api/v1/v74_4/tigerstyle_roofline_aba" },
+                { label: "T437: KuroANN Match-Calibrated NVMe SH4Z Retrieval & MedPsy >=4-Bit Floor", ep: "/api/v1/v74_4/kuroann_nvme_medpsy" },
+                { label: "T436: 64-Bit SWAR 0-B Checkpoint Shadow-Diff & <1% Sparse TD-PRM Probe", ep: "/api/v1/v74_4/swar_shadow_diff_td_prm" },
+                { label: "T435: OWE-Bench Out-of-Workspace Holdout Referee & 1xT Full-Horizon Governor", ep: "/api/v1/v74_4/owebench_sealed_holdout" },
+                { label: "T434: AlphaProof PeRunsTo / ElfRunsTo W^X Machine-Code Binary Referee", ep: "/api/v1/v74_4/alphaproof_wx_referee" },
+                { label: "T433: TTC Rootless CoW Branch Sandbox, 85.17x LazyForkDeltaV1 & :8095 Probe", ep: "/api/v1/v74_4/ttc_cow_lazy_fork" },
+                { label: "T432: G-MTP Zero-Copy E8Key128 Drafter, 262K Clustered Head & :8090 Probe", ep: "/api/v1/v74_4/gmtp_zerocopy_clustered_vocab" },
+                { label: "T431: 257-State Byte+EOT Marginalizer, Fisher-Rao S^+ SLERP & DistOptimize Reducer", ep: "/api/v1/v74_4/byte_eot_slerp_dist_optimize" },
+                { label: "T430: Bochner-Weitzenbock 8x8 Cellular Sheaf Split, L/4 Torus & SU(2) Wilson Trace", ep: "/api/v1/v74_4/bochner_sheaf_wilson" },
+                { label: "T429: Crustify 3-Pass Safe-FFI Contract & Frozen 41/41 Wave 5D Seal Verifier", ep: "/api/v1/v74_4/crustify_wave5d_seal" },
+                { label: "T428: Vesper OS v74.4.0 Hybrid Microkernel (Win11 + Ubuntu 26.04 6/6 POST)", ep: "/api/v1/vesper_os/v74_4_hybrid_microkernel" },
+                { label: "T427: SubTernary O(1) KV_ptr Rollback, MLP_ONLY Guard & Logit-Free GaaD", ep: "/api/v1/v74_4/subternary_gaad" },
+                { label: "T426: 36 B E8Key128 + 580 B L1 Q14 KV LUT & Cut-and-Project Router", ep: "/api/v1/v74_4/e8kv_lut_cut_project" },
+                { label: "T425: U(4) -> SU(2)_H Coset Lock, Cartan Index-3 Scrub & Hopf Trap 23", ep: "/api/v1/v74_4/u4_hopf_coset_lock" },
+                { label: "T424: 25 MiB JSONL Ledger Segment Rotator & Zenodo Referral Rollup Auditor", ep: "/api/v1/v74_4/ledger_rotator_referrals" },
+                { label: "T423: ErCRY4a Common-Mode DVFS Jitter Cancellation (0-ULP) & Lorentzian Gate", ep: "/api/v1/v74_4/cry4_dvfs_lorentzian" },
+                { label: "T422: Klein Z2xZ2 O(N) Parallel Wave Scheduler & R^11 Swap Automorphism", ep: "/api/v1/v74_4/z2x2_wave_scheduler" },
+                { label: "T421: CPU-ARC CSAV v3 Zero-Float SSA Bytecode VM & WASM Artifact Verifier", ep: "/api/v1/v74_4/cpu_arc_csav_v3" },
+                { label: "T420: UARM Q32.32 Closed-Form L2 ReLU Lyapunov Dissipative Projector", ep: "/api/v1/v74_4/uarm_dissipative_projector" },
+                { label: "T419: Dual-Kernel Lean 4 + Nanoda 3-Axiom Proof-Pipe Auditor (Sealed 8/8 CHAIN 421)", ep: "/api/v1/v74_4/nanoda_3axiom_audit" },
                 { label: `CHAIN 418: ${liveReleaseLabel(tel.release_version, vesperTelemetrySource === "UNMEASURED/OFFLINE")} 15-Station Omega Labs, OMC6/OSP4/OTRI Seqlock Mesh & SH-XI Master Certification (${liveToolsRangeLabel(tel.tools_count, vesperTelemetrySource === "UNMEASURED/OFFLINE")} & ${liveLeanBadge(tel.lean4_theorems_qed, vesperTelemetrySource === "UNMEASURED/OFFLINE", tel.lean4_qed, true)})`, ep: "/api/v1/chain418/master_certification" },
                 { label: "T417: Station 15 OmegaEngine (:19795 3D DirectCompute & HLSL Graphics/Compute Studio + OTRI 384B CRC-32 Seqlock Mesh)", ep: "/api/v1/tools/t417" },
                 { label: "T416: Station 14 OmegaBraidRE (:19794 PE/CLR #~ CIL, .pdata & Binary Analysis Workbench)", ep: "/api/v1/tools/t416" },
@@ -15125,7 +15290,7 @@ export function App() {
           MIT .E8Q (T301)
         </button>
         <button
-          onClick={() => callEndpoint("/api/v1/tools/t404", "OMNIBAR CHAIN 404 CERT")}
+          onClick={() => callEndpoint("/api/v1/chain442/master_certification", "OMNIBAR CHAIN 442 CERT")}
           style={{
             background: "#FDD663",
             color: "#0B0D13",

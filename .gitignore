@@ -49,6 +49,17 @@ releases/*.apk
 03_vault/ota/*.apk
 !04_edge_silicon/ACT-Omega-Pixel10-Sovereign.apk
 crates/*/target/
+01_l0_rust/crates/*/target/
+tools/**/target/
+tools/**/.lake/
+tools/omega_nanoda_audit/nanoda_lib/
+tools/omega_nanoda_audit/mainline_v744_1060_lake_ws/
+tools/antigravity_bridge/backups/
+01_l0_rust/03_vault/
+*.pdb
+*.rcgu.o
+*.old_*.exe
+kuroann_sh4z_live.bin
 03_vault/connectome/episodic_longterm_memory_v4300.jsonl
 03_vault/logs/wal_bitemporal_v35.jsonl
 

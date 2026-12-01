@@ -1506,9 +1506,9 @@ try {
     }
 
     # =========================================================================
-    # SECTION 9 -- v74.0.0 15-Station Omega Labs Bridge (T405..T418) & CHAIN 418 Pre-Lock Auth Gates
+    # SECTION 9 -- v74.0.0..v74.4.0 Omega Labs, Vesper OS, SH-XI 6-Pool & CHAIN 442 Pre-Lock Auth Gates (T405..T442)
     # =========================================================================
-    Write-Host "`n[Section 9] v74.0.0 15-Station Omega Labs Bridge (T405..T418) & CHAIN 418 Auth Gates..." -ForegroundColor Yellow
+    Write-Host "`n[Section 9] v74.0.0..v74.4.0 Omega Labs, Vesper OS, SH-XI 6-Pool & CHAIN 442 Auth Gates (T405..T442)..." -ForegroundColor Yellow
 
     $v74LabNamedRoutes = @(
         "/api/v1/lab/v303/deck",
@@ -1519,10 +1519,16 @@ try {
         "/api/v1/sovereign_harmonic/lab_agent",
         "/api/v1/lab/braid_re",
         "/api/v1/lab/omega_engine",
-        "/api/v1/chain418/master_certification"
+        "/api/v1/chain418/master_certification",
+        "/api/v1/v74_4/nanoda_3axiom_audit",
+        "/api/v1/vesper_os/v74_4_hybrid_microkernel",
+        "/api/v1/autonomy/simplex_readback",
+        "/api/v1/sh_xi/trisilicon_worksteal_accelerate",
+        "/api/v1/gateway8099/status",
+        "/api/v1/chain442/master_certification"
     )
     foreach ($tgt in $targetsList) {
-        for ($tid = 405; $tid -le 418; $tid++) {
+        for ($tid = 405; $tid -le 442; $tid++) {
             $uTool = "$($tgt.BaseUri)/api/v1/tools/t$tid"
             $rUnGet = Invoke-HttpProbe -Client $client -Method "GET" -Url $uTool
             $null = Assert-HttpStatus -Section "item11_v74_labs_chain418" -Id "V74_$($tgt.Label)_Unauth_GET_t$tid" -Method "GET" -TargetUrl $uTool -ExpectedStatus 403 -Resp $rUnGet
@@ -1545,14 +1551,14 @@ try {
     }
     if ($opKeyInfo.Found) {
         $opHdr = @{ "X-Sovereign-Operator-Key" = $opKey }
-        foreach ($posPath in @("/api/v1/tools/t405", "/api/v1/tools/t407", "/api/v1/lab/v303/deck", "/api/v1/tools/t416", "/api/v1/tools/t417", "/api/v1/chain418/master_certification")) {
+        foreach ($posPath in @("/api/v1/tools/t405", "/api/v1/tools/t407", "/api/v1/lab/v303/deck", "/api/v1/tools/t416", "/api/v1/tools/t417", "/api/v1/chain418/master_certification", "/api/v1/v74_4/nanoda_3axiom_audit", "/api/v1/vesper_os/v74_4_hybrid_microkernel", "/api/v1/sh_xi/trisilicon_worksteal_accelerate", "/api/v1/gateway8099/status", "/api/v1/chain442/master_certification")) {
             $pSlug = $posPath.TrimStart('/').Replace('/', '_')
             $uHostPos = "$HostUri$posPath"
             $rHostPos = Invoke-HttpProbe -Client $client -Method "GET" -Url $uHostPos -Headers $opHdr
             $null = Assert-HttpStatus -Section "item11_v74_labs_chain418" -Id "V74_Host_Auth_200_$pSlug" -Method "GET" -TargetUrl $uHostPos -ExpectedStatus 200 -Resp $rHostPos
         }
         if (-not $SkipEdge) {
-            foreach ($edgePosPath in @("/api/v1/lab/v303/deck", "/api/v1/chain418/master_certification")) {
+            foreach ($edgePosPath in @("/api/v1/lab/v303/deck", "/api/v1/chain418/master_certification", "/api/v1/chain442/master_certification")) {
                 $epSlug = $edgePosPath.TrimStart('/').Replace('/', '_')
                 $uEdgePos = "$EdgeWorkerUri$edgePosPath"
                 $rEdgePos = Invoke-HttpProbe -Client $client -Method "GET" -Url $uEdgePos -Headers $opHdr

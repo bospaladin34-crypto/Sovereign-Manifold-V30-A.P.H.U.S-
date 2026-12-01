@@ -1,7 +1,7 @@
-# 🌌 What's New in ACT-Omega Net `v74.1.0` (`Stage B: SH-XI-v7400-50M 51,356,432-Param Prolonged 25M-Token RTX 3050 CUDA Pretraining + Masked Multi-Turn ChatML SFT + Dual-AVF 17-vCPU /dev/shm rustc GRPO RLVR`, `Organic Gate 5 Certified: 58/64 IFEval + 8/8 Gauntlet + 5/5 Holdouts + Monotonic 3-Shell 2.842434 -> 2.842246 -> 2.831791 BPB`, `15-Station Interactive Omega Labs & OTRI 384B Seqlock`, `7-Mode Vesper Mica Shell + Labs Tab CLS 0.00`, `Cloudflare VPC Mesh` & `Hyperdrive TLS PGWire -> DuckDB` | `SH4Z v7400 TLV` | `CHAIN 418` | `1,035/1,035 Lean 4 QED` | `262,144 Bijected Cachelines` | `84,480 Neurons` | `4,055,040 Synapses` | `70 Gemini MCP Tools` | `Dual-Pixel versionCode=80`)
+# 🌌 What's New in ACT-Omega Net `v74.4.0` (`Vesper OS v74.4.0 Hybrid Win11 ⊕ Ubuntu 26.04 Microkernel`, `Wave 5A–5D 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU Work-Stealing & SH-XI-v7400-50M Accelerator`, `Two-Gate Simplex Read-Back Autonomy`, `Dual-Kernel 1,060/1,060 Lean 4 + Nanoda 3-Axiom QED + Sealed 8/8 CHAIN 421`, `Dual-Transport USB/Tailscale Mesh` | `SH4Z v7400 TLV` | `CHAIN 442` | `262,144 Bijected Cachelines` | `84,480 Neurons` | `4,055,040 Synapses` | `78 + 14 Gemini MCP Tools` | `Dual-Pixel versionCode=81`)
 
 - **Primary Author & Principal Systems Architect**: **Donevin Frownfelter** (`@bospaladin34-crypto`)
-- **Release Tag**: `v74.1.0` (`2026-11-28`, `Stage B` — Prolonged 51.36M CUDA + Dual-AVF `GRPO` RLVR & Organic `Gate 5` Closure)
+- **Release Tag**: `v74.4.0` (`2026-12-01`, Handoffs `#12–#14` + Wave `5A–5D` 6-Pool Work-Steal + `Vesper OS v74.4.0` Hybrid Microkernel + Dual-Kernel Nanoda 3-Axiom Closure)
 - **Zenodo Permanent DOI**: [`10.5281/zenodo.23651696`](https://doi.org/10.5281/zenodo.23651696)
 - **OSF Permanent DOI**: [`10.17605/OSF.IO/2XQ5Z`](https://osf.io/2xq5z/overview)
 - **Hardware Point-of-Origin**: YubiKey 5C NFC (Dynamic FIDO2 Resident `ED25519-SK` verified via `.ssh/allowed_signers`)
@@ -19,6 +19,18 @@ The `SH4Z v7400` lattice vector quantizer, the constructive $E_8 \oplus E_8 \opl
 See [`CITATION.cff`](./CITATION.cff) for machine-readable BibTeX/CFF attribution.
 
 ---
+
+## 🚀 Key Architectural Milestones in `v74.4.0` (`v74.1.0` $\to$ `v74.4.0` | `Tools 419–442` | `CHAIN 442` | `1,060/1,060 Lean 4 + Nanoda 3-Axiom QED` | `78 + 14 MCP Tools`)
+
+### 000000. `v74.4.0` — Handoffs `#12–#14`, Wave `5A–5D` 6-Pool Tri-Silicon + `4.543 TOPS` Edge TPU Work-Stealing, `SH-XI-v7400-50M` Accelerator (`T440`), `Vesper OS v74.4.0` Hybrid Microkernel, Two-Gate Read-Back Autonomy & Dual-Kernel Nanoda Verification
+- **Dual-Plane Wave `5D` Seal Preservation (`41/41` `SHA256SUMS_T433_WAVE5D.txt` Intact) + Mainline `:8097` Mount (`T419..T442` / `CHAIN 442`, `0` Square Brackets)**:
+  - Preserves all `41/41` sealed Wave `5D` files (`Root BLAKE3 = aebf42976151717f`, `:8099` Sovereign Gateway, `14` `act-omega-sovereign-v744` MCP tools, `CHAIN 421`) 100% byte-for-byte untouched while mounting `8` new `#![no_std]` / TigerStyle crates (`uarm_dissipative_proj`, `u4_hopf_coset_lock`, `cpu_arc_ssa_vm`, `sh4z_e8_kv_lut`, `sh4z_nvme_ann`, `omega_roofline_aba_bench`, `simplex_readback_supervisor`, `vesper_os_hybrid_kernel`) and `3` zero-square-bracket L0 modules (`v74_3_*.rs`, `v74_4_*.rs`, `v74_5_*.rs`, `T419..T442`, `+8` `:8097` MCP tools = `78` `:8097` + `14` `:8099` = `92` total MCP tools).
+- **6-Pool Tri-Silicon Compute Stack & `SH-XI-v7400-50M` Work-Stealing Integration (`T440`, `Tool 314`, `v31_swarm` `cluster_total_kops`)**:
+  - Integrates **Host 11t+1e AVX2 SubTernary**, **Host RTX 3050 `sm_86`**, **Pixel 10 `:8091` PowerVR `SG=128`**, **Pixel 10 `:19788` `4.543 TOPS` `36500000.buenos` Edge TPU**, **Pixel 8 `:8092` 9c `SMMLA`**, and **Pixel 8 `:19792` Mali-G715 `SG=16` Top-8** (+ `:8090` Mobile Gemma 4 + `77M` G-MTP) directly into mainline work-stealing AND `SH-XI` (`E8Key128` `36 B` KV LUT scoring, `K=512` `16K` `lm_head` 4-row `AtomicU64` work-stealing, Shell-2 `16`-expert Sparse-MoE work-stealing, and `<1%` `Sparse TD-PRM` + `TTC`).
+- **`Vesper OS v74.4.0` Hybrid Bootable Microkernel (`Win11` $\oplus$ `Ubuntu 26.04`) & Two-Gate Read-Back Autonomy**:
+  - Builds x86_64 UEFI `BOOTX64.EFI` (`07_vesper_os_ssd/ESP/EFI/BOOT/BOOTX64.EFI`) + `vesper_os_v74_4_bootable_esp.img` unifying Win11 (`IOCP` `VesperRingSlot64`, `ALPC` 384B CRC-32 seqlock, Job Object budget, `MMCSS` `15.965 Hz`) and Ubuntu 26.04 (`io_uring` `SQPOLL`, `sched_ext` `PolymorphGovernor`, `memfd_secret` vault, `EROFS`+`dm-verity` `SH4Z` seal); enforces `Gate2Mode::ProposeOnly` default on source/weights/prompts and `Gate2Mode::BoundedRuntimeSimplex` (`CUSUM` rollback) on reversible runtime knobs.
+- **Dual-Kernel `1,060 / 1,060` Substantive Lean 4 + Nanoda 3-Axiom QED (`thm_v74_4_1036..1060`) & Multi-Surface Lockstep (`versionCode=81`, `Ω74.4`)**:
+  - Independently verified by both `lean.exe` (RFC2104 HMAC-SHA256) and `nanoda_bin.exe` (`propext`, `Classical.choice`, `Quot.sound`; `0 sorryAx`, `0 trustCompiler`) alongside sealed `8/8` `CHAIN 421`, synchronized across Host HUD (`v74.4.0`), Cloudflare Edge Worker (`CSAV` v3 edge verifier + privacy-clean `/r/:slug` Zenodo rollup), Dual-Pixel APK (`v74.4.0`, `versionCode = 81` with USB $\to$ Tailscale $\to$ Cloudflare failover), and Win11 Native Tray (`Ω74.4`).
 
 ## 🚀 Key Architectural Milestones in `v74.1.0` (`Stage B`: `v74.0.0` $\to$ `v74.1.0` | `SH-XI-v7400-50M` | `CHAIN 418` | `1,035/1,035 Lean 4 QED` | `70 MCP Tools`)
 

@@ -1,0 +1,6 @@
+name = "omega_rogue_trap"
+version = "0.1.0"
+defaultTargets = ["RogueTrap"]
+
+[[lean_lib]]
+name = "RogueTrap"

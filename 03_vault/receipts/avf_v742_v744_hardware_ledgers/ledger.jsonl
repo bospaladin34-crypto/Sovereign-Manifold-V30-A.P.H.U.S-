@@ -1,0 +1,14 @@
+{"tool":"T420","aba_pass":true,"speedup":2.855,"ci95":[2.821,2.873],"loop_caught":true,"shingle_ratio":0.31,"drm_bytes":0}
+{"tool":"T421","case":"1_near_roofline_quiet","seq":1,"dec":"gate1_propose_stagnation_patch","meas":64.5,"cusum":0.0,"nov":4,"gamma":1,"blake3":"c443d9f21a0d99c6"}
+{"tool":"T421","case":"2_knn_novelty_ood","seq":2,"dec":"novelty_diagnostic_ood_check","meas":64.2,"cusum":0.0,"nov":52943,"gamma":1,"blake3":"a9caf6932d8a0c9e"}
+{"tool":"T421","case":"3_stag_gate1_propose","seq":3,"dec":"gate1_propose_stagnation_patch","meas":38.0,"cusum":0.0,"nov":4,"gamma":1,"blake3":"0fdff3343fd8d02e"}
+{"tool":"T421","case":"4_gate2_commit_gamma3","seq":4,"dec":"gate2_commit_verified_patch","meas":72.4,"cusum":0.0,"nov":4,"gamma":3,"blake3":"12bd94030af4b1b4"}
+{"tool":"T421","case":"5_simplex_rollback","seq":5,"dec":"simplex_instant_rollback","meas":48.0,"cusum":0.0,"nov":4,"gamma":1,"blake3":"9ca2933c4cf3d3bb"}
+{"tool":"T421","case":"6_goodhart_tamper_halt","seq":6,"dec":"halt_goodhart_spec_tamper","meas":48.0,"cusum":0.0,"nov":4,"gamma":1,"blake3":"d118d291c2d90dd0"}
+{"tool":"T414","bench":"e8_kv_lut_xattn_16k","cos_sim":0.95959,"ctl_us":2822.7,"cand_us":329.7,"speedup":8.561,"ci95":[8.202,8.856],"aba_win":true}
+{"tool":"T414","bench":"gmtp_top32_vocab_262k","mac_cut":42.67,"exact_hit":true,"ctl_us":12098.0,"cand_us":311.1,"speedup":38.885,"ci95":[38.638,39.348],"aba_win":true}
+{"tool":"T415","bench":"cow_fork_6x64mb","ctl_us":219650.0,"cand_us":7644.3,"speedup":28.734,"ci95":[20.784,32.764],"shared_kb":66332,"priv_dirty_kb":92,"rollbacks":1,"parent_immutable":true,"aba_win":true}
+{"tool":"T416_T417","bench":"elf64_aarch64_wx_spec_referee","binaries_verified":4,"wx_clean":true,"tamper_caught":true,"manifest_b3":"c38cc4c40f676524"}
+{"tool":"T418","bench":"zeropayload_swar_shadow_diff_1mb","dirty_pages":12,"payload_bytes":0,"ctl_us":145.8,"cand_us":29.4,"speedup":4.967,"ci95":[4.892,5.155],"aba_win":true}
+{"tool":"T419","bench":"kuroann_sh4z_pread64_16k","recall10":1.000,"base_reads":256.0,"kuro_reads":16.0,"io_cut":16.00,"ctl_us":485.0,"cand_us":58.9,"speedup":8.235,"ci95":[6.749,8.463],"aba_win":true}
+{"tool":"T419","bench":"medpsy_edge_budget_guard","sub2b_3bit_rejected":true,"think_soft_cap":300,"max_clamped_tok":909,"compression_ratio":3.25}

@@ -1,0 +1,9 @@
+[package]
+name = "omega_v744_sovereign_core"
+version = "74.4.0"
+edition = "2021"
+description = "ACT-Omega v74.4.0 (CHAIN 421) Zero-Unsafe TigerStyle Sovereign Core Consolidating Tools T414..T433"
+
+[lib]
+name = "omega_v744_sovereign_core"
+path = "src/lib.rs"

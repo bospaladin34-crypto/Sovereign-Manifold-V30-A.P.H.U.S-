@@ -1,0 +1,12 @@
+# ACT-OMEGA PIXEL 8 (SHIBA) PURE-COMPUTE + MALI-G715 (:19792) CO-COMPUTE SEAL (TRACK T425b)
+# Primitives: Merkle BLAKE3 (256-bit) + FIPS 180-4 SHA-256 + ELF64 W^X
+ledger_t422_parity.jsonl | LEDGER(receipts=2) | 698B | b3=c5897dcce94a757b8cb971313a7f7f6bf02ee8c8edc391cd96bb69e68ef42026 | sha256=59c82c51926425c7e06893a7fec4d7ce20916b42d1c2eebb91152a31146bb23f
+ledger_t422b_worksteal.jsonl | LEDGER(receipts=1) | 405B | b3=046d187fedea7155eec0c61d2e8272c9d7937b838b0314663cb1dccd8de63308 | sha256=ec3ec76f93560420384e2d0ff1e0f5f21b15ad5101cb8e2be06143f142a80c0b
+ledger_t423_e8kv_vk.jsonl | LEDGER(receipts=4) | 1522B | b3=5e3dcd5030c9f3d2f94a25ef03ca7c3d3b7d8b7bdf723b0a7ce1dd2ab14a86c4 | sha256=fe10470f47e62aa06e24a9886e0582b333fb8f641ec8b3baf938019602b4c77c
+ledger_t425_p8_rpc.jsonl | LEDGER(receipts=3) | 850B | b3=42bfd3000d2b08d4ba0c368fcc464e4c20f7de7fff9e2b488f51b4db67d66aaa | sha256=e999046ad04b4d51753e22607b8bf95da78e8f28cc732e30e97ef8ba7569874e
+ledger_t425b_p8_mali_rpc.jsonl | LEDGER(receipts=4) | 1486B | b3=f09cd1b06ebb54b8491a9a70f8293162f0fa81dbc7c90c4e87f9309cec6a8dc2 | sha256=911d81d9ac05ed6a94f8376969951abc7c5ece2bf6c9ffe1d6276d3a092b3a63
+omega_p8_compute_rpc | ELF64(mach=183, W^X=PASS, exec=709.1KiB) | 12126208B | b3=f2cd50a363967c2e2f98ebc5af15c131df916b707aca1d67d96e8ef86b9e865d | sha256=e1432ad8e3e97b00d08052bd07a570114b1c5cd4377c3b627599fec368fefa25
+omega_p8_compute_rpc.rs | SRC_LIB(91810B) | 91810B | b3=141d6a1e2ee05bcfe709a1f7579c021b118f8986ed06a4b5ce88f05fa4eb01ef | sha256=5fe8f2bd111e4cc28029c086b2f68f4a75a5fc358d3094ea19d7e773f76916e8
+# SUMMARY: elf_bins=1 (exec_kib=709.1) | ledgers=5 (receipts=14) | src_libs=1
+# ROOT_MANIFEST_B3=ea214b1cf3f8eef3de8e54b4d9d803e0500786f3d30d9809a719c695060f0bd8
+# ROOT_MANIFEST_SHA256=2dd0a7e537c8f0e8c17f6fbee2d6b43dcdabb3b12a7fa2e8626e16b4b91a214b

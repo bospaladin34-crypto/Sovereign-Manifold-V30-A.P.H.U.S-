@@ -1,0 +1,9 @@
+[package]
+name = "sh4z_nvme_ann"
+version = "74.4.0"
+edition = "2021"
+authors = ["Donevin Frownfelter <bospaladin34@users.noreply.github.com>"]
+description = "ACT-Omega v74.4.0 H14_T419 KuroANN Match-Calibrated NVMe SH4Z Vector Index & MedPsy 4-Bit Floor"
+
+[lib]
+path = "src/lib.rs"

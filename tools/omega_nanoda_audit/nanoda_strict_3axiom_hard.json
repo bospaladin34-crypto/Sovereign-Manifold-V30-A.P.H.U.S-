@@ -1,0 +1,19 @@
+{
+  "use_stdin": true,
+  "num_threads": 12,
+  "stack_size_bytes": 134217728,
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "unpermitted_axiom_hard_error": true,
+  "nat_extension": true,
+  "string_extension": true,
+  "pp_declars": ["SovereignManifoldV32_9.ActOmegaV744Handoff12.thm_v74_4_1036_nanoda_3axiom_allowlist_soundness", "SovereignManifoldV32_9.ActOmegaV744Handoff12.thm_v74_4_1037_uarm_ceiling_relu_lyapunov_s_procedure", "SovereignManifoldV32_9.ActOmegaV744Handoff12.thm_v74_4_1043_u4_su2h_coset_dimension_and_cartan_zero_leak", "SovereignManifoldV32_9.ActOmegaV744Handoff13AndVesperOs.thm_v74_4_1044_e8key128_36b_kv_compression_and_580b_l1_lut", "SovereignManifoldV32_9.ActOmegaV744Handoff13AndVesperOs.thm_v74_4_1047_vesper_os_polymorph_hysteresis_no_chatter_gap", "SovereignManifoldV32_9.ActOmegaV744Handoff13AndVesperOs.thm_v74_4_1049_crustify_wave5d_41file_seal_dual_plane_isolation", "SovereignManifoldV32_9.ActOmegaV744Handoff14Wave5dAndShXiWorksteal.thm_v74_4_1058_two_gate_simplex_propose_only_vs_bounded_rollback", "SovereignManifoldV32_9.ActOmegaV744Handoff14Wave5dAndShXiWorksteal.thm_v74_4_1059_sh_xi_6pool_trisilicon_worksteal_tile_conservation", "SovereignManifoldV32_9.ActOmegaV744Handoff14Wave5dAndShXiWorksteal.thm_v74_4_1060_act_omega_v74_4_0_chain442_1060_qed_master_closure", "ActOmegaV744AgenticVerificationAndMtp.t421_simplex_cusum_two_gate_rollback_and_chain421"],
+  "unknown_pp_declar_hard_error": true,
+  "pp_output_path": "C:\\sovereign_manifold_v31\\tools\\omega_nanoda_audit\\mainline_v744_1060qed_pp.lean",
+  "pp_to_stdout": false,
+  "print_axioms": true,
+  "print_success_message": true
+}

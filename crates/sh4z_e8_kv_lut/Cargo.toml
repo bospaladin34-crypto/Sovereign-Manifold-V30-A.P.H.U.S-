@@ -1,0 +1,9 @@
+[package]
+name = "sh4z_e8_kv_lut"
+version = "74.4.0"
+edition = "2021"
+authors = ["Donevin Frownfelter <bospaladin34@users.noreply.github.com>"]
+description = "ACT-Omega v74.4.0 H13_T408 Conway-Sloane E8/2D4+ 36B E8Key128 KV-Cache & 580B L1 Asymmetric Q14 LUT"
+
+[lib]
+path = "src/lib.rs"

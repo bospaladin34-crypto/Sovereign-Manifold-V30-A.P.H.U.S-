@@ -1,5 +1,5 @@
 # C:\sovereign_manifold_v31\00_control\Sovereign-Lifecycle.ps1
-# ACT-Omega Net v74.1.0 (SH4Z v7400 TLV | SH-XI-v7400-50M Gate 5 Certified | CHAIN 418 | 1,035/1,035 Lean 4 QED) -- Unified Safe Cluster Start / Stop / Handover / Verify / Status Controller
+# ACT-Omega Net v74.4.0 (SH4Z v7400 TLV | Vesper OS v74.4.0 | SH-XI-v7400-50M 6-Pool Work-Steal | CHAIN 442 | 1,060/1,060 Lean 4 QED) -- Unified Safe Cluster Start / Stop / Handover / Verify / Status Controller
 param(
     [ValidateSet("start", "stop", "stop-all", "restart", "status", "handover", "verify")]
     [string]$Action = "status",
@@ -205,7 +205,7 @@ function Invoke-SovereignContinuumHandover {
     $relVer = Get-SovereignCitationVersion
     $capsuleObj = [ordered]@{
         status = "CONTINUUM_HANDOVER_CAPSULE_READY"
-        version = "ACT-Omega Net $relVer (SH4Z v7400 TLV | CHAIN 418 | $liveLeanCnt/$liveLeanCnt Lean 4 QED)"
+        version = "ACT-Omega Net $relVer (SH4Z v7400 TLV | CHAIN 442 | $liveLeanCnt/$liveLeanCnt Lean 4 QED)"
         handover_mode = $HandoverMode
         timestamp_utc = $tsUtc
         shm_npage_bytes = 8110080
@@ -214,7 +214,7 @@ function Invoke-SovereignContinuumHandover {
         shm_sha256 = $shmSha
         lean4_sha256 = $leanSha
         lean4_theorems_qed = $liveLeanCnt
-        tools_total = 418
+        tools_total = 442
         metabolic_atp = $atp
         last_host_kops = $kops
         last_rtx_temp_c = $rtxT
@@ -262,7 +262,7 @@ function Show-SovereignStatus {
     $relVer = Get-SovereignCitationVersion
     Write-Host ""
     Write-Host "==========================================================================" -ForegroundColor Cyan
-    Write-Host "   ACT-OMEGA NET $relVer (SH4Z v7400 | CHAIN 418) -- TRI-SILICON CLUSTER STATUS       " -ForegroundColor Cyan
+    Write-Host "   ACT-OMEGA NET $relVer (SH4Z v7400 | CHAIN 442) -- TRI-SILICON CLUSTER STATUS       " -ForegroundColor Cyan
     Write-Host "==========================================================================" -ForegroundColor Cyan
 
     $isPaused = Test-Path $pauseFile
@@ -507,7 +507,7 @@ function Stop-SovereignClusterSafely {
     $relVer = Get-SovereignCitationVersion
     Write-Host ""
     Write-Host "==========================================================================" -ForegroundColor Yellow
-    Write-Host "   SAFE GRACEFUL SHUTDOWN: ACT-OMEGA NET $relVer (SH4Z v7400 | CHAIN 418)" -ForegroundColor Yellow
+    Write-Host "   SAFE GRACEFUL SHUTDOWN: ACT-OMEGA NET $relVer (SH4Z v7400 | CHAIN 442)" -ForegroundColor Yellow
     Write-Host "==========================================================================" -ForegroundColor Yellow
 
     # 1. Hand over state to Pixel 8, Pixel 10 & Cloudflare Edge DO before stopping Host
@@ -561,7 +561,7 @@ function Start-SovereignClusterSafely {
     $relVer = Get-SovereignCitationVersion
     Write-Host ""
     Write-Host "==========================================================================" -ForegroundColor Cyan
-    Write-Host "   SAFE CLUSTER IGNITION: ACT-OMEGA NET $relVer (SH4Z v7400 | CHAIN 418)" -ForegroundColor Cyan
+    Write-Host "   SAFE CLUSTER IGNITION: ACT-OMEGA NET $relVer (SH4Z v7400 | CHAIN 442)" -ForegroundColor Cyan
     Write-Host "==========================================================================" -ForegroundColor Cyan
 
     if (Test-Path $pauseFile) {

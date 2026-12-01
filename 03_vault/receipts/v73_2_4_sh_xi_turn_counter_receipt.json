@@ -1,16 +1,16 @@
 {
     "schema":  "act_omega.sh_xi_turn_counter_verification_receipt.v1",
-    "version":  "v74.1.0",
+    "version":  "v74.4.0",
     "milestone":  "M3_ITEM_10",
     "primary_session_id":  "m3_iter2_verify_1795480129",
     "isolated_reset_session_id":  "m3_iter2_iso_reset_1795480129",
     "historical_seeded_total":  280,
-    "final_global_turn_seq":  6888,
+    "final_global_turn_seq":  7194,
     "session_count":  24,
     "c_ledger_path":  "03_vault/connectome/sh_xi_session_turn_counters.json",
     "e_ledger_path":  "E:\\Sovereign_Manifold_SSD_Vault\\connectome\\sh_xi_session_turn_counters.json",
     "ledger_c_e_sha256_match":  true,
-    "ledger_sha256":  "0933ed439746490ca9a7a74ac2b98760e283e27c6aed2f0a359a86e20f2a1a70",
+    "ledger_sha256":  "1e02ae7018677c22a7155c3e4bc4bc1c84ff027e401154f3ed80604ec750c918",
     "openai_compat_operator_gate_probes":  [
                                                {
                                                    "target":  "host",
@@ -193,5 +193,5 @@
                                           "mobile_p10_sh_xi":  9,
                                           "ps_w2_refactor_test":  6
                                       },
-    "generated_at_utc":  "2026-11-29T02:29:51Z"
+    "generated_at_utc":  "2026-12-01T21:34:41Z"
 }

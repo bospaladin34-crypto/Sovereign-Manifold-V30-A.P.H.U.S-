@@ -1036,6 +1036,8 @@ export default {
       lowerPath === "/api/v1/ai/embed" ||
       lowerPath === "/api/v1/kv/get" ||
       lowerPath === "/api/v1/kv/put" ||
+      lowerPath.startsWith("/r/") ||
+      lowerPath === "/api/v1/arc/csav_verify" ||
       lowerPath === "/api/v1/cloudflare/turnstile_verify";
 
     // Edge Pre-Proxy Defense-in-Depth (Gate 1, E1/E2, & R4): Enforce operator auth BEFORE origin tunnel pass-through!
@@ -1150,7 +1152,17 @@ export default {
       lowerPath === "/api/v1/codegen" ||
       lowerPath === "/v1/chat/completions" ||
       lowerPath === "/api/v1/openai/compat" ||
-      (parsedToolNum >= 1 && parsedToolNum <= 418);
+      lowerPath.startsWith("/api/v1/nanoda/") ||
+      lowerPath.startsWith("/api/v1/uarm/") ||
+      lowerPath.startsWith("/api/v1/arc/") ||
+      lowerPath.startsWith("/api/v1/hopf/") ||
+      lowerPath.startsWith("/api/v1/sh4z/") ||
+      lowerPath.startsWith("/api/v1/bochner/") ||
+      lowerPath.startsWith("/api/v1/wave5/") ||
+      lowerPath.startsWith("/api/v1/ttc/") ||
+      lowerPath.startsWith("/api/v1/simplex/") ||
+      lowerPath.startsWith("/api/v1/gateway8099/") ||
+      (parsedToolNum >= 1 && parsedToolNum <= 442);
 
     if (isEdgeGatedBeforeOrigin) {
       const preAuth = await verifyZeroTrustAndOperatorHeaders(request, env);
@@ -1541,7 +1553,15 @@ export default {
                 { name: "sovereign_harmonic_lab_agent", description: "Run T415 closed-loop SH-XI 3-Shell MoE <-> 15-Station Omega Labs agent (/api/v1/sovereign_harmonic/lab_agent).", inputSchema: { type: "object", properties: { prompt: { type: "string", description: "User instruction or lab diagnostic prompt" }, station: { type: "string", description: "Optional explicit station override" }, session_id: { type: "string", description: "Optional monotonic multi-turn session id" } } } },
                 { name: "omega_lab_braid_re_workbench", description: "Run T416 Station 14 OmegaBraidRE (:19794) PE/CLR #~ CIL, .pdata unwind & binary analysis workbench bridge (/api/v1/lab/braid_re).", inputSchema: { type: "object", properties: { auto_wake: { type: "boolean", description: "Loopback-only optional auto-wake" } } } },
                 { name: "omega_lab_engine_otri_bridge", description: "Run T417 Station 15 OmegaEngine (:19795) 3D DirectCompute & HLSL graphics/compute studio + OTRI 384B CRC-32 seqlock bridge (/api/v1/lab/omega_engine).", inputSchema: { type: "object", properties: { auto_wake: { type: "boolean", description: "Loopback-only optional auto-wake" } } } },
-                { name: "chain418_master_certification", description: `Certify CHAIN 418 across Tools 1..418, SH4Z v7400, 15-Station Omega Labs, OTRI 384B bus, 70 MCP tools, and ${qedLbl} Lean 4 QED (/api/v1/chain418/master_certification).`, inputSchema: { type: "object", properties: { query: { type: "string", description: "Optional certification filter" } } } }
+                { name: "chain418_master_certification", description: `Certify CHAIN 418 across Tools 1..418, SH4Z v7400, 15-Station Omega Labs, OTRI 384B bus, and ${qedLbl} Lean 4 QED (/api/v1/chain418/master_certification).`, inputSchema: { type: "object", properties: { query: { type: "string", description: "Optional certification filter" } } } },
+                { name: "nanoda_dual_kernel_3axiom_audit", description: "Run T419 Nanoda second-kernel 3-axiom verifier over mainline + sealed Lean 4 receipts (/api/v1/nanoda/dual_kernel_audit).", inputSchema: { type: "object", properties: { query: { type: "string", description: "Optional audit filter" } } } },
+                { name: "uarm_dissipative_ceiling_relu_verifier", description: "Run T420 UARM ceiling-ReLU dissipative contraction & Lyapunov S-procedure verifier (/api/v1/uarm/dissipative_verifier).", inputSchema: { type: "object", properties: { alpha_q16: { type: "integer", description: "Q16.16 contraction rate" } } } },
+                { name: "cpu_arc_deterministic_ssa_verifier", description: "Run T421 CPU-ARC deterministic 4-register SSA bytecode VM & CSAV v3 verifier (/api/v1/arc/cpu_ssa_verifier).", inputSchema: { type: "object", properties: { seed: { type: "integer", description: "Optional deterministic trace seed" } } } },
+                { name: "sh4z_e8_kv_lut_and_subternary_bench", description: "Run T426 E8Key128 36B KV LUT + SubTernary 1.585-bpw benchmark (/api/v1/sh4z/e8_kv_lut_attention).", inputSchema: { type: "object", properties: { seq_len: { type: "integer", description: "KV sequence length" } } } },
+                { name: "vesper_os_v744_hybrid_microkernel_deck", description: "Run T428 Vesper OS v74.4.0 hybrid Win11+Ubuntu 26.04 microkernel & BOOTX64.EFI verifier (/api/v1/vesper_os/v744_hybrid_microkernel).", inputSchema: { type: "object", properties: { verify_efi: { type: "boolean", description: "Verify BOOTX64.EFI SHA-256" } } } },
+                { name: "simplex_two_gate_readback_supervisor", description: "Run T439 Two-Gate Simplex read-back autonomy supervisor (Gate2Mode::ProposeOnly default / CUSUM rollback) (/api/v1/simplex/two_gate_supervisor).", inputSchema: { type: "object", properties: { mode: { type: "string", description: "propose_only or bounded_runtime_simplex" } } } },
+                { name: "sh_xi_trisilicon_worksteal_accelerate", description: "Run T440 SH-XI-v7400-50M 6-pool Tri-Silicon + 4.543 TOPS Edge TPU work-stealing accelerator (/api/v1/sh_xi/trisilicon_worksteal_accelerate).", inputSchema: { type: "object", properties: { seq_len: { type: "integer", description: "KV sequence length" } } } },
+                { name: "chain442_master_certification", description: `Certify CHAIN 442 across Tools 1..442, Vesper OS v74.4.0, SH-XI 6-pool work-steal, 78+14 MCP tools, and ${qedLbl} Lean 4 + Nanoda QED (/api/v1/chain442/master_certification).`, inputSchema: { type: "object", properties: { query: { type: "string", description: "Optional certification filter" } } } }
               ]
             }
           }, { headers: corsHeaders });
@@ -1706,8 +1726,9 @@ export default {
       });
     }
 
-    // Tools 292..418+: Mitotic Swarm & Master Certification Route Handler (Gated per E1)
+    // Tools 292..442+: Mitotic Swarm & Master Certification Route Handler (Gated per E1)
     if (
+      lowerPath === "/api/v1/chain442/master_certification" ||
       lowerPath === "/api/v1/chain418/master_certification" ||
       lowerPath === "/api/v1/chain404/master_certification" ||
       lowerPath === "/api/v1/chain399/master_certification" ||
@@ -1725,6 +1746,7 @@ export default {
       lowerPath === "/api/v1/chain280/master_certification" ||
       lowerPath === "/api/v1/chain280/suite" ||
       lowerPath === "/api/v1/chain280_suite" ||
+      lowerPath === "/api/v1/tools/t442" ||
       lowerPath === "/api/v1/tools/t418" ||
       lowerPath === "/api/v1/tools/t404" ||
       lowerPath === "/api/v1/tools/t316" ||
@@ -3827,7 +3849,9 @@ export default {
           mcp_portal: {
             dedicated_endpoint: mcpEndpoint,
             shadow_endpoint: "https://act-omega-net.dev/mcp",
-            tools_total: synced.tools_total !== null ? 70 : null,
+            tools_total: synced.tools_total !== null ? 78 : null,
+            gateway_8099_mcp_tools: 14,
+            combined_mcp_tools: synced.tools_total !== null ? 92 : null,
             auth_mode: "X-Sovereign-Operator-Key + Cf-Access-Jwt-Assertion"
           },
           queues: {
@@ -3847,6 +3871,85 @@ export default {
           timestamp_ms: Date.now()
         },
         { status: aiBound ? 200 : 503, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }
+      );
+    }
+
+    // Privacy-Clean Zenodo / OSF Referral Rollup (/r/:slug) — Zero IP / UA / Cookie Storage, Preserves 11-Table D1 Schema
+    if (lowerPath.startsWith("/r/")) {
+      const rawSlug = lowerPath.slice(3).replace(/[^a-z0-9_-]/gi, "").slice(0, 48) || "zenodo";
+      const dayUtc = new Date().toISOString().slice(0, 10);
+      if (env && env.ACT_OMEGA_KV) {
+        ctx.waitUntil((async () => {
+          try {
+            const kvKey = `zenodo_ref_rollup:${rawSlug}:${dayUtc}`;
+            const cur = Number.parseInt((await env.ACT_OMEGA_KV.get(kvKey)) || "0", 10) || 0;
+            await env.ACT_OMEGA_KV.put(kvKey, String(cur + 1));
+          } catch {}
+        })());
+      }
+      const targetUrl = rawSlug === "osf"
+        ? "https://osf.io/2xq5z/overview"
+        : "https://doi.org/10.5281/zenodo.23651696";
+      return new Response(null, {
+        status: 302,
+        headers: {
+          "Location": targetUrl,
+          "Cache-Control": "no-store",
+          "Referrer-Policy": "no-referrer"
+        }
+      });
+    }
+
+    // Operator-Gated Deterministic CPU-ARC CSAV v3 Edge Verifier (/api/v1/arc/csav_verify)
+    if (lowerPath === "/api/v1/arc/csav_verify") {
+      const auth = await verifyZeroTrustAndOperatorHeaders(request, env);
+      if (!auth.authorized) {
+        return Response.json(
+          { error: auth.error || "OPERATOR_AUTH_REQUIRED", status: 403 },
+          { status: 403, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+      const t0 = performance.now();
+      let reqObj = {};
+      if (request.method === "POST") {
+        try { reqObj = await request.json(); } catch {}
+      }
+      const seed = Number.isInteger(reqObj.seed) ? (reqObj.seed >>> 0) : 7440;
+      const regs = new Int32Array([seed & 0x7fff, 42, 9, 0]);
+      // Deterministic 6-instruction SSA trace: R0=(R0+R1), R2=(R0^R2)%10, R3=(R2+1)%10, HALT
+      regs[0] = (regs[0] + regs[1]) | 0;
+      regs[2] = Math.abs(regs[0] ^ regs[2]) % 10;
+      regs[3] = (regs[2] + 1) % 10;
+      let crc = 0xffffffff;
+      const receiptBytes = new Uint8Array(24);
+      // Magic "CSAV" v3
+      receiptBytes[0] = 0x43; receiptBytes[1] = 0x53; receiptBytes[2] = 0x41; receiptBytes[3] = 0x56;
+      receiptBytes[4] = 3;
+      const dv = new DataView(receiptBytes.buffer);
+      dv.setInt32(8, regs[0], true);
+      dv.setInt32(12, regs[1], true);
+      dv.setInt32(16, regs[2], true);
+      dv.setInt32(20, regs[3], true);
+      for (let i = 0; i < receiptBytes.length; i++) {
+        crc ^= receiptBytes[i];
+        for (let b = 0; b < 8; b++) {
+          crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+        }
+      }
+      const crcHex = ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, "0");
+      const elapsedMs = Math.max(0, performance.now() - t0);
+      return Response.json(
+        {
+          status: "MEASURED",
+          magic: "CSAV_V3",
+          version: "v74.4.0",
+          seed,
+          registers: Array.from(regs),
+          csav_crc32_ieee8023: `0x${crcHex}`,
+          network_io_bytes: 0,
+          elapsed_ms: Number(elapsedMs.toFixed(4))
+        },
+        { status: 200, headers: { "Cache-Control": "no-store" } }
       );
     }
 

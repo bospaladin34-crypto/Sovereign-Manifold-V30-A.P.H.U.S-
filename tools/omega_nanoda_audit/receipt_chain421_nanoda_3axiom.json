@@ -1,0 +1,68 @@
+{
+  "status": "PASS",
+  "mainline_version": "74.4.0",
+  "chain_verified": 421,
+  "lean_toolchain": "leanprover/lean4:v4.36.0",
+  "lean_version_raw": "Lean (version 4.36.0, x86_64-w64-windows-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+  "exporter_binary": "C:\\Users\\Nbell\\.elan\\toolchains\\leanprover--lean4---v4.36.0\\bin\\leanexport.exe",
+  "sealed_source_rel": "05_lean4/SovereignManifoldTheorems_v744_Chain421.lean",
+  "sealed_source_sha256": "5f484d853929b5895a414ed6cb6e5bfe021baa873826ce74304280af74bd9041",
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "sorry_count": 0,
+  "custom_axiom_count": 0,
+  "trust_compiler_permitted": false,
+  "gate1_rogue_axiom_trap_rejected": true,
+  "gate2_strict_transitive_closure": {
+    "status": "PASS",
+    "modules": [
+      "SovereignManifoldTheorems_v744_Chain421"
+    ],
+    "strict_decl_axioms": true,
+    "permitted_axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ndjson_records": 8228,
+    "exported_thm_rows": 52,
+    "exported_axiom_rows": 0,
+    "stream_bytes": 439530,
+    "stream_fnv1a64": "0x04643e2eb1fe400c",
+    "stream_sha256": "9975dab6f2fb11df64975d2f74563d02fc81ce9f2772b9ebfe6d7fccbdcbd704",
+    "nanoda_message": "Checked 260 declarations with no errors",
+    "elapsed_ms": 665
+  },
+  "gate3_full_declaration_sweep": {
+    "status": "PASS",
+    "modules": [
+      "SovereignManifoldTheorems_v744_Chain421"
+    ],
+    "strict_decl_axioms": false,
+    "permitted_axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ndjson_records": 8228,
+    "exported_thm_rows": 52,
+    "exported_axiom_rows": 0,
+    "stream_bytes": 439530,
+    "stream_fnv1a64": "0x04643e2eb1fe400c",
+    "stream_sha256": "9975dab6f2fb11df64975d2f74563d02fc81ce9f2772b9ebfe6d7fccbdcbd704",
+    "nanoda_message": "Checked 260 declarations with no errors",
+    "elapsed_ms": 687
+  },
+  "nanoda_pretty_printed_theorems": 8,
+  "t433_sealed_files_intact": "41/41 SHA-256 OK",
+  "antigravity_gateway_8099": {
+    "openai_base_url": "http://127.0.0.1:8099/v1",
+    "mcp_server_name": "act-omega-sovereign-v744",
+    "mcp_stdio_bridge": "C:\\sovereign_manifold_v31\\tools\\antigravity_bridge\\omega_mcp_stdio_bridge.exe",
+    "global_mcp_cfg": "C:\\Users\\Nbell\\.gemini\\config\\mcp_config.json"
+  },
+  "timestamp_utc": "2026-12-01T18:17:44Z"
+}

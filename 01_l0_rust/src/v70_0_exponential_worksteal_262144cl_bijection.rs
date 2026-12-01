@@ -217,7 +217,12 @@ pub fn v70_0_execute_5pool_exponential_scheduler() -> TriSilicon5PoolSchedule {
     // 42,240 threads x 64 FP32/INT32 ops per thread across K1 + K2
     let gpu_cuda_gflops: f64 = ((42240.0 * 64.0) / (gpu_kernel_total_ms / 1000.0)) / 1.0e9;
 
-    let combined_superposed_tops = cpu_k19_tops + (gpu_cuda_gflops / 1000.0);
+    // Integrate Wave 5A-5D 6-Pool Tri-Silicon Accelerator Stack (:8095 sm_86+SubTernary, :8091 PowerVR SG=128, :19788 4.543 TOPS buenos TPU, :8092/:19792 P8 Mali-G715)
+    let (_, _, _, wave5d_total_6pool_gops, _) =
+        crate::v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon::v74_5_cached_trisilicon_kops_split();
+    let wave5d_tops = wave5d_total_6pool_gops / 1000.0;
+
+    let combined_superposed_tops = cpu_k19_tops + (gpu_cuda_gflops / 1000.0) + wave5d_tops;
     let combined_superposed_pops = cpu_k20_pops + (combined_superposed_tops * 0.0001);
     let superposed_million_tok_per_s = (combined_superposed_tops * 5.318).max(1.0);
 

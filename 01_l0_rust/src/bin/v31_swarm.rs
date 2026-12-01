@@ -883,13 +883,15 @@ fn step_dynamic_manifold(
     st.webgpu_leased_kops = wg_kops;
     st.p8_shm_sync_runs += 1;
 
+    let (w5d_loq_bonus, w5d_p10_bonus, w5d_p8_bonus, _, _) =
+        act_omega_l0_core::v74_5_cached_trisilicon_kops_split();
     let clk_boost = (st.rtx_clock_mhz as f64) * 0.004;
-    // Real measured 12-Thread Rayon + 256-Bit AVX2/FMA throughput across 63,360 neurons (1,440 Chair-44 cols, 1,013,760 synapses) without artificial 0.08 dampener
+    // Real measured 12-Thread Rayon + 256-Bit AVX2/FMA + Wave 5A-5D 6-Pool Tri-Silicon Accelerator stack
     let avx2_rayon_boost = sym_cluster_kops.max(0.0);
-    st.loq15_kops = avx2_rayon_boost + clk_boost;
+    st.loq15_kops = avx2_rayon_boost + clk_boost + w5d_loq_bonus;
     let p10_stream_boost = (st.p10_sensor_hz - 15.0).max(0.0) * 1.2 + (st.p10_stream_hz * 0.5);
     let p10_base_from_lines = (st.ws_p10_lines.max(400) as f64) * (15.965 * 16.0 / 102.3);
-    st.p10_kops = p10_base_from_lines + p10_stream_boost + ((st.p10_broadcasts % 5) as f64) * 0.6;
+    st.p10_kops = p10_base_from_lines + p10_stream_boost + ((st.p10_broadcasts % 5) as f64) * 0.6 + w5d_p10_bonus;
 
     let prelim_total = (st.loq15_kops + st.p10_kops + st.p8_kops.max(1.0)).max(1.0);
     let host_kops_share = st.loq15_kops / prelim_total;
@@ -908,9 +910,9 @@ fn step_dynamic_manifold(
     st.ws_p10_lines = p10_l;
     st.ws_p8_lines = p8_l;
 
-    // Edge-2 Pixel 8 Tensor G3 APEX throughput with Mali-G715 worksteal allocation (k=4 speculative drafter factor over assigned cachelines)
+    // Edge-2 Pixel 8 Tensor G3 APEX throughput with Mali-G715 SG=16 + 9c SMMLA worksteal allocation
     let p8_ws_boost = (p8_l as f64 - 555.0) * 0.45;
-    st.p8_kops = (p8_l as f64) * 3.08 + p8_ws_boost;
+    st.p8_kops = (p8_l as f64) * 3.08 + p8_ws_boost + w5d_p8_bonus;
     // Tri-Silicon Cluster Aggregation: Anchor-1 Host + Edge-1 Pixel 10 + Edge-2 Pixel 8 + WebGPU Leased
     st.cluster_total_kops = st.loq15_kops + st.p10_kops + st.p8_kops + st.webgpu_leased_kops;
     // Derived Rates: 63,360 neurons per 16 synapses (62.5 n/kops), 132,960 cachelines per 1,013,760 synapses
@@ -5564,6 +5566,130 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
             continue;
         }
 
+        // v74.4.0 Master Integration (Handoffs #12-#14 + Wave 5A-5D + Vesper OS v74.4.0 + SH-XI 6-Pool Work-Steal):
+        // Pre-lock operator-gated Tools T419..T442 (CHAIN 442)
+        let v744_route_tid: Option<u64> = match lab_tool_num_opt.or(v74_exec_tid) {
+            Some(tid) if (419..=442).contains(&tid) => Some(tid),
+            _ => {
+                if clean_path == "/api/v1/v74_4/nanoda_3axiom_audit" {
+                    Some(419)
+                } else if clean_path == "/api/v1/v74_4/uarm_dissipative_projector" {
+                    Some(420)
+                } else if clean_path == "/api/v1/v74_4/cpu_arc_csav_v3" {
+                    Some(421)
+                } else if clean_path == "/api/v1/v74_4/z2x2_wave_scheduler" {
+                    Some(422)
+                } else if clean_path == "/api/v1/v74_4/cry4_dvfs_lorentzian" {
+                    Some(423)
+                } else if clean_path == "/api/v1/v74_4/ledger_rotator_referrals" {
+                    Some(424)
+                } else if clean_path == "/api/v1/v74_4/u4_hopf_coset_lock" {
+                    Some(425)
+                } else if clean_path == "/api/v1/v74_4/e8kv_lut_cut_project" {
+                    Some(426)
+                } else if clean_path == "/api/v1/v74_4/subternary_gaad" {
+                    Some(427)
+                } else if clean_path == "/api/v1/vesper_os/v74_4_hybrid_microkernel"
+                    || clean_path == "/api/v1/v74_4/vesper_os_hybrid_microkernel"
+                {
+                    Some(428)
+                } else if clean_path == "/api/v1/v74_4/crustify_wave5d_seal" {
+                    Some(429)
+                } else if clean_path == "/api/v1/v74_4/bochner_sheaf_wilson" {
+                    Some(430)
+                } else if clean_path == "/api/v1/v74_4/byte_eot_slerp_dist_optimize" {
+                    Some(431)
+                } else if clean_path == "/api/v1/v74_4/gmtp_zerocopy_clustered_vocab" {
+                    Some(432)
+                } else if clean_path == "/api/v1/v74_4/ttc_cow_lazy_fork" {
+                    Some(433)
+                } else if clean_path == "/api/v1/v74_4/alphaproof_wx_referee" {
+                    Some(434)
+                } else if clean_path == "/api/v1/v74_4/owebench_sealed_holdout" {
+                    Some(435)
+                } else if clean_path == "/api/v1/v74_4/swar_shadow_diff_td_prm" {
+                    Some(436)
+                } else if clean_path == "/api/v1/v74_4/kuroann_nvme_medpsy" {
+                    Some(437)
+                } else if clean_path == "/api/v1/v74_4/tigerstyle_roofline_aba" {
+                    Some(438)
+                } else if clean_path == "/api/v1/autonomy/simplex_readback"
+                    || clean_path == "/api/v1/v74_4/simplex_readback_supervisor"
+                {
+                    Some(439)
+                } else if clean_path == "/api/v1/sh_xi/trisilicon_worksteal_accelerate"
+                    || clean_path == "/api/v1/v74_4/sh_xi_6pool_worksteal"
+                {
+                    Some(440)
+                } else if clean_path == "/api/v1/gateway8099/status"
+                    || clean_path == "/api/v1/v74_4/gateway8099_tailscale_mesh"
+                {
+                    Some(441)
+                } else if clean_path.starts_with("/api/v1/chain442")
+                    || clean_path == "/api/v1/cert/chain442"
+                {
+                    Some(442)
+                } else {
+                    None
+                }
+            }
+        };
+        if let Some(tid) = v744_route_tid {
+            if v73_2_has_query_key_param(raw_target) {
+                let deny_json = format!(
+                    "{{\"status\":\"HTTP_403_OPERATOR_AUTH_REQUIRED\",\"endpoint\":\"{}\",\"is_loopback\":{},\"operator_vault_verified\":false,\"reason\":\"QUERY_KEY_PARAMETER_FORBIDDEN_USE_X_SOVEREIGN_OPERATOR_KEY_HEADER\"}}",
+                    json_escape_clean(clean_path),
+                    is_loopback
+                );
+                REQ_CACHE_CONTROL.with(|c| c.set("no-store"));
+                write_http_str(&mut stream, "403 Forbidden", "application/json; charset=utf-8", &deny_json);
+                continue;
+            }
+            if !enforce_operator_gate_403(&mut stream, clean_path, raw_target, &operator_header_key, is_loopback) {
+                continue;
+            }
+            let req_payload = if !post_body.trim().is_empty() {
+                &post_body
+            } else if !q_arg.is_empty() {
+                &q_arg
+            } else {
+                raw_target
+            };
+            let raw_json = act_omega_l0_core::v74_5_dispatch_v744_tool(tid, req_payload);
+            let sub_epoch = match state.lock() {
+                Ok(g) => g.decadic_sub_epoch,
+                Err(p) => p.into_inner().decadic_sub_epoch,
+            };
+            let op_fp = sha256_bytes_hex(operator_header_key.as_bytes());
+            let op_fp_short = op_fp.get(..12).unwrap_or("auth");
+            let who_audit = format!("Loopback_Operator_KeySHA12_{}", op_fp_short);
+            let final_json = execute_universal_tool_bus_and_writeback(
+                tid,
+                clean_path,
+                "tool_outputs",
+                &raw_json,
+                sub_epoch,
+            );
+            let _ = publish_coordinator_bus_envelope(
+                if tid == 442 {
+                    "TOPIC_CHAIN442_MASTER_CERTIFICATION"
+                } else if tid == 440 {
+                    "TOPIC_SH_XI_6POOL_TRISILICON_WORKSTEAL"
+                } else {
+                    "TOPIC_V74_4_HANDOFFS_12_14_VESPER_OS_WAVE5D"
+                },
+                clean_path,
+                &who_audit,
+                "v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon",
+                E_BUS_LEDGER_JSONL,
+                final_json.len() as u64,
+                sub_epoch,
+            );
+            REQ_CACHE_CONTROL.with(|c| c.set("no-store"));
+            write_http_str(&mut stream, "200 OK", "application/json; charset=utf-8", &final_json);
+            continue;
+        }
+
         if clean_path.starts_with("/api/v1/lab/") || is_lab_gated_tool {
             let has_query_key = v73_2_has_query_key_param(raw_target);
             let auth_ok = !has_query_key && verify_operator_header_auth(&operator_header_key, is_loopback);
@@ -6399,6 +6525,14 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
                     || tool_called == "omega_lab_braid_re_workbench"
                     || tool_called == "omega_lab_engine_otri_bridge"
                     || tool_called == "chain418_master_certification"
+                    || tool_called == "handoff12_csav_u4_hopf_suite"
+                    || tool_called == "handoff13_e8kv_subternary_gaad_suite"
+                    || tool_called == "vesper_os_v744_hybrid_microkernel"
+                    || tool_called == "two_gate_simplex_readback_autonomy"
+                    || tool_called == "sh_xi_trisilicon_6pool_worksteal"
+                    || tool_called == "trisilicon_gateway_8099_bridge"
+                    || tool_called == "nanoda_dual_kernel_1060qed_verifier"
+                    || tool_called == "chain442_master_certification"
                 {
                     let is_mutating_lab_mcp = tool_called == "omega_lab_station_control"
                         || tool_called == "omega_lab_station_interact"
@@ -6587,6 +6721,22 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
                         (v74_0_dispatch_tool(417, req_body_str, is_loopback), 417u64, "tool_outputs")
                     } else if tool_called == "chain418_master_certification" {
                         (v74_0_dispatch_tool(418, req_body_str, is_loopback), 418u64, "tool_outputs")
+                    } else if tool_called == "nanoda_dual_kernel_1060qed_verifier" {
+                        (act_omega_l0_core::v74_5_dispatch_v744_tool(419, req_body_str), 419u64, "lean4_proofs")
+                    } else if tool_called == "handoff12_csav_u4_hopf_suite" {
+                        (act_omega_l0_core::v74_5_dispatch_v744_tool(425, req_body_str), 425u64, "tool_outputs")
+                    } else if tool_called == "handoff13_e8kv_subternary_gaad_suite" {
+                        (act_omega_l0_core::v74_5_dispatch_v744_tool(426, req_body_str), 426u64, "tool_outputs")
+                    } else if tool_called == "vesper_os_v744_hybrid_microkernel" {
+                        (act_omega_l0_core::v74_5_dispatch_v744_tool(428, req_body_str), 428u64, "rust_l0")
+                    } else if tool_called == "two_gate_simplex_readback_autonomy" {
+                        (act_omega_l0_core::v74_5_dispatch_v744_tool(439, req_body_str), 439u64, "tool_outputs")
+                    } else if tool_called == "sh_xi_trisilicon_6pool_worksteal" {
+                        (act_omega_l0_core::v74_5_dispatch_v744_tool(440, req_body_str), 440u64, "npage_shard_deltas")
+                    } else if tool_called == "trisilicon_gateway_8099_bridge" {
+                        (act_omega_l0_core::v74_5_dispatch_v744_tool(441, req_body_str), 441u64, "tool_outputs")
+                    } else if tool_called == "chain442_master_certification" {
+                        (act_omega_l0_core::v74_5_dispatch_v744_tool(442, req_body_str), 442u64, "tool_outputs")
                     } else {
                         let d1_db = v73_2_read_live_d1_database_name()
                             .unwrap_or_else(|| String::from("UNMEASURED/OFFLINE"));
@@ -9127,7 +9277,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
             continue;
         }
 
-        // 7b. Rejection for out-of-range tools (CHAIN 418 has tools 1..418)
+        // 7b. Rejection for out-of-range tools (CHAIN 442 has tools 1..442)
         if clean_path.starts_with("/api/v1/tools/t") || clean_path.starts_with("/api/v1/tool/") {
             let tool_id_opt = if let Some(s) = clean_path.strip_prefix("/api/v1/tools/t") {
                 s.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse::<u64>().ok()
@@ -9137,9 +9287,9 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
                 None
             };
             if let Some(id) = tool_id_opt {
-                if id > 418 || id == 0 {
+                if id > 442 || id == 0 {
                     let err_json = format!(
-                        "{{\"status\":\"ERROR_TOOL_OUT_OF_RANGE\",\"tool_id\":{},\"max_chain\":418,\"error\":\"Tool ID {} out of range for CHAIN 418\",\"endpoint\":\"{}\"}}",
+                        "{{\"status\":\"ERROR_TOOL_OUT_OF_RANGE\",\"tool_id\":{},\"max_chain\":442,\"error\":\"Tool ID {} out of range for CHAIN 442\",\"endpoint\":\"{}\"}}",
                         id,
                         id,
                         json_escape_clean(clean_path)

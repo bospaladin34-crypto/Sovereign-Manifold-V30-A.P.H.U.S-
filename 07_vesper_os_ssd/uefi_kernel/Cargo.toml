@@ -1,11 +1,15 @@
 [package]
 name = "vesper_os_uefi_kernel"
-version = "68.0.0"
+version = "74.4.0"
 edition = "2021"
+authors = ["Donevin Frownfelter <bospaladin34@users.noreply.github.com>"]
 
 [[bin]]
 name = "vesper_os_uefi_kernel"
 path = "src/main.rs"
+
+[dependencies]
+vesper_os_hybrid_kernel = { path = "../../crates/vesper_os_hybrid_kernel" }
 
 [profile.release]
 opt-level = 3

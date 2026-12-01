@@ -1,0 +1,55 @@
+{
+    "status":  "MEASURED",
+    "version":  "v74.4.0",
+    "chain":  "CHAIN_442",
+    "backend_state":  "Running",
+    "self_hostname":  "garlock00",
+    "total_nodes_discovered":  4,
+    "online_nodes_count":  3,
+    "loopback_muse_s1_preserved":  true,
+    "cgnat_ips_stored_in_repo":  0,
+    "external_mesh_descriptor":  "~/.act_omega_tailscale_mesh.json",
+    "transport_failover_order":  [
+                                     "usb_adb_loopback_127_0_0_1",
+                                     "tailscale_wireguard_mesh",
+                                     "cloudflare_named_tunnel_https"
+                                 ],
+    "nodes_redacted":  [
+                           {
+                               "role":  "self_anchor",
+                               "hostname":  "garlock00",
+                               "os":  "windows",
+                               "online":  true,
+                               "ip_redacted_external":  true
+                           },
+                           {
+                               "role":  "tailnet_peer",
+                               "hostname":  "Pixel 8",
+                               "os":  "android",
+                               "online":  true,
+                               "relay":  "sea",
+                               "direct_wireguard_active":  false,
+                               "ip_redacted_external":  true
+                           },
+                           {
+                               "role":  "tailnet_peer",
+                               "hostname":  "[RADIANT-OK-15-SANTOS]",
+                               "os":  "android",
+                               "online":  true,
+                               "relay":  "sea",
+                               "direct_wireguard_active":  false,
+                               "ip_redacted_external":  true
+                           },
+                           {
+                               "role":  "tailnet_peer",
+                               "hostname":  "Astraea\u0027s Z Flip6",
+                               "os":  "android",
+                               "online":  false,
+                               "relay":  "sea",
+                               "direct_wireguard_active":  false,
+                               "ip_redacted_external":  true
+                           }
+                       ],
+    "elapsed_ms":  187,
+    "timestamp_utc":  "2026-12-01T20:31:30Z"
+}

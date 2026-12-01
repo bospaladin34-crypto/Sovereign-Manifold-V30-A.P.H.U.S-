@@ -1,0 +1,17 @@
+[package]
+name = "cpu_arc_ssa_vm"
+version = "74.4.0"
+edition = "2021"
+authors = ["Donevin Frownfelter <bospaladin34@users.noreply.github.com>"]
+description = "ACT-Omega v74.4.0 H12_T403..T405 & T407 Zero-Float CSAV v3 SSA VM, GradeZ2x2 O(N) Wave Scheduler & ErCRY4a Gate"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[dependencies]
+u4_hopf_coset_lock = { path = "../u4_hopf_coset_lock" }
+
+[profile.release]
+opt-level = 3
+panic = "abort"

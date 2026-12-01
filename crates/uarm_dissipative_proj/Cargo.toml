@@ -1,0 +1,9 @@
+[package]
+name = "uarm_dissipative_proj"
+version = "74.4.0"
+edition = "2021"
+authors = ["Donevin Frownfelter <bospaladin34@users.noreply.github.com>"]
+description = "ACT-Omega v74.4.0 H12_T402 Zero-Float Q16.16/Q32.32 Closed-Form L2 ReLU Lyapunov Projection"
+
+[lib]
+path = "src/lib.rs"

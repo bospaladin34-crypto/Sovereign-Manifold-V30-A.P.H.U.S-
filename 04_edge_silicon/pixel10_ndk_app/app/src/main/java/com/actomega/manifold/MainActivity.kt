@@ -81,10 +81,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-const val SOVEREIGN_FALLBACK_VERSION = "v74.1.0" // SCAFFOLD: Compiled APK release fallback — dynamically overridden by live /api/v1/health or /api/v1/telemetry release_version
+const val SOVEREIGN_FALLBACK_VERSION = "v74.4.0" // SCAFFOLD: Compiled APK release fallback — dynamically overridden by live /api/v1/health or /api/v1/telemetry release_version
 @Volatile var SOVEREIGN_APP_VERSION: String = SOVEREIGN_FALLBACK_VERSION
 const val SOVEREIGN_TLV_VERSION = "v7400" // SCAFFOLD: Compiled TLV protocol fallback — dynamically overridden by live host tlv_version
-const val SOVEREIGN_CHAIN_TOOLS = 418 // SCAFFOLD: Compiled CHAIN 418 milestone fallback — dynamically overridden by live host tools_count
+const val SOVEREIGN_CHAIN_TOOLS = 442 // SCAFFOLD: Compiled CHAIN 442 milestone fallback — dynamically overridden by live host tools_count
 
 fun normalizeReleaseVersionTag(raw: String?): String {
     val clean = raw?.trim().orEmpty()
@@ -124,7 +124,7 @@ fun formatLeanCountOrOffline(snap: SovereignSnap): String =
     if (snap.hostSynced && snap.leanProofs != null && snap.leanProofs > 0) "${snap.leanProofs}"
     else "UNMEASURED/OFFLINE"
 
-// 60-30-10 Google Gemini + Win11 Dark Mica + Material Design 3 Expressive Telemetry Palette (Vesper Multi-Mode Mica Shell / CHAIN 418)
+// 60-30-10 Google Gemini + Win11 Dark Mica + Material Design 3 Expressive Telemetry Palette (Vesper Multi-Mode Mica Shell / CHAIN 442)
 val BgVoid60 = Color(0xFF070A10)
 val BgPanel60 = Color(0xFF111724)
 val BgInset60 = Color(0xFF0A0F1A)
@@ -176,6 +176,29 @@ object VesperShellPrefs {
     private const val KEY_SH_XI_SESSION_ID = "act_omega_sh_xi_session_id"
     private const val KEY_SH_XI_TURN_SEQ = "act_omega_sh_xi_turn_seq"
     private const val KEY_SH_XI_GLOBAL_TURN_SEQ = "act_omega_sh_xi_global_turn_seq"
+    private const val KEY_TAILSCALE_URL = "act_omega_tailscale_host_url"
+
+    fun loadTailscaleUrl(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+            .getString(KEY_TAILSCALE_URL, "")
+            ?.trim()
+            .orEmpty()
+            .trimEnd('/')
+        if (raw.isEmpty()) return ""
+        return if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) {
+            raw
+        } else {
+            "http://$raw"
+        }
+    }
+
+    fun saveTailscaleUrl(context: Context, rawUrl: String) {
+        val clean = rawUrl.trim().trimEnd('/')
+        context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_TAILSCALE_URL, clean)
+            .apply()
+    }
 
     fun loadMode(context: Context): VesperShellMode {
         val sp = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
@@ -350,6 +373,18 @@ class VesperShellState(
     var operatorGateLog by mutableStateOf("Header gate ready: X-Sovereign-Operator-Key checked against /api/v1/auth/operator_vault_gate.")
     var otaStatusLine by mutableStateOf("Ready: Operator Key + APK Signer SHA-256 verification active (HRoT: UNMEASURED/OFFLINE until host attested).")
     var otaBadge by mutableStateOf("\u26A1 OTA SELF-UPDATE")
+    var customTailscaleUrl by mutableStateOf(VesperShellPrefs.loadTailscaleUrl(appContext))
+    var tailscaleBearerLog by mutableStateOf("Dual-Transport Mesh: USB 127.0.0.1:8097 -> Tailscale garlock00:8097 -> LAN -> Cloudflare https://api.act-omega-net.dev")
+
+    fun saveCustomTailscaleBearer(rawUrl: String) {
+        VesperShellPrefs.saveTailscaleUrl(appContext, rawUrl)
+        customTailscaleUrl = VesperShellPrefs.loadTailscaleUrl(appContext)
+        tailscaleBearerLog = if (customTailscaleUrl.isNotBlank()) {
+            "Saved SharedPreferences Tailscale bearer: $customTailscaleUrl (probed right after garlock00:8097)."
+        } else {
+            "Cleared custom override — using MagicDNS default http://garlock00:8097 right after USB 127.0.0.1:8097."
+        }
+    }
 
     fun selectMode(mode: VesperShellMode) {
         vesperMode = mode
@@ -1726,16 +1761,17 @@ val VESPER_DOMAINS_CATALOG: List<VesperDomainDef> = listOf(
         id = 1,
         name = "Lattice, Algebra & Formal Proofs",
         shortName = "Lattice & Proofs",
-        toolCount = 43,
+        toolCount = 48,
         writebackCat = "lean4_proofs",
         ep = "/api/v1/unified/lattice_algebra_proofs",
         accent = Color(0xFFB388FF),
-        desc = "E8/Leech lattice, 80-sector .e8z norm scan, Layer 1.5 Haskell algebra, and live Lean 4 QED theorem verification.",
+        desc = "E8/Leech lattice, 80-sector .e8z norm scan, Layer 1.5 Haskell algebra, Nanoda 3-Axiom Dual-Kernel Audit (T419), and live Lean 4 QED theorem verification.",
         tools = listOf(
             VesperDomainTool(1, "T01", "E8 Lattice Roots", "/api/v1/algebra/e8_roots"),
             VesperDomainTool(2, "T02", "Leech Lattice 24D", "/api/v1/algebra/leech_24d"),
             VesperDomainTool(12, "T12", "Formal Lean 4 QED", "/api/v1/compiler/verify"),
-            VesperDomainTool(126, "T126", "Grassmann Pl\u00FCcker", "/api/v1/geometry/grassmann_exterior_plucker_bivector_solver")
+            VesperDomainTool(126, "T126", "Grassmann Pl\u00FCcker", "/api/v1/geometry/grassmann_exterior_plucker_bivector_solver"),
+            VesperDomainTool(419, "T419", "Nanoda 3-Axiom", "/api/v1/nanoda/dual_kernel_audit")
         )
     ),
     VesperDomainDef(
@@ -1774,16 +1810,17 @@ val VESPER_DOMAINS_CATALOG: List<VesperDomainDef> = listOf(
         id = 4,
         name = "AVX2/WebGPU Hardware & Elastic Work-Stealing",
         shortName = "AVX2 & WebGPU",
-        toolCount = 26,
+        toolCount = 32,
         writebackCat = "wgsl_kernels",
         ep = "/api/v1/unified/avx2_webgpu_worksteal",
         accent = Color(0xFF56D364),
-        desc = "12-thread Rayon + AVX2 + RTX 3050 CUDA PTX 262,144-cacheline crystallizer, 5-pool work-stealing, and WebGPU compute leases.",
+        desc = "12-thread Rayon + AVX2 + RTX 3050 CUDA PTX 262,144-cacheline crystallizer, SH-XI 6-Pool Work-Steal (T440), and WebGPU compute leases.",
         tools = listOf(
             VesperDomainTool(23, "T23", "E:\\ SSD Vault Merkle32", "/api/v1/storage/ssd_tier2?q=merkle32"),
             VesperDomainTool(77, "T77", "Pixel 8 .npage SHM", "/api/v1/shm/p8_npage_bridge"),
             VesperDomainTool(101, "T101", "AVX2+Rayon Crystallizer", "/api/v1/v50/crystallize_tlv"),
-            VesperDomainTool(206, "T206", "P8-APEX Status", "/api/v1/p8_apex/status")
+            VesperDomainTool(206, "T206", "P8-APEX Status", "/api/v1/p8_apex/status"),
+            VesperDomainTool(440, "T440", "SH-XI 6-Pool Work-Steal", "/api/v1/sh_xi/trisilicon_worksteal_accelerate")
         )
     ),
     VesperDomainDef(
@@ -1822,47 +1859,89 @@ val VESPER_DOMAINS_CATALOG: List<VesperDomainDef> = listOf(
         id = 7,
         name = "Polyglot Compilers, DevTools & Sandboxes",
         shortName = "Polyglot DevTools",
-        toolCount = 41,
+        toolCount = 48,
         writebackCat = "rust_l0",
         ep = "/api/v1/unified/polyglot_compilers_devtools",
         accent = Color(0xFFFFD700),
-        desc = "OmegaLang v16.0 9-target compiler, Unified Omega Labs (T411), GHC 9.8.2 Haskell, Lean 4, zero-bracket L0 Rust, and Symbiotic IDE parity.",
+        desc = "OmegaLang v16.0 9-target compiler, Unified Omega Labs (T411), Vesper OS v74.4.0 Hybrid Microkernel (T428), GHC 9.8.2 Haskell, Lean 4, zero-bracket L0 Rust, and Symbiotic IDE parity.",
         tools = listOf(
             VesperDomainTool(66, "T66", "Symbiotic IDE Parity", "/api/v1/ide/symbiotic_parity_sync"),
             VesperDomainTool(118, "T118", "SAE Feature Binder", "/api/v1/interp/sae_monosemantic_feature_circuit_binder"),
             VesperDomainTool(301, "T301", "OmegaLang v16 TLV", "/api/v1/v69/omegalang_v16_primary_compiler"),
             VesperDomainTool(354, "T354", "SH-Eval-256 Pass@k", "/api/v1/sovereign_harmonic/week4/sh_eval_256_compiler_pass_at_k_gauntlet"),
-            VesperDomainTool(411, "T411", "Unified Omega Labs", "/api/v1/lab/v303/deck")
+            VesperDomainTool(411, "T411", "Unified Omega Labs", "/api/v1/lab/v303/deck"),
+            VesperDomainTool(428, "T428", "Vesper OS v74.4.0", "/api/v1/vesper_os/v744_hybrid_microkernel")
         )
     ),
     VesperDomainDef(
         id = 8,
         name = "Autopoietic Coordinator Bus, E:\\ Vault & Cloudflare D1",
         shortName = "Autopoietic Vault",
-        toolCount = 58,
+        toolCount = 64,
         writebackCat = "tool_outputs",
         ep = "/api/v1/unified/autopoietic_bus_vault_d1",
         accent = Color(0xFFFFFEFB),
-        desc = "5W1H Coordinator Message Bus, CHAIN 418 Master Certification (T418), 7-stage AEGIS-HARNESS, 9-sink universal E:\\ SSD Vault, DuckDB analytics, and Cloudflare D1 sync.",
+        desc = "5W1H Coordinator Message Bus, CHAIN 442 Master Certification (T442) + CHAIN 418 (T418), 7-stage AEGIS-HARNESS, 9-sink universal E:\\ SSD Vault, DuckDB analytics, and Cloudflare D1 sync.",
         tools = listOf(
             VesperDomainTool(46, "T46", "MCP Server Portal", "/api/v1/mcp/rpc"),
             VesperDomainTool(48, "T48", "Cloudflare D1 + VPC", "/api/v1/cloudflare/d1_vpc_shadow"),
             VesperDomainTool(90, "T90", "Layer 1.5 Haskell", "/api/v1/v48/haskell_layer15_algebra"),
             VesperDomainTool(317, "T317", "CF 6-Tier Governor", "/api/v1/cloudflare/free_tier_governor"),
-            VesperDomainTool(418, "T418", "CHAIN 418 Master Cert", "/api/v1/chain418/master_certification")
+            VesperDomainTool(418, "T418", "CHAIN 418 Master Cert", "/api/v1/chain418/master_certification"),
+            VesperDomainTool(442, "T442", "CHAIN 442 Master Cert", "/api/v1/chain442/master_certification")
         )
     )
 )
 
 object VesperMobileBackendClient {
     val bearerCandidates = listOf(
+        "http://127.0.0.1:8097",
+        "http://garlock00:8097",
         "http://192.168.137.1:8097",
         "http://192.168.44.1:8097",
-        "http://127.0.0.1:8097",
         "https://api.act-omega-net.dev",
         "https://act-omega-net.dev",
         "https://sovereign-loq15-vpc-shadow.bospaladin34.workers.dev"
     )
+
+    fun buildBearerCandidates(context: Context?): List<String> {
+        val customTs = context?.let { VesperShellPrefs.loadTailscaleUrl(it) }.orEmpty()
+        val ordered = mutableListOf(
+            "http://127.0.0.1:8097",
+            "http://garlock00:8097"
+        )
+        if (customTs.isNotBlank() && !ordered.contains(customTs)) {
+            ordered.add(customTs)
+        }
+        ordered.addAll(
+            listOf(
+                "http://192.168.137.1:8097",
+                "http://192.168.44.1:8097",
+                "https://api.act-omega-net.dev",
+                "https://act-omega-net.dev",
+                "https://sovereign-loq15-vpc-shadow.bospaladin34.workers.dev"
+            )
+        )
+        return ordered.distinct()
+    }
+
+    fun resolveEndpointAliases(normalizedPath: String): List<String> {
+        val basePath = normalizedPath.substringBefore('?')
+        val querySuffix = if (normalizedPath.contains('?')) "?" + normalizedPath.substringAfter('?') else ""
+        return when (basePath) {
+            "/api/v1/vesper_os/v744_hybrid_microkernel" -> listOf(
+                "/api/v1/vesper_os/v744_hybrid_microkernel$querySuffix",
+                "/api/v1/vesper_os/v74_4_hybrid_microkernel$querySuffix",
+                "/api/v1/tools/t428$querySuffix"
+            )
+            "/api/v1/nanoda/dual_kernel_audit" -> listOf(
+                "/api/v1/nanoda/dual_kernel_audit$querySuffix",
+                "/api/v1/v74_4/nanoda_3axiom_audit$querySuffix",
+                "/api/v1/tools/t419$querySuffix"
+            )
+            else -> listOf(normalizedPath)
+        }
+    }
 
     suspend fun queryEndpoint(
         context: Context,
@@ -1876,73 +1955,81 @@ object VesperMobileBackendClient {
             SovereignOtaSelfUpdater.readLocalOperatorKey(context)
         }
         val normalizedPath = if (endpointPath.startsWith("/")) endpointPath else "/$endpointPath"
+        val pathCandidates = resolveEndpointAliases(normalizedPath)
         var lastCode = 0
 
-        for (base in bearerCandidates) {
-            val t0 = SystemClock.elapsedRealtime()
-            try {
-                val conn = (URL("$base$normalizedPath").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 2200
-                    readTimeout = 6000
-                    setRequestProperty("Accept", "application/json")
-                    if (opKey.length >= 24) {
-                        setRequestProperty("X-Sovereign-Operator-Key", opKey)
+        for (base in buildBearerCandidates(context)) {
+            for (candidatePath in pathCandidates) {
+                val t0 = SystemClock.elapsedRealtime()
+                try {
+                    val conn = (URL("$base$candidatePath").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 2200
+                        readTimeout = 6000
+                        setRequestProperty("Accept", "application/json")
+                        if (opKey.length >= 24) {
+                            setRequestProperty("X-Sovereign-Operator-Key", opKey)
+                        }
                     }
+                    val code = conn.responseCode
+                    lastCode = code
+                    val measuredRtt = (SystemClock.elapsedRealtime() - t0).toDouble()
+                    if (code in 200..299) {
+                        val body = conn.inputStream.bufferedReader().use { it.readText() }
+                        val parsed = try {
+                            JSONObject(body)
+                        } catch (_: Throwable) {
+                            null
+                        }
+                        if (parsed != null) {
+                            SovereignLiveBus.ingestHostMetadataJson(parsed)
+                        }
+                        val sha = parsed?.optString("e_vault_writeback_sha256", "")
+                            ?.takeIf { it.isNotBlank() }
+                            ?: parsed?.optString("response_sha256", "")?.takeIf { it.isNotBlank() }
+                            ?: "UNMEASURED/OFFLINE"
+                        val seq = parsed?.optLong("autopoietic_bus_seq", 0L) ?: 0L
+                        val wbPath = parsed?.optString("e_vault_writeback_path", "")
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "E:\\Sovereign_Manifold_SSD_Vault\\autopoietic_codegen"
+                        return@withContext VesperEndpointResult(
+                            ok = true,
+                            httpCode = code,
+                            bearerUsed = base,
+                            endpointPath = candidatePath,
+                            rttMs = measuredRtt,
+                            rawBody = body,
+                            json = parsed,
+                            busSeq = seq,
+                            writebackSha256 = sha,
+                            writebackPath = wbPath
+                        )
+                    } else if (code == 401 || code == 403) {
+                        val errBody = try {
+                            conn.errorStream?.bufferedReader()?.use { it.readText() } ?: "HTTP $code Unauthorized"
+                        } catch (_: Throwable) {
+                            "HTTP $code Unauthorized"
+                        }
+                        return@withContext VesperEndpointResult(
+                            ok = false,
+                            httpCode = code,
+                            bearerUsed = base,
+                            endpointPath = candidatePath,
+                            rttMs = measuredRtt,
+                            rawBody = errBody,
+                            json = null,
+                            busSeq = 0L,
+                            writebackSha256 = "UNMEASURED/OFFLINE",
+                            writebackPath = "UNMEASURED/OFFLINE"
+                        )
+                    } else if (code == 404) {
+                        continue
+                    } else {
+                        break
+                    }
+                } catch (_: Throwable) {
+                    break
                 }
-                val code = conn.responseCode
-                lastCode = code
-                val measuredRtt = (SystemClock.elapsedRealtime() - t0).toDouble()
-                if (code in 200..299) {
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    val parsed = try {
-                        JSONObject(body)
-                    } catch (_: Throwable) {
-                        null
-                    }
-                    if (parsed != null) {
-                        SovereignLiveBus.ingestHostMetadataJson(parsed)
-                    }
-                    val sha = parsed?.optString("e_vault_writeback_sha256", "")
-                        ?.takeIf { it.isNotBlank() }
-                        ?: parsed?.optString("response_sha256", "")?.takeIf { it.isNotBlank() }
-                        ?: "UNMEASURED/OFFLINE"
-                    val seq = parsed?.optLong("autopoietic_bus_seq", 0L) ?: 0L
-                    val wbPath = parsed?.optString("e_vault_writeback_path", "")
-                        ?.takeIf { it.isNotBlank() }
-                        ?: "E:\\Sovereign_Manifold_SSD_Vault\\autopoietic_codegen"
-                    return@withContext VesperEndpointResult(
-                        ok = true,
-                        httpCode = code,
-                        bearerUsed = base,
-                        endpointPath = normalizedPath,
-                        rttMs = measuredRtt,
-                        rawBody = body,
-                        json = parsed,
-                        busSeq = seq,
-                        writebackSha256 = sha,
-                        writebackPath = wbPath
-                    )
-                } else if (code == 401 || code == 403) {
-                    val errBody = try {
-                        conn.errorStream?.bufferedReader()?.use { it.readText() } ?: "HTTP $code Unauthorized"
-                    } catch (_: Throwable) {
-                        "HTTP $code Unauthorized"
-                    }
-                    return@withContext VesperEndpointResult(
-                        ok = false,
-                        httpCode = code,
-                        bearerUsed = base,
-                        endpointPath = normalizedPath,
-                        rttMs = measuredRtt,
-                        rawBody = errBody,
-                        json = null,
-                        busSeq = 0L,
-                        writebackSha256 = "UNMEASURED/OFFLINE",
-                        writebackPath = "UNMEASURED/OFFLINE"
-                    )
-                }
-            } catch (_: Throwable) {
             }
         }
 
@@ -2179,6 +2266,10 @@ fun VesperMobileCalmView(
         val lower = clean.lowercase(Locale.US)
         val modeKind = when {
             routeHint != "auto" -> routeHint
+            lower.contains("chain 442") || lower.contains("chain442") || lower.contains("t442") -> "chain442"
+            lower.contains("t440") || lower.contains("6-pool") || lower.contains("work-steal") || lower.contains("worksteal") -> "t440"
+            lower.contains("t428") || lower.contains("vesper os") || lower.contains("microkernel") -> "t428"
+            lower.contains("t419") || lower.contains("nanoda") || lower.contains("3-axiom") -> "t419"
             lower.contains("chain 418") || lower.contains("chain418") || lower.contains("t418") -> "chain418"
             lower.contains("omega lab") || lower.contains("v303") || lower.contains("t411") || lower.contains("lab deck") -> "labs"
             lower.contains("prove") || lower.contains("lean") || lower.contains("rlvf") || lower.contains("theorem") -> "prove"
@@ -2192,6 +2283,10 @@ fun VesperMobileCalmView(
         val mobileSessionEnc = URLEncoder.encode(shellState.vesperSessionId, "UTF-8")
         val targetPath = when (modeKind) {
             "labs" -> "/api/v1/lab/v303/deck"
+            "chain442" -> "/api/v1/chain442/master_certification"
+            "t440" -> "/api/v1/sh_xi/trisilicon_worksteal_accelerate"
+            "t428" -> "/api/v1/vesper_os/v744_hybrid_microkernel"
+            "t419" -> "/api/v1/nanoda/dual_kernel_audit"
             "chain418" -> "/api/v1/chain418/master_certification"
             "prove" -> "/api/v1/sovereign_harmonic/week4/rlvf_grpo_compiler_in_the_loop?prompt=$qEnc"
             "ambiguity" -> "/api/v1/sovereign_harmonic/week3/human_ambiguity_and_metaphor_gauntlet?q=$qEnc"
@@ -2224,6 +2319,21 @@ fun VesperMobileCalmView(
                                 "Endpoint \u00B7 /api/v1/lab/v303/deck (T411 Operator-Authenticated)",
                                 "Bearer & RTT \u00B7 ${res.bearerUsed} \u00B7 $rttLabel",
                                 "Status & Version \u00B7 $st \u00B7 $rel",
+                                "Write-Back Path \u00B7 ${res.writebackPath}",
+                                "Bus Seq #$wbSeq \u00B7 E:\\ SHA-256 $wbSha"
+                            )
+                        )
+                    }
+                    "chain442", "t440", "t428", "t419" -> {
+                        val st = j.optString("status", "MEASURED")
+                        val eng = j.optString("engine", modeKind.uppercase(Locale.US))
+                        val preview = res.rawBody.replace('\n', ' ').take(220)
+                        Pair(
+                            "${modeKind.uppercase(Locale.US)} ($eng) verified over ${res.bearerUsed} in $rttLabel: status = $st.\n\n$preview",
+                            listOf(
+                                "Endpoint \u00B7 ${res.endpointPath} (Operator-Authenticated)",
+                                "Bearer & RTT \u00B7 ${res.bearerUsed} \u00B7 $rttLabel",
+                                "Engine & Status \u00B7 $eng \u00B7 $st",
                                 "Write-Back Path \u00B7 ${res.writebackPath}",
                                 "Bus Seq #$wbSeq \u00B7 E:\\ SHA-256 $wbSha"
                             )
@@ -2410,6 +2520,10 @@ fun VesperMobileCalmView(
 
     val quickChips = listOf(
         Triple("Prove", "Verify live Lean 4 QED theorems and zero-bracket Rust obligations via RLVF Tool 351.", "prove"),
+        Triple("CHAIN 442", "Execute the operator-authenticated CHAIN 442 Master Certification suite (Tool 442).", "chain442"),
+        Triple("SH-XI 6-Pool", "Execute T440 SH-XI 6-Pool Work-Steal accelerator across Host + RTX 3050 + Pixel 10 + Pixel 8.", "t440"),
+        Triple("Vesper OS", "Execute T428 Vesper OS v74.4.0 Hybrid Microkernel & BOOTX64.EFI verification.", "t428"),
+        Triple("Nanoda 3-Axiom", "Execute T419 Nanoda 3-Axiom Dual-Kernel Lean 4 verification.", "t419"),
         Triple("Omega Labs", "Inspect the operator-authenticated Unified Omega Labs deck (Tool 411) over the Coordinator Bus.", "labs"),
         Triple("CHAIN 418", "Execute the operator-authenticated CHAIN 418 Master Certification suite (Tool 418).", "chain418"),
         Triple("Ambiguity Test", "Run the Week 3 Human Ambiguity, Vagueness & Metaphor Gauntlet across all 5 failure modes.", "ambiguity"),
@@ -2896,14 +3010,86 @@ fun VesperMobileProofView(
                         .height(36.dp)
                         .background(VesperAccent, RoundedCornerShape(99.dp))
                         .clickable(enabled = !shellState.isDispatching) {
+                            runProofCheck("/api/v1/chain442/master_certification", "T442: CHAIN 442 MASTER CERTIFICATION")
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (shellState.isDispatching) "Verifying\u2026" else "CHAIN 442 Master Cert (T442)",
+                        color = Color(0xFF07110F),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .background(VesperAccentDim, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperAccent.copy(alpha = 0.45f), RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.isDispatching) {
+                            runProofCheck("/api/v1/nanoda/dual_kernel_audit", "T419: NANODA 3-AXIOM DUAL-KERNEL AUDIT")
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Nanoda 3-Axiom (T419)",
+                        color = VesperAccent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .background(VesperVioletDim, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperViolet.copy(alpha = 0.45f), RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.isDispatching) {
+                            runProofCheck("/api/v1/sh_xi/trisilicon_worksteal_accelerate", "T440: SH-XI 6-POOL WORK-STEAL")
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "SH-XI 6-Pool Work-Steal (T440)",
+                        color = Color(0xFFE2DAFF),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .background(VesperCard, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLineStrong, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.isDispatching) {
+                            runProofCheck("/api/v1/vesper_os/v744_hybrid_microkernel", "T428: VESPER OS v74.4.0")
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Vesper OS v74.4.0 (T428)",
+                        color = VesperText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .background(VesperCard, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLine, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.isDispatching) {
                             runProofCheck("/api/v1/chain418/master_certification", "T418: CHAIN 418 MASTER CERTIFICATION")
                         }
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (shellState.isDispatching) "Verifying\u2026" else "Run CHAIN 418 Cert (T418)",
-                        color = Color(0xFF07110F),
+                        text = "Run CHAIN 418 Cert (T418)",
+                        color = VesperText,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -3485,6 +3671,10 @@ fun VesperMobileToolsView(
     val scrollState = rememberScrollState()
 
     val week4Featured = listOf(
+        "T442 \u00B7 CHAIN 442 Master Cert" to "/api/v1/chain442/master_certification",
+        "T440 \u00B7 SH-XI 6-Pool Work-Steal" to "/api/v1/sh_xi/trisilicon_worksteal_accelerate",
+        "T428 \u00B7 Vesper OS v74.4.0" to "/api/v1/vesper_os/v744_hybrid_microkernel",
+        "T419 \u00B7 Nanoda 3-Axiom" to "/api/v1/nanoda/dual_kernel_audit",
         "T411 \u00B7 Unified Omega Labs" to "/api/v1/lab/v303/deck",
         "T418 \u00B7 CHAIN 418 Master Cert" to "/api/v1/chain418/master_certification",
         "T363 \u00B7 SH-XI 16/256 Sparse MoE" to "/api/v1/sovereign_harmonic/xi/week2/shell2_sparse_moe",
@@ -3567,7 +3757,7 @@ fun VesperMobileToolsView(
                 fontWeight = FontWeight.ExtraBold
             )
             Text(
-                text = "Every tool (Tools 1..${formatChainToolsCount(snap)} + Unified Omega Labs T411 & CHAIN 418 T418) routes through the Sovereign Autopoietic Coordinator Bus with measured E:\\ SHA-256 write-back.",
+                text = "Every tool (Tools 1..${formatChainToolsCount(snap)} + SH-XI 6-Pool T440, Vesper OS T428, Nanoda T419, CHAIN 442 T442 & T418) routes through the Sovereign Autopoietic Coordinator Bus with measured E:\\ SHA-256 write-back.",
                 color = VesperMuted,
                 fontSize = 13.sp,
                 lineHeight = 19.sp
@@ -3582,6 +3772,78 @@ fun VesperMobileToolsView(
                         .height(36.dp)
                         .background(VesperAccent, RoundedCornerShape(99.dp))
                         .clickable(enabled = !shellState.isDispatching) {
+                            probeLabsOrChain418("/api/v1/chain442/master_certification", "T442: CHAIN 442 MASTER CERTIFICATION")
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "CHAIN 442 Master Cert (T442)",
+                        color = Color(0xFF07110F),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .background(VesperAccentDim, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperAccent.copy(alpha = 0.45f), RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.isDispatching) {
+                            probeLabsOrChain418("/api/v1/sh_xi/trisilicon_worksteal_accelerate", "T440: SH-XI 6-POOL WORK-STEAL")
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "SH-XI 6-Pool Work-Steal (T440)",
+                        color = VesperAccent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .background(VesperCard, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLineStrong, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.isDispatching) {
+                            probeLabsOrChain418("/api/v1/vesper_os/v744_hybrid_microkernel", "T428: VESPER OS v74.4.0")
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Vesper OS v74.4.0 (T428)",
+                        color = VesperText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .background(VesperCard, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLineStrong, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.isDispatching) {
+                            probeLabsOrChain418("/api/v1/nanoda/dual_kernel_audit", "T419: NANODA 3-AXIOM")
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Nanoda 3-Axiom (T419)",
+                        color = VesperText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .background(VesperCard, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLine, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.isDispatching) {
                             probeLabsOrChain418("/api/v1/chain418/master_certification", "T418: CHAIN 418 MASTER CERTIFICATION")
                         }
                         .padding(horizontal = 14.dp),
@@ -3589,7 +3851,7 @@ fun VesperMobileToolsView(
                 ) {
                     Text(
                         text = "Run CHAIN 418 Master Cert (T418)",
-                        color = Color(0xFF07110F),
+                        color = VesperText,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -3687,7 +3949,7 @@ fun VesperMobileToolsView(
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "UNIFIED OMEGA LABS (T411) & CHAIN 418 (T418) MOBILE INSPECTOR",
+                        text = "CHAIN 442 (T442), SH-XI 6-POOL (T440), VESPER OS (T428), NANODA (T419) & OMEGA LABS (T411/T418)",
                         color = VesperAccent,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -3710,14 +3972,86 @@ fun VesperMobileToolsView(
                         .height(34.dp)
                         .background(VesperAccent, RoundedCornerShape(99.dp))
                         .clickable(enabled = !shellState.omegaLabsLoading) {
+                            probeLabsOrChain418("/api/v1/chain442/master_certification", "T442: CHAIN 442 MASTER CERT")
+                        }
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (shellState.omegaLabsLoading) "Probing\u2026" else "T442: CHAIN 442 Master Cert",
+                        color = Color(0xFF07110F),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .background(VesperAccentDim, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperAccent.copy(alpha = 0.45f), RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.omegaLabsLoading) {
+                            probeLabsOrChain418("/api/v1/sh_xi/trisilicon_worksteal_accelerate", "T440: SH-XI 6-POOL WORK-STEAL")
+                        }
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "T440: SH-XI 6-Pool Work-Steal",
+                        color = VesperAccent,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .background(VesperBg, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLineStrong, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.omegaLabsLoading) {
+                            probeLabsOrChain418("/api/v1/vesper_os/v744_hybrid_microkernel", "T428: VESPER OS v74.4.0")
+                        }
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "T428: Vesper OS v74.4.0",
+                        color = VesperText,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .background(VesperBg, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLineStrong, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.omegaLabsLoading) {
+                            probeLabsOrChain418("/api/v1/nanoda/dual_kernel_audit", "T419: NANODA 3-AXIOM")
+                        }
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "T419: Nanoda 3-Axiom",
+                        color = VesperText,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .background(VesperBg, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLine, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.omegaLabsLoading) {
                             probeLabsOrChain418("/api/v1/lab/v303/deck", "T411: UNIFIED OMEGA LABS DECK")
                         }
                         .padding(horizontal = 13.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (shellState.omegaLabsLoading) "Probing\u2026" else "Probe T411 (/lab/v303/deck)",
-                        color = Color(0xFF07110F),
+                        text = "Probe T411 (/lab/v303/deck)",
+                        color = VesperText,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -4235,6 +4569,83 @@ fun VesperMobileSettingsView(
                     fontFamily = FontFamily.Monospace
                 )
             }
+        }
+
+        // 1b. Dual-Transport USB / Tailscale MagicDNS / Cloudflare Mesh Bearer Config
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VesperCard, RoundedCornerShape(16.dp))
+                .border(1.dp, VesperLine, RoundedCornerShape(16.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Dual-Transport USB / Tailscale / Cloudflare Mesh",
+                color = VesperText,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = "Failover order: http://127.0.0.1:8097 -> http://garlock00:8097 -> Optional SharedPreferences URL -> LAN -> https://api.act-omega-net.dev (zero hardcoded CGNAT IPs).",
+                color = VesperDim,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(42.dp)
+                        .background(VesperBg, RoundedCornerShape(12.dp))
+                        .border(1.dp, VesperLine, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (shellState.customTailscaleUrl.isEmpty()) {
+                        Text(
+                            text = "Optional Tailscale MagicDNS override (default: http://garlock00:8097)\u2026",
+                            color = VesperDim,
+                            fontSize = 11.5.sp,
+                            maxLines = 1
+                        )
+                    }
+                    BasicTextField(
+                        value = shellState.customTailscaleUrl,
+                        onValueChange = { shellState.customTailscaleUrl = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = VesperText, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace),
+                        cursorBrush = SolidColor(VesperAccent),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(42.dp)
+                        .background(VesperAccentDim, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperAccent.copy(alpha = 0.45f), RoundedCornerShape(99.dp))
+                        .clickable { shellState.saveCustomTailscaleBearer(shellState.customTailscaleUrl) }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Save Mesh",
+                        color = VesperAccent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+            Text(
+                text = shellState.tailscaleBearerLog,
+                color = VesperMuted,
+                fontSize = 10.5.sp,
+                fontFamily = FontFamily.Monospace
+            )
         }
 
         // 2. YubiKey-Attested OTA Self-Updater & Android Periphery Launchers
@@ -4871,20 +5282,25 @@ object SovereignLiveBus : SensorEventListener {
                 refreshLocalShmMeasurements(appCtx)
             } catch (_: Throwable) {}
 
-            val baseHosts = listOf(
-                Triple("http://127.0.0.1:8097", "B1:USB(:8097) SHM-ZERO-COPY", 350),
-                Triple("http://127.0.0.1:5173", "B1:USB(:5173) SHM-ZERO-COPY", 350),
-                Triple("http://192.168.137.1:8097", "B2:WIFI6-HOTSPOT(:8097) DIRECT-SHM", 400),
-                Triple("http://192.168.137.1:5173", "B2:WIFI6-HOTSPOT(:5173) DIRECT-SHM", 400),
-                Triple("http://192.168.44.1:8097", "B3:BT-PAN(:8097) STATIONARY-SHM", 500),
-                Triple("https://api.act-omega-net.dev", "B5:CF-WAN(api.act-omega-net.dev) ROAM-SHM", 1500),
-                Triple("https://act-omega-net.dev", "B6:CF-WAN(act-omega-net.dev) ROAM-SHM", 1500),
-                Triple("https://sovereign-loq15-vpc-shadow.bospaladin34.workers.dev", "B7:CF-EDGE-DO(CONTINUUM-ALIVE)", 1800)
-            )
             var loopIdx = 0
             while (true) {
                 loopIdx += 1
                 tickCount += 1L
+                val customTsBearer = VesperShellPrefs.loadTailscaleUrl(appCtx)
+                val baseHosts = buildList {
+                    add(Triple("http://127.0.0.1:8097", "B1:USB(:8097) SHM-ZERO-COPY", 350))
+                    add(Triple("http://garlock00:8097", "B1T:TAILSCALE(garlock00:8097) WIREGUARD-MESH", 650))
+                    if (customTsBearer.isNotBlank() && customTsBearer != "http://garlock00:8097" && customTsBearer != "http://127.0.0.1:8097") {
+                        add(Triple(customTsBearer, "B1T:TAILSCALE-PREF($customTsBearer) WIREGUARD-MESH", 650))
+                    }
+                    add(Triple("http://127.0.0.1:5173", "B1:USB(:5173) SHM-ZERO-COPY", 350))
+                    add(Triple("http://192.168.137.1:8097", "B2:WIFI6-HOTSPOT(:8097) DIRECT-SHM", 400))
+                    add(Triple("http://192.168.137.1:5173", "B2:WIFI6-HOTSPOT(:5173) DIRECT-SHM", 400))
+                    add(Triple("http://192.168.44.1:8097", "B3:BT-PAN(:8097) STATIONARY-SHM", 500))
+                    add(Triple("https://api.act-omega-net.dev", "B5:CF-WAN(api.act-omega-net.dev) ROAM-SHM", 1500))
+                    add(Triple("https://act-omega-net.dev", "B6:CF-WAN(act-omega-net.dev) ROAM-SHM", 1500))
+                    add(Triple("https://sovereign-loq15-vpc-shadow.bospaladin34.workers.dev", "B7:CF-EDGE-DO(CONTINUUM-ALIVE)", 1800))
+                }
                 try {
                     val am = appCtx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
                     val mi = ActivityManager.MemoryInfo()
@@ -4911,7 +5327,7 @@ object SovereignLiveBus : SensorEventListener {
                 val candidateOrder = mutableListOf<Int>()
                 if (stickyBearerIdx >= 2 && (loopIdx % 6 == 0)) {
                     candidateOrder.add(0)
-                    candidateOrder.add(2)
+                    candidateOrder.add(1)
                 }
                 candidateOrder.add(stickyBearerIdx.coerceIn(0, baseHosts.lastIndex))
                 for (i in baseHosts.indices) {
@@ -4924,70 +5340,71 @@ object SovereignLiveBus : SensorEventListener {
                     val bUrl = baseHosts[idx].first
                     val bLabel = baseHosts[idx].second
                     val tOut = baseHosts[idx].third
-                    val epPath = if (bUrl.contains("act-omega-net.dev")) "/api/v1/StateGraph" else "/api/v1/telemetry"
+                    val epPath = if (bUrl.contains("act-omega-net.dev") || bUrl.contains("workers.dev")) "/api/v1/StateGraph" else "/api/v1/telemetry"
                     val sendRtt = if (lastMeasuredRttMs > 0.0) lastMeasuredRttMs else rtt
                     val t0 = SystemClock.elapsedRealtime()
                     try {
-                        if (bUrl == "http://127.0.0.1:8097" && telemetryKey.length >= 24) {
-                            val payload = JSONObject().apply {
-                                put("node", if (isPixel8ComputeNode) "pixel8" else "pixel10")
-                                put("col", dirtyCol)
-                                if (battTempC.isFinite() && battTempC in -40.0f..150.0f) {
-                                    put("temp", String.format(Locale.US, "%.1f", battTempC).toDouble())
-                                }
-                                if (battMv in 0..10000) put("mv", battMv)
-                                if (battPct in 0..100) put("bat", battPct)
-                                if (ramUsedMb in 0..1048576) put("ram_u", ramUsedMb)
-                                if (ramTotalMb in 0..1048576) put("ram_t", ramTotalMb)
-                                put("thz", 2.0)
-                                if (sendRtt.isFinite() && sendRtt in 0.0..1000000.0) {
-                                    put("rtt", String.format(Locale.US, "%.1f", sendRtt).toDouble())
-                                }
-                                put("bearer", bLabel)
-                                if (!isPixel8ComputeNode) {
-                                    if (magX.isFinite() && magX in -100000.0f..100000.0f) {
-                                        put("mx", String.format(Locale.US, "%.1f", magX).toDouble())
-                                    }
-                                    if (magY.isFinite() && magY in -100000.0f..100000.0f) {
-                                        put("my", String.format(Locale.US, "%.1f", magY).toDouble())
-                                    }
-                                    if (magZ.isFinite() && magZ in -100000.0f..100000.0f) {
-                                        put("mz", String.format(Locale.US, "%.1f", magZ).toDouble())
-                                    }
-                                    if (bNormNow.isFinite() && bNormNow in 0.0f..1000000.0f) {
-                                        put("bn", String.format(Locale.US, "%.1f", bNormNow).toDouble())
-                                    }
-                                    if (baroHpa.isFinite() && baroHpa in 300.0f..1200.0f) {
-                                        put("baro", String.format(Locale.US, "%.1f", baroHpa).toDouble())
-                                    }
-                                    if (lightLx.isFinite() && lightLx in 0.0f..1000000.0f) {
-                                        put("lux", String.format(Locale.US, "%.0f", lightLx).toDouble())
-                                    }
-                                    if (accNorm.isFinite() && accNorm in 0.0f..1000000.0f) {
-                                        put("acc", String.format(Locale.US, "%.2f", accNorm).toDouble())
-                                    }
-                                    if (gyroNorm.isFinite() && gyroNorm in 0.0f..1000000.0f) {
-                                        put("gyro", String.format(Locale.US, "%.3f", gyroNorm).toDouble())
-                                    }
-                                    if (measuredSensorHz.isFinite() && measuredSensorHz in 0.0f..1000000.0f) {
-                                        put("shz", String.format(Locale.US, "%.2f", measuredSensorHz).toDouble())
-                                    }
-                                }
-                            }
-                            val payloadBytes = payload.toString().toByteArray(Charsets.UTF_8)
-                            val postConn = (URL("$bUrl/api/v1/telemetry/ingest").openConnection() as HttpURLConnection).apply {
-                                connectTimeout = tOut
-                                readTimeout = tOut
-                                requestMethod = "POST"
-                                doOutput = true
-                                setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                                setRequestProperty("X-Sovereign-Telemetry-Key", telemetryKey)
-                                setRequestProperty("Connection", "keep-alive")
-                                setFixedLengthStreamingMode(payloadBytes.size)
-                            }
-                            postConn.outputStream.use { it.write(payloadBytes) }
-                            val postCode = postConn.responseCode
+                        val isDirectTelemetryPeer = bUrl == "http://127.0.0.1:8097" || bUrl == "http://garlock00:8097" || (customTsBearer.isNotBlank() && bUrl == customTsBearer)
+                        if (isDirectTelemetryPeer && telemetryKey.length >= 24) {
                             try {
+                                val payload = JSONObject().apply {
+                                    put("node", if (isPixel8ComputeNode) "pixel8" else "pixel10")
+                                    put("col", dirtyCol)
+                                    if (battTempC.isFinite() && battTempC in -40.0f..150.0f) {
+                                        put("temp", String.format(Locale.US, "%.1f", battTempC).toDouble())
+                                    }
+                                    if (battMv in 0..10000) put("mv", battMv)
+                                    if (battPct in 0..100) put("bat", battPct)
+                                    if (ramUsedMb in 0..1048576) put("ram_u", ramUsedMb)
+                                    if (ramTotalMb in 0..1048576) put("ram_t", ramTotalMb)
+                                    put("thz", 2.0)
+                                    if (sendRtt.isFinite() && sendRtt in 0.0..1000000.0) {
+                                        put("rtt", String.format(Locale.US, "%.1f", sendRtt).toDouble())
+                                    }
+                                    put("bearer", bLabel)
+                                    if (!isPixel8ComputeNode) {
+                                        if (magX.isFinite() && magX in -100000.0f..100000.0f) {
+                                            put("mx", String.format(Locale.US, "%.1f", magX).toDouble())
+                                        }
+                                        if (magY.isFinite() && magY in -100000.0f..100000.0f) {
+                                            put("my", String.format(Locale.US, "%.1f", magY).toDouble())
+                                        }
+                                        if (magZ.isFinite() && magZ in -100000.0f..100000.0f) {
+                                            put("mz", String.format(Locale.US, "%.1f", magZ).toDouble())
+                                        }
+                                        if (bNormNow.isFinite() && bNormNow in 0.0f..1000000.0f) {
+                                            put("bn", String.format(Locale.US, "%.1f", bNormNow).toDouble())
+                                        }
+                                        if (baroHpa.isFinite() && baroHpa in 300.0f..1200.0f) {
+                                            put("baro", String.format(Locale.US, "%.1f", baroHpa).toDouble())
+                                        }
+                                        if (lightLx.isFinite() && lightLx in 0.0f..1000000.0f) {
+                                            put("lux", String.format(Locale.US, "%.0f", lightLx).toDouble())
+                                        }
+                                        if (accNorm.isFinite() && accNorm in 0.0f..1000000.0f) {
+                                            put("acc", String.format(Locale.US, "%.2f", accNorm).toDouble())
+                                        }
+                                        if (gyroNorm.isFinite() && gyroNorm in 0.0f..1000000.0f) {
+                                            put("gyro", String.format(Locale.US, "%.3f", gyroNorm).toDouble())
+                                        }
+                                        if (measuredSensorHz.isFinite() && measuredSensorHz in 0.0f..1000000.0f) {
+                                            put("shz", String.format(Locale.US, "%.2f", measuredSensorHz).toDouble())
+                                        }
+                                    }
+                                }
+                                val payloadBytes = payload.toString().toByteArray(Charsets.UTF_8)
+                                val postConn = (URL("$bUrl/api/v1/telemetry/ingest").openConnection() as HttpURLConnection).apply {
+                                    connectTimeout = tOut
+                                    readTimeout = tOut
+                                    requestMethod = "POST"
+                                    doOutput = true
+                                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                                    setRequestProperty("X-Sovereign-Telemetry-Key", telemetryKey)
+                                    setRequestProperty("Connection", "keep-alive")
+                                    setFixedLengthStreamingMode(payloadBytes.size)
+                                }
+                                postConn.outputStream.use { it.write(payloadBytes) }
+                                val postCode = postConn.responseCode
                                 val stream = if (postCode in 200..299) postConn.inputStream else postConn.errorStream
                                 stream?.bufferedReader()?.use { it.readText() }
                             } catch (_: Throwable) {}
@@ -6441,49 +6858,60 @@ fun SovereignCockpitV326Screen(
                 } else {
                     SovereignOtaSelfUpdater.readLocalOperatorKey(localCtx)
                 }
-                val bases = listOf(
-                    "http://192.168.137.1:8097",
-                    "http://192.168.44.1:8097",
-                    "http://127.0.0.1:8097",
-                    "http://127.0.0.1:5173",
-                    "https://api.act-omega-net.dev",
-                    "https://act-omega-net.dev",
-                    "https://sovereign-loq15-vpc-shadow.bospaladin34.workers.dev"
-                )
+                val customTs = VesperShellPrefs.loadTailscaleUrl(localCtx)
+                val bases = buildList {
+                    add("http://127.0.0.1:8097")
+                    add("http://garlock00:8097")
+                    if (customTs.isNotBlank() && !contains(customTs)) add(customTs)
+                    add("http://127.0.0.1:5173")
+                    add("http://192.168.137.1:8097")
+                    add("http://192.168.44.1:8097")
+                    add("https://api.act-omega-net.dev")
+                    add("https://act-omega-net.dev")
+                    add("https://sovereign-loq15-vpc-shadow.bospaladin34.workers.dev")
+                }
+                val pathAliases = VesperMobileBackendClient.resolveEndpointAliases(path)
                 var reply: String? = null
                 var authErr: String? = null
-                for (b in bases) {
-                    try {
-                        val u = URL(b + path)
-                        val conn = (u.openConnection() as HttpURLConnection).apply {
-                            connectTimeout = 2200
-                            readTimeout = 6000
-                            if (opKey.length >= 24) {
-                                setRequestProperty("X-Sovereign-Operator-Key", opKey)
-                            }
-                            if (jsonBody != null) {
-                                requestMethod = "POST"
-                                doOutput = true
-                                setRequestProperty("Content-Type", "application/json")
-                                OutputStreamWriter(outputStream, Charsets.UTF_8).use {
-                                    it.write(jsonBody)
+                outer@ for (b in bases) {
+                    for (candPath in pathAliases) {
+                        try {
+                            val u = URL(b + candPath)
+                            val conn = (u.openConnection() as HttpURLConnection).apply {
+                                connectTimeout = 2200
+                                readTimeout = 6000
+                                if (opKey.length >= 24) {
+                                    setRequestProperty("X-Sovereign-Operator-Key", opKey)
                                 }
-                            } else {
-                                requestMethod = "GET"
+                                if (jsonBody != null) {
+                                    requestMethod = "POST"
+                                    doOutput = true
+                                    setRequestProperty("Content-Type", "application/json")
+                                    OutputStreamWriter(outputStream, Charsets.UTF_8).use {
+                                        it.write(jsonBody)
+                                    }
+                                } else {
+                                    requestMethod = "GET"
+                                }
                             }
-                        }
-                        val code = conn.responseCode
-                        if (code in 200..299) {
-                            reply = conn.inputStream.bufferedReader().use { it.readText() }
-                            try {
-                                SovereignLiveBus.ingestHostMetadataJson(JSONObject(reply))
-                            } catch (_: Throwable) {}
+                            val code = conn.responseCode
+                            if (code in 200..299) {
+                                reply = conn.inputStream.bufferedReader().use { it.readText() }
+                                try {
+                                    SovereignLiveBus.ingestHostMetadataJson(JSONObject(reply))
+                                } catch (_: Throwable) {}
+                                break@outer
+                            } else if (code == 401 || code == 403) {
+                                authErr = "HTTP $code via $b (X-Sovereign-Operator-Key header required)"
+                                break@outer
+                            } else if (code == 404) {
+                                continue
+                            } else {
+                                break
+                            }
+                        } catch (_: Throwable) {
                             break
-                        } else if (code == 401 || code == 403) {
-                            authErr = "HTTP $code via $b (X-Sovereign-Operator-Key header required)"
-                            break
                         }
-                    } catch (_: Throwable) {
                     }
                 }
                 Pair(reply, authErr)
@@ -7722,11 +8150,14 @@ fun SovereignCockpitV326Screen(
                     val qEnc = java.net.URLEncoder.encode(cmdPrompt, "UTF-8")
                     invokeHostEndpoint("/api/v1/v69/bpe_524k_192sd_fluency?q=$qEnc", null, "524,288-TOKEN 19-BIT BPE INSPECTOR")
                 }
-                ToolButton603010("T411 LABS", Color(0xFF1F1030), Color(0xFFE2DAFF), Modifier.weight(0.85f)) {
+                ToolButton603010("T411 LABS", Color(0xFF1F1030), Color(0xFFE2DAFF), Modifier.weight(0.8f)) {
                     invokeHostEndpoint("/api/v1/lab/v303/deck", null, "TOOL 411: UNIFIED OMEGA LABS DECK")
                 }
-                ToolButton603010("CHAIN 418", AccentRed10, TextIvory30, Modifier.weight(0.85f)) {
+                ToolButton603010("CHAIN 418", SlateSurface30, TextIvory30, Modifier.weight(0.8f)) {
                     invokeHostEndpoint("/api/v1/chain418/master_certification", null, "TOOL 418: CHAIN 418 MASTER CERTIFICATION")
+                }
+                ToolButton603010("CHAIN 442", AccentRed10, TextIvory30, Modifier.weight(0.85f)) {
+                    invokeHostEndpoint("/api/v1/chain442/master_certification", null, "TOOL 442: CHAIN 442 MASTER CERTIFICATION")
                 }
                 ToolButton603010("CLEAR", SlateSurface30, TextIvory30, Modifier.weight(0.55f)) {
                     toolOutput = "READY."
@@ -8026,6 +8457,23 @@ fun SovereignCockpitV326Screen(
                             invokeHostEndpoint("/api/v1/vesper_arachne/ik_swarm_companion?action=mitotic_swarm", null, "VESPER 6-CLONE MITOTIC SWARM")
                         }
                     }
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Row v74.4.0: SH-XI 6-Pool Work-Steal (T440), Vesper OS v74.4.0 (T428), Nanoda 3-Axiom (T419) & CHAIN 442 Master Cert (T442)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ToolButton603010("T440: SH-XI 6-Pool", Color(0xFF0D2618), Color(0xFF56D364), Modifier.weight(1f)) {
+                    invokeHostEndpoint("/api/v1/sh_xi/trisilicon_worksteal_accelerate", null, "TOOL 440: SH-XI 6-POOL WORK-STEAL")
+                }
+                ToolButton603010("T428: Vesper OS v74.4", Color(0xFF1F1030), Color(0xFFFFD700), Modifier.weight(1f)) {
+                    invokeHostEndpoint("/api/v1/vesper_os/v744_hybrid_microkernel", null, "TOOL 428: VESPER OS v74.4.0 HYBRID MICROKERNEL")
+                }
+                ToolButton603010("T419: Nanoda 3-Axiom", Color(0xFF261038), Color(0xFFB388FF), Modifier.weight(1f)) {
+                    invokeHostEndpoint("/api/v1/nanoda/dual_kernel_audit", null, "TOOL 419: NANODA 3-AXIOM DUAL-KERNEL AUDIT")
+                }
+                ToolButton603010("T442: CHAIN 442 Cert", AccentRed10, TextIvory30, Modifier.weight(1f)) {
+                    invokeHostEndpoint("/api/v1/chain442/master_certification", null, "TOOL 442: CHAIN 442 MASTER CERTIFICATION")
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -8852,10 +9300,31 @@ object SovereignOtaSelfUpdater {
     @Volatile var YUBIKEY_FINGERPRINT: String = "UNMEASURED/OFFLINE"
 
     private val otaBaseCandidates = listOf(
-        "http://192.168.137.1:8097",
         "http://127.0.0.1:8097",
-        "https://api.act-omega-net.dev"
+        "http://garlock00:8097",
+        "http://192.168.137.1:8097",
+        "https://api.act-omega-net.dev",
+        "https://act-omega-net.dev"
     )
+
+    private fun buildOtaBaseCandidates(context: Context): List<String> {
+        val customTs = VesperShellPrefs.loadTailscaleUrl(context)
+        val ordered = mutableListOf(
+            "http://127.0.0.1:8097",
+            "http://garlock00:8097"
+        )
+        if (customTs.isNotBlank() && !ordered.contains(customTs)) {
+            ordered.add(customTs)
+        }
+        ordered.addAll(
+            listOf(
+                "http://192.168.137.1:8097",
+                "https://api.act-omega-net.dev",
+                "https://act-omega-net.dev"
+            )
+        )
+        return ordered.distinct()
+    }
 
     fun readLocalOperatorKey(context: Context): String {
         val candidates = listOfNotNull(
@@ -8963,7 +9432,7 @@ object SovereignOtaSelfUpdater {
         val manifestResult = withContext(Dispatchers.IO) {
             var resolvedBase: String? = null
             var manifestJson: String? = null
-            for (base in otaBaseCandidates) {
+            for (base in buildOtaBaseCandidates(context)) {
                 try {
                     val conn = (URL("$base/api/v1/ota/pixel_manifest").openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"

@@ -1,0 +1,9 @@
+[package]
+name = "simplex_readback_supervisor"
+version = "74.4.0"
+edition = "2021"
+authors = ["Donevin Frownfelter <bospaladin34@users.noreply.github.com>"]
+description = "ACT-Omega v74.4.0 H14_T421 & T430 Two-Gate Simplex Read-Back CUSUM & k-NN Novelty Supervisor"
+
+[lib]
+path = "src/lib.rs"

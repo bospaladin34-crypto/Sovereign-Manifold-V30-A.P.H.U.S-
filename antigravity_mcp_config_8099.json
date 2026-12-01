@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "act-omega-sovereign-v744": {
+      "url": "http://127.0.0.1:8099/mcp",
+      "transport": "streamable-http",
+      "description": "ACT-Omega v74.4.0 (CHAIN 421) Tri-Silicon Sovereign Manifold MCP Gateway (:8099 -> :8095 Coordinator v3.4.0 + :8090 Gemma 4 G-MTP + :8091 PowerVR SG=128 + :19788 4.543 TOPS buenos TPU + :8092/:19792 Mali-G715 SG=16)"
+    }
+  },
+  "openaiCompatibleProvider": {
+    "name": "ACT-Omega Tri-Silicon Sovereign Gateway",
+    "baseUrl": "http://127.0.0.1:8099/v1",
+    "apiKey": "local-sovereign",
+    "defaultModel": "act-omega-trisilicon-v744",
+    "models": [
+      "act-omega-trisilicon-v744",
+      "gemma-4-e2b-omega",
+      "cpu-arc-csav-v3-deterministic"
+    ],
+    "defaultMaxTokens": 96,
+    "liveTelemetryInjection": true
+  }
+}

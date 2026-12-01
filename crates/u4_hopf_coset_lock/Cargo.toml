@@ -1,0 +1,9 @@
+[package]
+name = "u4_hopf_coset_lock"
+version = "74.4.0"
+edition = "2021"
+authors = ["Donevin Frownfelter <bospaladin34@users.noreply.github.com>"]
+description = "ACT-Omega v74.4.0 H12_T407 U(4)->SU(2)_H Coset Partition, Cartan Index-3 Decoupler & S^3->S^2 Hopf Lock"
+
+[lib]
+path = "src/lib.rs"

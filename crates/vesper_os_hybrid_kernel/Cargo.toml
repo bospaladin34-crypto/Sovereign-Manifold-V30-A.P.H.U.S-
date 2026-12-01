@@ -1,0 +1,9 @@
+[package]
+name = "vesper_os_hybrid_kernel"
+version = "74.4.0"
+edition = "2021"
+authors = ["Donevin Frownfelter <bospaladin34@users.noreply.github.com>"]
+description = "ACT-Omega Vesper OS v74.4.0 #![no_std] Hybrid Microkernel (Windows 11 QoS/OTRI/JobObject + Ubuntu 26.04 Polymorph DSQ/io_uring/TTC CoW)"
+
+[lib]
+path = "src/lib.rs"

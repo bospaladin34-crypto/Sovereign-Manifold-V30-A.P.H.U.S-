@@ -2,6 +2,7 @@
 #![no_main]
 
 use core::panic::PanicInfo;
+use vesper_os_hybrid_kernel::run_vesper_os_6subsystem_post;
 
 #[repr(C)]
 pub struct EfiSimpleTextOutputProtocol {
@@ -20,7 +21,7 @@ pub struct EfiSystemTable {
     pub con_out: *mut EfiSimpleTextOutputProtocol,
 }
 
-// Bare-Metal UEFI GOP Framebuffer Pixel Stride & Bresenham Integer Compositor (Theorem 719 / Tool 299)
+// Bare-Metal UEFI GOP Framebuffer Pixel Stride & Bresenham Integer Compositor
 #[inline(always)]
 pub const fn uefi_gop_framebuffer_offset(
     x: usize,
@@ -38,25 +39,23 @@ pub const fn uefi_gop_framebuffer_offset(
 
 #[no_mangle]
 pub unsafe extern "efiapi" fn efi_main(_image_handle: usize, system_table: *mut EfiSystemTable) -> usize {
+    let post = run_vesper_os_6subsystem_post();
     if !system_table.is_null() {
         let con_out = (*system_table).con_out;
         if !con_out.is_null() {
-            // UTF-16LE banner: "ACT-OMEGA v68.0.0 VESPER-OS UEFI GOP MICROKERNEL (CHAIN 300 | 800/800 QED)\r\n"
-            let banner: [u16; 77] = [
-                b'A' as u16, b'C' as u16, b'T' as u16, b'-' as u16, b'O' as u16, b'M' as u16, b'E' as u16, b'G' as u16, b'A' as u16, b' ' as u16,
-                b'v' as u16, b'6' as u16, b'8' as u16, b'.' as u16, b'0' as u16, b'.' as u16, b'0' as u16, b' ' as u16,
-                b'V' as u16, b'E' as u16, b'S' as u16, b'P' as u16, b'E' as u16, b'R' as u16, b'-' as u16, b'O' as u16, b'S' as u16, b' ' as u16,
-                b'U' as u16, b'E' as u16, b'F' as u16, b'I' as u16, b' ' as u16, b'G' as u16, b'O' as u16, b'P' as u16, b' ' as u16,
-                b'M' as u16, b'I' as u16, b'C' as u16, b'R' as u16, b'O' as u16, b'K' as u16, b'E' as u16, b'R' as u16, b'N' as u16, b'E' as u16, b'L' as u16, b' ' as u16,
-                b'(' as u16, b'C' as u16, b'H' as u16, b'A' as u16, b'I' as u16, b'N' as u16, b' ' as u16, b'3' as u16, b'0' as u16, b'0' as u16, b' ' as u16,
-                b'|' as u16, b' ' as u16, b'8' as u16, b'0' as u16, b'0' as u16, b'/' as u16, b'8' as u16, b'0' as u16, b'0' as u16, b' ' as u16,
-                b'Q' as u16, b'E' as u16, b'D' as u16, b')' as u16, b'\r' as u16, b'\n' as u16, 0u16,
-            ];
+            // UTF-16LE banner: "ACT-OMEGA v74.4.0 VESPER-OS HYBRID MICROKERNEL (WIN11+UBUNTU26.04 | POST 6/6)\r\n"
+            let ascii = b"ACT-OMEGA v74.4.0 VESPER-OS HYBRID MICROKERNEL (WIN11+UBUNTU26.04 | POST 6/6)\r\n";
+            let mut banner = [0u16; 80];
+            let mut i = 0usize;
+            while i < ascii.len() {
+                banner[i] = ascii[i] as u16;
+                i += 1;
+            }
             ((*con_out).output_string)(con_out, banner.as_ptr());
         }
     }
     let (center_off, ok) = uefi_gop_framebuffer_offset(960, 540, 1920, 1080, 4);
-    if ok && center_off == 4_151_040 {
+    if ok && center_off == 4_151_040 && post.subsystems_passed == 6 {
         0 // EFI_SUCCESS
     } else {
         1

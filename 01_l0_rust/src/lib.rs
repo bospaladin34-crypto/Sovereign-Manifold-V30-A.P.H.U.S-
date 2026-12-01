@@ -501,6 +501,15 @@ pub use v74_1_stage_b_cuda_gemm_and_avf_rlvr::*;
 pub mod v74_2_stage_b_harvester_sft_rlvr_and_eval;
 pub use v74_2_stage_b_harvester_sft_rlvr_and_eval::*;
 
+pub mod v74_3_handoff12_nanoda_uarm_cpu_arc_z2x2_cry4_hopf;
+pub use v74_3_handoff12_nanoda_uarm_cpu_arc_z2x2_cry4_hopf::*;
+
+pub mod v74_4_handoff13_e8kv_subternary_vesper_os_polymorph_bochner;
+pub use v74_4_handoff13_e8kv_subternary_vesper_os_polymorph_bochner::*;
+
+pub mod v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon;
+pub use v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon::*;
+
 
 
 

@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "modules": ["SovereignManifoldTheorems_v744_Chain421", "SovereignManifoldTheorems"],
+  "strict_decl_axioms": true,
+  "permitted_axioms": ["propext", "Classical.choice", "Quot.sound"],
+  "ndjson_records": 99838,
+  "exported_thm_rows": 788,
+  "exported_axiom_rows": 3,
+  "stream_bytes": 5083185,
+  "stream_fnv1a64": "0xd0fd0f0dd8638ada",
+  "stream_sha256": "6f7db7e699bd29848835b471e76a223ca5de48798f643629cd3de133548b1d82",
+  "nanoda_message": "Checked 1809 declarations with no errors",
+  "elapsed_ms": 973
+}

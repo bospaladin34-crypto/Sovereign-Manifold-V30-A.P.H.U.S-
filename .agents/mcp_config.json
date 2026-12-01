@@ -12,6 +12,11 @@
       "headers": {
         "X-Sovereign-Operator-Key": "${ACT_OMEGA_OPERATOR_KEY}"
       }
+    },
+    "act-omega-sovereign-http-8099": {
+      "serverUrl": "http://127.0.0.1:8099/mcp",
+      "timeoutSeconds": 180,
+      "disabled": true
     }
   }
 }

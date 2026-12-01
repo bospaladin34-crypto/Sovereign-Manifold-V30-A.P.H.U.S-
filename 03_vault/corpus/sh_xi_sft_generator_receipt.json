@@ -3,10 +3,10 @@
   "generator_script": "00_control/generate_sft_corpus.mjs",
   "output_jsonl_path": "03_vault/corpus/sh_xi_sourced_multiturn_sft_v1.jsonl",
   "output_jsonl_bytes": 246099,
-  "output_jsonl_sha256": "31d2d2d7cf92ddc26ade790624d5c8f5800b94bf878f91607457e8fc36376747",
+  "output_jsonl_sha256": "21d687180eaa4b3ef058824bb047b374f7baff5f7a671aa54d65f152b84d7f29",
   "corpus_nature": "Deterministic workspace-harvested code & formal-proof Q/A pairs extracted via fs.readFileSync from real repository source files",
   "license": "CC-BY-4.0 / MIT (First-Party ACT-Omega Sovereign Manifold Workspace)",
-  "raw_candidate_items_extracted": 1055,
+  "raw_candidate_items_extracted": 1078,
   "dialogues_emitted": 64,
   "unique_turns_emitted": 288,
   "min_turns": 1,
@@ -32,15 +32,15 @@
   "sources": [
     {
       "source_path": "03_vault/lean4/SovereignManifoldTheorems.lean",
-      "bytes": 604438,
-      "sha256": "2f4b04f053ac1ace21a3b5104cd5d264cdefb7045a944cb79cbae61018df9bc2",
+      "bytes": 623039,
+      "sha256": "4a8fdc5443eca80151b0d44ece23823b5de97d4f032b209bf1a2541c14ad4d37",
       "license": "CC-BY-4.0 / MIT (ACT-Omega First-Party Workspace)",
-      "extracted_items": 848
+      "extracted_items": 871
     },
     {
       "source_path": "06_algebraic_haskell/src/Sovereign/Codegen/ZeroBracketRustAndLean4.hs",
-      "bytes": 22814,
-      "sha256": "06093457e3721c88f9a9baa1f483b933b4231ef3677d875fefca653f43cd0259",
+      "bytes": 22828,
+      "sha256": "3b42a979423e57df3b8518e9ab3a4186e403c47aab2102d75b6449aa9823366d",
       "license": "CC-BY-4.0 / MIT (ACT-Omega First-Party Workspace)",
       "extracted_items": 2
     },
@@ -61,7 +61,7 @@
     {
       "source_path": "06_algebraic_haskell/src/Main.hs",
       "bytes": 5996,
-      "sha256": "6643b2b28b07735b811180a436b2c31efe86ba542152f5f7298d6cbda0f5434f",
+      "sha256": "1068e909e8b55ccb8c18d5c71e2813472d0eed96aaa7cc91541884631ccf7466",
       "license": "CC-BY-4.0 / MIT (ACT-Omega First-Party Workspace)",
       "extracted_items": 5
     },
@@ -102,8 +102,8 @@
     },
     {
       "source_path": "01_l0_rust/src/v70_0_exponential_worksteal_262144cl_bijection.rs",
-      "bytes": 43249,
-      "sha256": "b0cd47117879b6a39c70ed4a360511172e615bae171c43ad62e89ac45898cfb0",
+      "bytes": 43653,
+      "sha256": "6542fa103e9aced119b9e8c43629dee6dc74dc450a883e31e5f5fc740b48c86d",
       "license": "CC-BY-4.0 / MIT (ACT-Omega First-Party Workspace)",
       "extracted_items": 4
     },
@@ -130,15 +130,15 @@
     },
     {
       "source_path": "01_l0_rust/src/v57_aegis_autonomous_agent_harness.rs",
-      "bytes": 55358,
-      "sha256": "d21c68574a637255ebd0c65ef6980afe8d16733d7f8cec13111943e1290359e6",
+      "bytes": 55569,
+      "sha256": "77e8052161cabce14315e28f402185fb6afab3d2c5bad89b16a489882dc6ff17",
       "license": "CC-BY-4.0 / MIT (ACT-Omega First-Party Workspace)",
       "extracted_items": 7
     },
     {
       "source_path": "01_l0_rust/src/v48_autopoietic_coordinator_bus.rs",
-      "bytes": 38282,
-      "sha256": "456228a60f5002cd98b2ebc5422ae25c61b5822c340f6b4fb7b1f519a1b9dd81",
+      "bytes": 39402,
+      "sha256": "45897c6e5992ce613278fe494992bf146db9894c688883a89804d3b7a7250b03",
       "license": "CC-BY-4.0 / MIT (ACT-Omega First-Party Workspace)",
       "extracted_items": 4
     }

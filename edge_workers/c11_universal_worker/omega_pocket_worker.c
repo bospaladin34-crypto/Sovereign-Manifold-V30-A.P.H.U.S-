@@ -1499,7 +1499,7 @@ static int discover_avf_guest_ip(uint16_t port, char* outIp, size_t cap) {
         fclose(f);
     }
     /* 2. Check standard Android AVF crosvm tap addresses */
-    const char* candidates[] = {"192.168.0.2", "192.168.42.2", "100.115.92.2", "192.168.1.2", NULL};
+    const char* candidates[] = {"127.0.0.1", "192.168.0.2", "192.168.42.2", "192.168.1.2", NULL};
     for (int i = 0; candidates[i]; ++i) {
         if (probe_avf_guest_http(candidates[i], port)) {
             snprintf(outIp, cap, "%s", candidates[i]);

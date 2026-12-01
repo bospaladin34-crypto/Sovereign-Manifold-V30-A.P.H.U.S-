@@ -1,0 +1,15 @@
+{
+  "provider": "openai-compatible",
+  "baseUrl": "http://127.0.0.1:8099/v1",
+  "mcpStdioBridge": "C:\\sovereign_manifold_v31\\tools\\antigravity_bridge\\omega_mcp_stdio_bridge.exe",
+  "mcpHttpEndpoint": "http://127.0.0.1:8099/mcp",
+  "apiKey": "local-sovereign",
+  "defaultModel": "act-omega-trisilicon-v744",
+  "models": [
+    "act-omega-trisilicon-v744",
+    "gemma-4-e2b-omega",
+    "cpu-arc-csav-v3-deterministic"
+  ],
+  "defaultMaxTokens": 96,
+  "liveTelemetryInjection": true
+}

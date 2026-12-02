@@ -2679,12 +2679,19 @@ fn test_v73_2_5_m1_tool287_telemetry_and_v40_markers() {
         "last_card_diag MUST tag /api/v1/tools/t287 and /api/v1/tool/287 as VESPER ARACHNE IK"
     );
 
-    // Item #8: /api/v1/telemetry emits release_version and d1_tables_synced dynamically
+    // Item #8: /api/v1/telemetry emits release_version and d1_tables_synced dynamically (direct or via mtime-invalidated read_cached_telemetry_disk_meta)
     let telem_start = norm.find("if clean_path == \"/api/v1/telemetry\"").expect("telemetry branch");
     let telem_end = norm[telem_start..].find("if clean_path == \"/api/v1/sector/inspect\"").expect("telemetry end") + telem_start;
     let telem_block = &norm[telem_start..telem_end];
-    assert!(telem_block.contains("v73_2_read_live_d1_user_tables()"));
-    assert!(telem_block.contains("v73_2_read_live_release_version()"));
+    if telem_block.contains("read_cached_telemetry_disk_meta()") {
+        let helper_start = norm.find("fn read_cached_telemetry_disk_meta()").expect("cached telemetry helper");
+        let helper_block = &norm[helper_start..];
+        assert!(helper_block.contains("v73_2_read_live_d1_user_tables()"));
+        assert!(helper_block.contains("v73_2_read_live_release_version()"));
+    } else {
+        assert!(telem_block.contains("v73_2_read_live_d1_user_tables()"));
+        assert!(telem_block.contains("v73_2_read_live_release_version()"));
+    }
     assert!(telem_block.contains("\\\"release_version\\\":\\\"{}\\\""));
     assert!(telem_block.contains("\\\"d1_tables_synced\\\":{}"));
 

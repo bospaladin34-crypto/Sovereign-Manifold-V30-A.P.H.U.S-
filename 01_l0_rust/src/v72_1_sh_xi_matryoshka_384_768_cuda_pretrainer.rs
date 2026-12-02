@@ -2379,11 +2379,11 @@ pub fn v72_1_get_bpe16k_tokenizer() -> &'static V72_1Bpe16kTokenizer {
             v72_1_push_u16_le(&mut bin_out, entry.len() as u16);
             bin_out.extend_from_slice(entry);
         }
-        let _ = fs::create_dir_all("00_control/weights");
-        let _ = fs::write(C_SH_XI_BPE16K_PATH, &bin_out);
-        let bpe_sha = v72_1_sha256_hex(&bin_out);
-        let _ = v72_1_update_weight_manifest("sh_xi_bpe16k", bin_out.len(), &bpe_sha);
-        if Path::new("E:\\").exists() {
+        if fs::metadata(C_SH_XI_BPE16K_PATH).map(|m| m.len() as usize).unwrap_or(0) != bin_out.len() {
+            let _ = fs::create_dir_all("00_control/weights").and_then(|_| fs::write(C_SH_XI_BPE16K_PATH, &bin_out));
+            let _ = v72_1_update_weight_manifest("sh_xi_bpe16k", bin_out.len(), &v72_1_sha256_hex(&bin_out));
+        }
+        if Path::new("E:\\").exists() && fs::metadata(E_SH_XI_BPE16K_PATH).map(|m| m.len() as usize).unwrap_or(0) != bin_out.len() {
             let _ = fs::create_dir_all("E:\\Sovereign_Manifold_SSD_Vault\\weights");
             let _ = fs::write(E_SH_XI_BPE16K_PATH, &bin_out);
         }
@@ -2469,11 +2469,11 @@ pub fn v72_1_dispatch_tool_358_bpe_16k_chatml_tokenizer(payload: &str) -> String
             v72_1_push_u16_le(&mut bin_out, entry.len() as u16);
             bin_out.extend_from_slice(entry);
         }
-        let _ = fs::create_dir_all("00_control/weights");
-        let _ = fs::write(C_SH_XI_BPE16K_PATH, &bin_out);
-        let bpe_sha = v72_1_sha256_hex(&bin_out);
-        let _ = v72_1_update_weight_manifest("sh_xi_bpe16k", bin_out.len(), &bpe_sha);
-        if Path::new("E:\\").exists() {
+        if fs::metadata(C_SH_XI_BPE16K_PATH).map(|m| m.len() as usize).unwrap_or(0) != bin_out.len() {
+            let _ = fs::create_dir_all("00_control/weights").and_then(|_| fs::write(C_SH_XI_BPE16K_PATH, &bin_out));
+            let _ = v72_1_update_weight_manifest("sh_xi_bpe16k", bin_out.len(), &v72_1_sha256_hex(&bin_out));
+        }
+        if Path::new("E:\\").exists() && fs::metadata(E_SH_XI_BPE16K_PATH).map(|m| m.len() as usize).unwrap_or(0) != bin_out.len() {
             let _ = fs::create_dir_all("E:\\Sovereign_Manifold_SSD_Vault\\weights");
             let _ = fs::write(E_SH_XI_BPE16K_PATH, &bin_out);
         }
@@ -9027,4 +9027,47 @@ pub fn v72_1_dispatch_tool_362_week1_master_certification(payload: &str) -> Stri
         let _ = fs::write(E_SH_XI_WEEK1_RECEIPT_PATH, receipt.as_bytes());
     }
     receipt
+}
+
+static V72_1_VERIFIED_MANIFEST_MTIME_CACHE: std::sync::OnceLock<
+    std::sync::Mutex<std::collections::HashMap<String, (u64, u128, u64, u128)>>,
+> = std::sync::OnceLock::new();
+
+fn v72_1_file_len_and_mtime_ns(path: &str) -> Option<(u64, u128)> {
+    let meta = fs::metadata(path).ok()?;
+    let mtime_ns = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    Some((meta.len(), mtime_ns))
+}
+
+/// Verifies `artifact_key` against `sovereign_harmonic_weights_manifest.json` with live OS `(len, mtime_ns)` invalidation.
+/// First call or any file/manifest size/timestamp mutation performs full byte read + SHA-256 + magic check.
+pub fn v72_1_verify_weight_manifest_cached(artifact_key: &str, file_path: &str) -> Result<(), String> {
+    let (f_len, f_mt) = v72_1_file_len_and_mtime_ns(file_path).ok_or_else(|| {
+        format!("WEIGHT_FILE_MISSING: Artifact file not found at '{}'", file_path)
+    })?;
+    let (m_len, m_mt) = v72_1_file_len_and_mtime_ns(C_SOVEREIGN_HARMONIC_MANIFEST_PATH)
+        .or_else(|| v72_1_file_len_and_mtime_ns(E_SOVEREIGN_HARMONIC_MANIFEST_PATH))
+        .ok_or_else(|| String::from("WEIGHT_MANIFEST_MISSING: Cannot stat weights manifest"))?;
+
+    let cache_key = format!("{}|{}", artifact_key, file_path);
+    let cache_mtx = V72_1_VERIFIED_MANIFEST_MTIME_CACHE
+        .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    if let Ok(guard) = cache_mtx.lock() {
+        if let Some(&(cl, cm, ml, mm)) = guard.get(&cache_key) {
+            if cl == f_len && cm == f_mt && ml == m_len && mm == m_mt {
+                return Ok(());
+            }
+        }
+    }
+
+    let _ = v72_1_verify_weight_manifest(artifact_key, file_path)?;
+    if let Ok(mut guard) = cache_mtx.lock() {
+        guard.insert(cache_key, (f_len, f_mt, m_len, m_mt));
+    }
+    Ok(())
 }

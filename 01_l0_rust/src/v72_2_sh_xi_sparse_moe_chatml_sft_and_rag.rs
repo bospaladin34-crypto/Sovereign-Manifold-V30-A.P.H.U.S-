@@ -47,7 +47,7 @@ use crate::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::{
     v72_1_fnv1a64_str, v72_1_forward_shell0_384_only, v72_1_forward_shells_and_logits,
     v72_1_forward_shells_and_logits_in_ram, v72_1_get_bpe16k_tokenizer,
     v72_1_init_incremental_shells_in_ram, v72_1_measure_prompt_forward_telemetry,
-    v72_1_splitmix64, v72_1_verify_weight_manifest,
+    v72_1_splitmix64, v72_1_verify_weight_manifest_cached,
     v72_1_get_train_and_val_sequences, v72_1_live_lean4_count, v72_1_push_f32_le,
     v72_1_push_u32_le, v72_1_push_u64_le, v72_1_read_u32_le, v72_1_resolve_rustc_exe,
     v72_1_sha256_hex, v72_1_shannon_entropy_and_top8, v72_1_train_or_get_sh_xi_model,
@@ -5544,10 +5544,10 @@ pub fn v72_2_converse_execute_full_with_params(
         chat_tokens.clone()
     };
 
-    if v72_1_verify_weight_manifest("sh_xi_bpe16k", C_SH_XI_BPE16K_PATH).is_err()
-        || v72_1_verify_weight_manifest("sh_xi_rw384_768_base", C_SH_XI_BASE_SH4Z_PATH).is_err()
-        || v72_1_verify_weight_manifest("sh_xi_moe_experts", C_SH_XI_MOE_EXPERTS_SH4Z_PATH).is_err()
-        || v72_1_verify_weight_manifest("sh_xi_moe_experts_dir", C_SH_XI_MOE_DIR_MIRROR_PATH).is_err()
+    if v72_1_verify_weight_manifest_cached("sh_xi_bpe16k", C_SH_XI_BPE16K_PATH).is_err()
+        || v72_1_verify_weight_manifest_cached("sh_xi_rw384_768_base", C_SH_XI_BASE_SH4Z_PATH).is_err()
+        || v72_1_verify_weight_manifest_cached("sh_xi_moe_experts", C_SH_XI_MOE_EXPERTS_SH4Z_PATH).is_err()
+        || v72_1_verify_weight_manifest_cached("sh_xi_moe_experts_dir", C_SH_XI_MOE_DIR_MIRROR_PATH).is_err()
         || v72_2_ensure_moe_bank_loaded().is_err()
     {
         return v72_2_offline_weights_not_loaded_result(

@@ -10,6 +10,9 @@
 
 use rayon::prelude::*;
 use crate::ffi::{
+    e8_kv_build_head64_lut, e8_kv_encode_256d_pair, e8_kv_score_head64_lut,
+    simd_avx2_fma_axpy_offset_f32, simd_avx2_fma_dot_offset_f32, simd_avx2_fma_dual_matvec_into,
+    simd_avx2_fma_matvec_into, simd_avx2_fma_sparse_rows_matvec_into,
     stage_b_cuda_causal_gqa_bwd, stage_b_cuda_causal_gqa_fwd, stage_b_cuda_collect_step_metrics,
     stage_b_cuda_colsum_bias_bwd, stage_b_cuda_concat_s0_d1, stage_b_cuda_download_buf,
     stage_b_cuda_download_grads, stage_b_cuda_download_param_range, stage_b_cuda_download_params,
@@ -26,7 +29,7 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::RwLock;
+use std::sync::{OnceLock, RwLock};
 use std::time::Instant;
 use crate::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::{
     v72_1_box_muller, v72_1_push_f32_le, v72_1_push_u32_le, v72_1_push_u64_le, v72_1_read_u32_le,
@@ -383,232 +386,184 @@ impl V74_1ModelSpec {
     }
 }
 
-fn v74_1_rmsnorm_fwd(
+fn v74_1_rmsnorm_1row_into(
     x: &Vec<f32>,
+    x_off: usize,
     params: &Vec<f32>,
     rms_off: usize,
-    m: usize,
+    out: &mut Vec<f32>,
     d: usize,
-) -> (Vec<f32>, Vec<f32>) {
-    let mut inv_rms = v72_1_vec_f32(m, 0.0);
-    let mut out = v72_1_vec_f32(m * d, 0.0);
-    let inv_d = 1.0_f32 / (d as f32);
-    let mut row: usize = 0;
-    while row < m {
-        let base = row * d;
-        let mut sq: f32 = 0.0;
-        let mut c: usize = 0;
-        while c < d {
-            let v = *x.get(base + c).unwrap_or(&0.0);
-            sq += v * v;
-            c += 1;
+) {
+    let sq = simd_avx2_fma_dot_offset_f32(x, x_off, x, x_off, d);
+    let r = 1.0_f32 / (sq / (d.max(1) as f32) + 1e-5_f32).sqrt();
+    let mut j: usize = 0;
+    while j < d {
+        let xv = *x.get(x_off + j).unwrap_or(&0.0);
+        let gv = *params.get(rms_off + j).unwrap_or(&1.0);
+        if let Some(dst) = out.get_mut(j) {
+            *dst = xv * r * gv;
         }
-        let r = 1.0_f32 / (sq * inv_d + 1e-5_f32).sqrt();
-        if let Some(ir) = inv_rms.get_mut(row) {
-            *ir = r;
-        }
-        let mut j: usize = 0;
-        while j < d {
-            let xv = *x.get(base + j).unwrap_or(&0.0);
-            let gv = *params.get(rms_off + j).unwrap_or(&1.0);
-            if let Some(dst) = out.get_mut(base + j) {
-                *dst = xv * r * gv;
-            }
-            j += 1;
-        }
-        row += 1;
+        j += 1;
     }
-    (out, inv_rms)
+}
+
+static V74_1_ROPE_SIN_COS_64: OnceLock<Vec<(f32, f32)>> = OnceLock::new();
+const V74_1_ROPE_MAX_CACHED_POS: usize = 4096;
+
+fn v74_1_get_rope_table_64() -> &'static Vec<(f32, f32)> {
+    V74_1_ROPE_SIN_COS_64.get_or_init(|| {
+        let pairs: usize = 32;
+        let mut tbl: Vec<(f32, f32)> = Vec::with_capacity(V74_1_ROPE_MAX_CACHED_POS * pairs);
+        let carrier_scale = (V72_1_DECADIC_CARRIER_HZ as f32) / 15.965_f32;
+        let mut inv_freqs: Vec<f32> = Vec::with_capacity(pairs);
+        let mut p_i: usize = 0;
+        while p_i < pairs {
+            let exp_f = ((2 * p_i) as f32) / 64.0_f32;
+            inv_freqs.push((10000.0_f32).powf(-exp_f) * carrier_scale);
+            p_i += 1;
+        }
+        let mut pos: usize = 0;
+        while pos < V74_1_ROPE_MAX_CACHED_POS {
+            let pf = pos as f32;
+            let mut k: usize = 0;
+            while k < pairs {
+                let theta = pf * (*inv_freqs.get(k).unwrap_or(&0.0));
+                tbl.push(theta.sin_cos());
+                k += 1;
+            }
+            pos += 1;
+        }
+        tbl
+    })
 }
 
 fn v74_1_rope_angle(pos: usize, pair_idx: usize, head_dim: usize) -> (f32, f32) {
+    if head_dim == 64 && pos < V74_1_ROPE_MAX_CACHED_POS && pair_idx < 32 {
+        if let Some(sc) = v74_1_get_rope_table_64().get(pos * 32 + pair_idx) {
+            return *sc;
+        }
+    }
     let exp_f = ((2 * pair_idx) as f32) / (head_dim.max(2) as f32);
     let inv_freq = (10000.0_f32).powf(-exp_f) * ((V72_1_DECADIC_CARRIER_HZ as f32) / 15.965_f32);
     let theta = (pos as f32) * inv_freq;
     theta.sin_cos()
 }
 
-// Top-2 Fine-Grained Sparse MoE Forward for CPU Single-Token KV-Cache Inference
-struct V74_1MoeSaved {
-    top1_idx: Vec<usize>,
-    top2_idx: Vec<usize>,
-    moe_delta: Vec<f32>,
-}
-
-fn v74_1_sparse_moe_fwd(
+fn v74_1_sparse_moe_1row_into(
     spec: &V74_1ModelSpec,
     params: &Vec<f32>,
     h_norm: &Vec<f32>,
-    m: usize,
-) -> V74_1MoeSaved {
+    ws_r_logits: &mut Vec<f32>,
+    ws_g: &mut Vec<f32>,
+    ws_u: &mut Vec<f32>,
+    ws_swi: &mut Vec<f32>,
+    ws_y1: &mut Vec<f32>,
+    ws_y2: &mut Vec<f32>,
+    ws_delta: &mut Vec<f32>,
+) -> (usize, usize) {
     let d = spec.d_model;
     let ne = spec.moe_experts;
     let ed = spec.moe_exp_dim;
 
-    let eval_row = |row: usize| -> (usize, usize, Vec<f32>) {
-        let x_base = row * d;
-        let eval_one = |e_id: usize| -> Vec<f32> {
-            let mut swi = v72_1_vec_f32(ed, 0.0);
-            let mut y_out = v72_1_vec_f32(d, 0.0);
-            if let Some(ex) = spec.experts.get(e_id) {
-                let mut r: usize = 0;
-                while r < ed {
-                    let wg_row = ex.w_gate_off + r * d;
-                    let wu_row = ex.w_up_off + r * d;
-                    let mut g_acc: f32 = 0.0;
-                    let mut u_acc: f32 = 0.0;
-                    let mut c: usize = 0;
-                    while c + 4 <= d {
-                        let x0 = *h_norm.get(x_base + c).unwrap_or(&0.0);
-                        let x1 = *h_norm.get(x_base + c + 1).unwrap_or(&0.0);
-                        let x2 = *h_norm.get(x_base + c + 2).unwrap_or(&0.0);
-                        let x3 = *h_norm.get(x_base + c + 3).unwrap_or(&0.0);
-                        g_acc += x0 * (*params.get(wg_row + c).unwrap_or(&0.0))
-                            + x1 * (*params.get(wg_row + c + 1).unwrap_or(&0.0))
-                            + x2 * (*params.get(wg_row + c + 2).unwrap_or(&0.0))
-                            + x3 * (*params.get(wg_row + c + 3).unwrap_or(&0.0));
-                        u_acc += x0 * (*params.get(wu_row + c).unwrap_or(&0.0))
-                            + x1 * (*params.get(wu_row + c + 1).unwrap_or(&0.0))
-                            + x2 * (*params.get(wu_row + c + 2).unwrap_or(&0.0))
-                            + x3 * (*params.get(wu_row + c + 3).unwrap_or(&0.0));
-                        c += 4;
-                    }
-                    while c < d {
-                        let xv = *h_norm.get(x_base + c).unwrap_or(&0.0);
-                        g_acc += xv * (*params.get(wg_row + c).unwrap_or(&0.0));
-                        u_acc += xv * (*params.get(wu_row + c).unwrap_or(&0.0));
-                        c += 1;
-                    }
-                    let sig = 1.0_f32 / (1.0_f32 + (-g_acc).exp());
-                    if let Some(sw) = swi.get_mut(r) {
-                        *sw = (g_acc * sig) * u_acc;
-                    }
-                    r += 1;
-                }
-                let mut c2: usize = 0;
-                while c2 < d {
-                    let wd_row = ex.w_down_off + c2 * ed;
-                    let mut acc: f32 = 0.0;
-                    let mut r2: usize = 0;
-                    while r2 + 4 <= ed {
-                        acc += (*swi.get(r2).unwrap_or(&0.0)) * (*params.get(wd_row + r2).unwrap_or(&0.0))
-                            + (*swi.get(r2 + 1).unwrap_or(&0.0)) * (*params.get(wd_row + r2 + 1).unwrap_or(&0.0))
-                            + (*swi.get(r2 + 2).unwrap_or(&0.0)) * (*params.get(wd_row + r2 + 2).unwrap_or(&0.0))
-                            + (*swi.get(r2 + 3).unwrap_or(&0.0)) * (*params.get(wd_row + r2 + 3).unwrap_or(&0.0));
-                        r2 += 4;
-                    }
-                    while r2 < ed {
-                        acc += (*swi.get(r2).unwrap_or(&0.0)) * (*params.get(wd_row + r2).unwrap_or(&0.0));
-                        r2 += 1;
-                    }
-                    if let Some(yd) = y_out.get_mut(c2) {
-                        *yd = acc;
-                    }
-                    c2 += 1;
-                }
-            }
-            y_out
-        };
+    simd_avx2_fma_matvec_into(
+        params,
+        spec.w_router_off,
+        h_norm,
+        ws_r_logits,
+        ne,
+        d,
+        d,
+        Some((params.as_slice(), spec.b_router_off)),
+    );
 
-        let mut max_r: f32 = f32::NEG_INFINITY;
-        let mut r_logits = v72_1_vec_f32(ne, 0.0);
-        let mut e: usize = 0;
-        while e < ne {
-            let wr_off = spec.w_router_off + e * d;
-            let mut dot = *params.get(spec.b_router_off + e).unwrap_or(&0.0);
-            let mut c: usize = 0;
-            while c + 4 <= d {
-                dot += (*h_norm.get(x_base + c).unwrap_or(&0.0)) * (*params.get(wr_off + c).unwrap_or(&0.0))
-                    + (*h_norm.get(x_base + c + 1).unwrap_or(&0.0)) * (*params.get(wr_off + c + 1).unwrap_or(&0.0))
-                    + (*h_norm.get(x_base + c + 2).unwrap_or(&0.0)) * (*params.get(wr_off + c + 2).unwrap_or(&0.0))
-                    + (*h_norm.get(x_base + c + 3).unwrap_or(&0.0)) * (*params.get(wr_off + c + 3).unwrap_or(&0.0));
-                c += 4;
-            }
-            while c < d {
-                dot += (*h_norm.get(x_base + c).unwrap_or(&0.0)) * (*params.get(wr_off + c).unwrap_or(&0.0));
-                c += 1;
-            }
-            if dot > max_r {
-                max_r = dot;
-            }
-            if let Some(rl) = r_logits.get_mut(e) {
-                *rl = dot;
-            }
-            e += 1;
+    let mut max_r: f32 = f32::NEG_INFINITY;
+    let mut e: usize = 0;
+    while e < ne {
+        let rv = *ws_r_logits.get(e).unwrap_or(&f32::NEG_INFINITY);
+        if rv > max_r {
+            max_r = rv;
         }
-        let mut sum_e: f32 = 0.0;
-        let mut r_probs = v72_1_vec_f32(ne, 0.0);
-        let mut e2_i: usize = 0;
-        while e2_i < ne {
-            let ev = ((*r_logits.get(e2_i).unwrap_or(&0.0)) - max_r).exp();
-            if let Some(rp) = r_probs.get_mut(e2_i) {
-                *rp = ev;
-            }
-            sum_e += ev;
-            e2_i += 1;
+        e += 1;
+    }
+    let mut sum_e: f32 = 0.0;
+    let mut e2_i: usize = 0;
+    while e2_i < ne {
+        let ev = ((*ws_r_logits.get(e2_i).unwrap_or(&0.0)) - max_r).exp();
+        if let Some(rp) = ws_r_logits.get_mut(e2_i) {
+            *rp = ev;
         }
-        let inv_s = 1.0_f32 / sum_e.max(1e-12);
-        let mut best1: usize = 0;
-        let mut best1_p: f32 = -1.0;
-        let mut best2: usize = if ne > 1 { 1 } else { 0 };
-        let mut best2_p: f32 = -1.0;
-        let mut e3_i: usize = 0;
-        while e3_i < ne {
-            let p_val = (*r_probs.get(e3_i).unwrap_or(&0.0)) * inv_s;
-            if p_val > best1_p {
-                best2 = best1;
-                best2_p = best1_p;
-                best1 = e3_i;
-                best1_p = p_val;
-            } else if p_val > best2_p && e3_i != best1 {
-                best2 = e3_i;
-                best2_p = p_val;
-            }
-            e3_i += 1;
+        sum_e += ev;
+        e2_i += 1;
+    }
+    let inv_s = 1.0_f32 / sum_e.max(1e-12);
+    let mut best1: usize = 0;
+    let mut best1_p: f32 = -1.0;
+    let mut best2: usize = if ne > 1 { 1 } else { 0 };
+    let mut best2_p: f32 = -1.0;
+    let mut e3_i: usize = 0;
+    while e3_i < ne {
+        let p_val = (*ws_r_logits.get(e3_i).unwrap_or(&0.0)) * inv_s;
+        if p_val > best1_p {
+            best2 = best1;
+            best2_p = best1_p;
+            best1 = e3_i;
+            best1_p = p_val;
+        } else if p_val > best2_p && e3_i != best1 {
+            best2 = e3_i;
+            best2_p = p_val;
         }
-        let p_pair = (best1_p.max(0.0) + best2_p.max(0.0)).max(1e-12);
-        let g1 = best1_p.max(0.0) / p_pair;
-        let g2 = if ne > 1 { best2_p.max(0.0) / p_pair } else { 0.0 };
+        e3_i += 1;
+    }
+    let p_pair = (best1_p.max(0.0) + best2_p.max(0.0)).max(1e-12);
+    let g1 = best1_p.max(0.0) / p_pair;
+    let g2 = if ne > 1 { best2_p.max(0.0) / p_pair } else { 0.0 };
 
-        let y1 = eval_one(best1);
-        let y2 = if ne > 1 { eval_one(best2) } else { v72_1_vec_f32(d, 0.0) };
-        let mut delta = v72_1_vec_f32(d, 0.0);
-        let mut c_i: usize = 0;
-        while c_i < d {
-            if let Some(md) = delta.get_mut(c_i) {
-                *md = g1 * (*y1.get(c_i).unwrap_or(&0.0)) + g2 * (*y2.get(c_i).unwrap_or(&0.0));
+    if let Some(ex1) = spec.experts.get(best1) {
+        simd_avx2_fma_dual_matvec_into(params, ex1.w_gate_off, params, ex1.w_up_off, h_norm, ws_g, ws_u, ed, d);
+        let mut r: usize = 0;
+        while r < ed {
+            let gv = *ws_g.get(r).unwrap_or(&0.0);
+            let uv = *ws_u.get(r).unwrap_or(&0.0);
+            let sig = 1.0_f32 / (1.0_f32 + (-gv).exp());
+            if let Some(sw) = ws_swi.get_mut(r) {
+                *sw = (gv * sig) * uv;
             }
-            c_i += 1;
+            r += 1;
         }
-        (best1, best2, delta)
-    };
-
-    let rows_out: Vec<(usize, usize, Vec<f32>)> = if m > 1 && rayon::current_thread_index().is_none() {
-        (0..m).into_par_iter().map(eval_row).collect()
+        simd_avx2_fma_matvec_into(params, ex1.w_down_off, ws_swi, ws_y1, d, ed, ed, None);
     } else {
-        let mut v_out = Vec::with_capacity(m);
-        let mut ri: usize = 0;
-        while ri < m {
-            v_out.push(eval_row(ri));
-            ri += 1;
+        ws_y1.fill(0.0);
+    }
+
+    if ne > 1 {
+        if let Some(ex2) = spec.experts.get(best2) {
+            simd_avx2_fma_dual_matvec_into(params, ex2.w_gate_off, params, ex2.w_up_off, h_norm, ws_g, ws_u, ed, d);
+            let mut r: usize = 0;
+            while r < ed {
+                let gv = *ws_g.get(r).unwrap_or(&0.0);
+                let uv = *ws_u.get(r).unwrap_or(&0.0);
+                let sig = 1.0_f32 / (1.0_f32 + (-gv).exp());
+                if let Some(sw) = ws_swi.get_mut(r) {
+                    *sw = (gv * sig) * uv;
+                }
+                r += 1;
+            }
+            simd_avx2_fma_matvec_into(params, ex2.w_down_off, ws_swi, ws_y2, d, ed, ed, None);
+        } else {
+            ws_y2.fill(0.0);
         }
-        v_out
-    };
-
-    let mut top1_idx: Vec<usize> = Vec::with_capacity(m);
-    let mut top2_idx: Vec<usize> = Vec::with_capacity(m);
-    let mut moe_delta = Vec::with_capacity(m * d);
-    for (b1, b2, dl) in rows_out.into_iter() {
-        top1_idx.push(b1);
-        top2_idx.push(b2);
-        moe_delta.extend_from_slice(&dl);
+    } else {
+        ws_y2.fill(0.0);
     }
 
-    V74_1MoeSaved {
-        top1_idx,
-        top2_idx,
-        moe_delta,
+    let mut c_i: usize = 0;
+    while c_i < d {
+        if let Some(md) = ws_delta.get_mut(c_i) {
+            *md = g1 * (*ws_y1.get(c_i).unwrap_or(&0.0)) + g2 * (*ws_y2.get(c_i).unwrap_or(&0.0));
+        }
+        c_i += 1;
     }
+    (best1, best2)
 }
 
 // =============================================================================
@@ -1241,82 +1196,135 @@ pub fn v74_1_gpu_forward_and_backward_step_ls(
 // =============================================================================
 pub struct V74_1KvInferenceState {
     pub cur_pos: usize,
-    pub k_cache: Vec<Vec<f32>>, // per layer: seq_cap * kv_dim
+    pub use_e8_kv_cache: bool,
+    pub k_cache: Vec<Vec<f32>>, // per layer: seq_cap * kv_dim (FP32 exact mode)
+    pub e8_k_cache: Vec<Vec<(sh4z_e8_kv_lut::E8Key128, sh4z_e8_kv_lut::E8Key128, f32, f32)>>, // 80B/tok/layer E8 LUT mode
     pub v_cache: Vec<Vec<f32>>, // per layer: seq_cap * kv_dim
     pub mamba_state: Vec<Vec<f32>>, // per layer: d_model
+    // Reusable zero-allocation single-token workspace buffers (`0` heap allocs per layer per token!)
+    ws_x: Vec<f32>,
+    ws_norm: Vec<f32>,
+    ws_q: Vec<f32>,
+    ws_k: Vec<f32>,
+    ws_v: Vec<f32>,
+    ws_attn: Vec<f32>,
+    ws_sub1: Vec<f32>,
+    ws_gate: Vec<f32>,
+    ws_up: Vec<f32>,
+    ws_swi: Vec<f32>,
+    ws_scores: Vec<f32>,
+    ws_hs0: Vec<f32>,
+    ws_hd1: Vec<f32>,
+    ws_hs1: Vec<f32>,
+    ws_hs2: Vec<f32>,
+    ws_moe_logits: Vec<f32>,
+    ws_moe_g: Vec<f32>,
+    ws_moe_u: Vec<f32>,
+    ws_moe_swi: Vec<f32>,
+    ws_moe_y1: Vec<f32>,
+    ws_moe_y2: Vec<f32>,
+    ws_moe_delta: Vec<f32>,
 }
 
 impl Clone for V74_1KvInferenceState {
     fn clone(&self) -> Self {
         Self {
             cur_pos: self.cur_pos,
+            use_e8_kv_cache: self.use_e8_kv_cache,
             k_cache: self.k_cache.clone(),
+            e8_k_cache: self.e8_k_cache.clone(),
             v_cache: self.v_cache.clone(),
             mamba_state: self.mamba_state.clone(),
+            ws_x: self.ws_x.clone(),
+            ws_norm: self.ws_norm.clone(),
+            ws_q: self.ws_q.clone(),
+            ws_k: self.ws_k.clone(),
+            ws_v: self.ws_v.clone(),
+            ws_attn: self.ws_attn.clone(),
+            ws_sub1: self.ws_sub1.clone(),
+            ws_gate: self.ws_gate.clone(),
+            ws_up: self.ws_up.clone(),
+            ws_swi: self.ws_swi.clone(),
+            ws_scores: self.ws_scores.clone(),
+            ws_hs0: self.ws_hs0.clone(),
+            ws_hd1: self.ws_hd1.clone(),
+            ws_hs1: self.ws_hs1.clone(),
+            ws_hs2: self.ws_hs2.clone(),
+            ws_moe_logits: self.ws_moe_logits.clone(),
+            ws_moe_g: self.ws_moe_g.clone(),
+            ws_moe_u: self.ws_moe_u.clone(),
+            ws_moe_swi: self.ws_moe_swi.clone(),
+            ws_moe_y1: self.ws_moe_y1.clone(),
+            ws_moe_y2: self.ws_moe_y2.clone(),
+            ws_moe_delta: self.ws_moe_delta.clone(),
         }
     }
 }
 
 impl V74_1KvInferenceState {
     pub fn new(spec: &V74_1ModelSpec) -> Self {
+        Self::new_with_mode(spec, false)
+    }
+
+    pub fn new_e8_quantized(spec: &V74_1ModelSpec) -> Self {
+        Self::new_with_mode(spec, true)
+    }
+
+    fn new_with_mode(spec: &V74_1ModelSpec, use_e8_kv: bool) -> Self {
+        let kv_dim = spec.kv_heads * spec.head_dim;
+        let d = spec.d_model;
+        let d0 = spec.d_shell0;
+        let d1 = d.saturating_sub(d0);
         let mut kc = Vec::with_capacity(spec.num_layers);
+        let mut ekc = Vec::with_capacity(spec.num_layers);
         let mut vc = Vec::with_capacity(spec.num_layers);
         let mut ms = Vec::with_capacity(spec.num_layers);
         let mut l: usize = 0;
         while l < spec.num_layers {
-            kc.push(Vec::new());
-            vc.push(Vec::new());
-            ms.push(v72_1_vec_f32(spec.d_model, 0.0));
+            let is_m = v74_1_is_mamba_layer(l);
+            if is_m {
+                kc.push(Vec::new());
+                ekc.push(Vec::new());
+                vc.push(Vec::new());
+                ms.push(v72_1_vec_f32(d, 0.0));
+            } else {
+                kc.push(if use_e8_kv { Vec::new() } else { Vec::with_capacity(256 * kv_dim) });
+                ekc.push(if use_e8_kv { Vec::with_capacity(256) } else { Vec::new() });
+                vc.push(Vec::with_capacity(256 * kv_dim));
+                ms.push(Vec::new());
+            }
             l += 1;
         }
         Self {
             cur_pos: 0,
+            use_e8_kv_cache: use_e8_kv,
             k_cache: kc,
+            e8_k_cache: ekc,
             v_cache: vc,
             mamba_state: ms,
+            ws_x: v72_1_vec_f32(d, 0.0),
+            ws_norm: v72_1_vec_f32(d, 0.0),
+            ws_q: v72_1_vec_f32(d, 0.0),
+            ws_k: v72_1_vec_f32(kv_dim.max(d), 0.0),
+            ws_v: v72_1_vec_f32(kv_dim, 0.0),
+            ws_attn: v72_1_vec_f32(d, 0.0),
+            ws_sub1: v72_1_vec_f32(d, 0.0),
+            ws_gate: v72_1_vec_f32(spec.d_ff, 0.0),
+            ws_up: v72_1_vec_f32(spec.d_ff, 0.0),
+            ws_swi: v72_1_vec_f32(spec.d_ff, 0.0),
+            ws_scores: Vec::with_capacity(512),
+            ws_hs0: v72_1_vec_f32(d0, 0.0),
+            ws_hd1: v72_1_vec_f32(d1, 0.0),
+            ws_hs1: v72_1_vec_f32(d, 0.0),
+            ws_hs2: v72_1_vec_f32(d, 0.0),
+            ws_moe_logits: v72_1_vec_f32(spec.moe_experts, 0.0),
+            ws_moe_g: v72_1_vec_f32(spec.moe_exp_dim, 0.0),
+            ws_moe_u: v72_1_vec_f32(spec.moe_exp_dim, 0.0),
+            ws_moe_swi: v72_1_vec_f32(spec.moe_exp_dim, 0.0),
+            ws_moe_y1: v72_1_vec_f32(d, 0.0),
+            ws_moe_y2: v72_1_vec_f32(d, 0.0),
+            ws_moe_delta: v72_1_vec_f32(d, 0.0),
         }
-    }
-}
-
-fn v74_1_matvec_rowmajor(w: &Vec<f32>, w_off: usize, x: &Vec<f32>, rows: usize, cols: usize) -> Vec<f32> {
-    if rows >= 512 && rayon::current_thread_index().is_none() {
-        (0..rows)
-            .into_par_iter()
-            .map(|r| {
-                let base = w_off + r * cols;
-                let mut acc: f32 = 0.0;
-                let mut c: usize = 0;
-                while c + 4 <= cols {
-                    acc += (*w.get(base + c).unwrap_or(&0.0)) * (*x.get(c).unwrap_or(&0.0))
-                        + (*w.get(base + c + 1).unwrap_or(&0.0)) * (*x.get(c + 1).unwrap_or(&0.0))
-                        + (*w.get(base + c + 2).unwrap_or(&0.0)) * (*x.get(c + 2).unwrap_or(&0.0))
-                        + (*w.get(base + c + 3).unwrap_or(&0.0)) * (*x.get(c + 3).unwrap_or(&0.0));
-                    c += 4;
-                }
-                while c < cols {
-                    acc += (*w.get(base + c).unwrap_or(&0.0)) * (*x.get(c).unwrap_or(&0.0));
-                    c += 1;
-                }
-                acc
-            })
-            .collect()
-    } else {
-        let mut out = v72_1_vec_f32(rows, 0.0);
-        let mut r: usize = 0;
-        while r < rows {
-            let base = w_off + r * cols;
-            let mut acc: f32 = 0.0;
-            let mut c: usize = 0;
-            while c < cols {
-                acc += (*w.get(base + c).unwrap_or(&0.0)) * (*x.get(c).unwrap_or(&0.0));
-                c += 1;
-            }
-            if let Some(s) = out.get_mut(r) {
-                *s = acc;
-            }
-            r += 1;
-        }
-        out
     }
 }
 
@@ -1328,6 +1336,264 @@ pub struct V74_1StepOut {
     pub logits_s2_moe: Vec<f32>,
     pub top1_expert: usize,
     pub top2_expert: usize,
+}
+
+// =============================================================================
+// WAVE D: K=512 SPHERICAL K-MEANS CLUSTERED LM_HEAD INDEX
+// =============================================================================
+pub struct V74_1ClusteredLmHeadIndex {
+    pub num_clusters: usize,
+    pub d_model: usize,
+    pub centroids: Vec<f32>, // num_clusters * d_model
+    pub cluster_members: Vec<Vec<u16>>,
+    pub pinned_tokens: Vec<u16>,
+}
+
+static V74_1_K512_HEAD_CACHE: RwLock<Option<(String, std::sync::Arc<V74_1ClusteredLmHeadIndex>)>> =
+    RwLock::new(None);
+
+pub fn v74_1_build_k512_lm_head_index(
+    spec: &V74_1ModelSpec,
+    params: &Vec<f32>,
+    num_clusters: usize,
+) -> V74_1ClusteredLmHeadIndex {
+    let v = spec.vocab;
+    let d = spec.d_model;
+    let k_cl = num_clusters.max(1).min(v.max(1));
+
+    // L2-normalize vocabulary rows for spherical cosine clustering
+    let mut norm_rows = v72_1_vec_f32(v * d, 0.0);
+    let mut r: usize = 0;
+    while r < v {
+        let base = spec.lm_head_off + r * d;
+        let sq = simd_avx2_fma_dot_offset_f32(params, base, params, base, d);
+        let inv_n = 1.0_f32 / sq.max(1e-12_f32).sqrt();
+        let dst_b = r * d;
+        let mut c: usize = 0;
+        while c < d {
+            if let Some(slot) = norm_rows.get_mut(dst_b + c) {
+                *slot = (*params.get(base + c).unwrap_or(&0.0)) * inv_n;
+            }
+            c += 1;
+        }
+        r += 1;
+    }
+
+    // Deterministic strided seed centroids across vocabulary
+    let mut centroids = v72_1_vec_f32(k_cl * d, 0.0);
+    let mut ci: usize = 0;
+    while ci < k_cl {
+        let seed_r = ((ci * v) / k_cl).min(v.saturating_sub(1));
+        let mut c: usize = 0;
+        while c < d {
+            if let Some(slot) = centroids.get_mut(ci * d + c) {
+                *slot = *norm_rows.get(seed_r * d + c).unwrap_or(&0.0);
+            }
+            c += 1;
+        }
+        ci += 1;
+    }
+
+    let mut assignments: Vec<usize> = (0..v).map(|_| 0usize).collect();
+    let mut iter: usize = 0;
+    while iter < 3 {
+        if rayon::current_thread_index().is_none() {
+            assignments = (0..v)
+                .into_par_iter()
+                .map(|ri| {
+                    let rb = ri * d;
+                    let mut best_c = 0usize;
+                    let mut best_s = f32::NEG_INFINITY;
+                    let mut cj: usize = 0;
+                    while cj < k_cl {
+                        let s = simd_avx2_fma_dot_offset_f32(&norm_rows, rb, &centroids, cj * d, d);
+                        if s > best_s {
+                            best_s = s;
+                            best_c = cj;
+                        }
+                        cj += 1;
+                    }
+                    best_c
+                })
+                .collect();
+        } else {
+            let mut ri: usize = 0;
+            while ri < v {
+                let rb = ri * d;
+                let mut best_c = 0usize;
+                let mut best_s = f32::NEG_INFINITY;
+                let mut cj: usize = 0;
+                while cj < k_cl {
+                    let s = simd_avx2_fma_dot_offset_f32(&norm_rows, rb, &centroids, cj * d, d);
+                    if s > best_s {
+                        best_s = s;
+                        best_c = cj;
+                    }
+                    cj += 1;
+                }
+                if let Some(a_slot) = assignments.get_mut(ri) {
+                    *a_slot = best_c;
+                }
+                ri += 1;
+            }
+        }
+
+        centroids.fill(0.0);
+        let mut counts: Vec<usize> = (0..k_cl).map(|_| 0usize).collect();
+        let mut r2: usize = 0;
+        while r2 < v {
+            let cl = *assignments.get(r2).unwrap_or(&0);
+            if let Some(cnt) = counts.get_mut(cl) {
+                *cnt += 1;
+            }
+            simd_avx2_fma_axpy_offset_f32(&mut centroids, cl * d, &norm_rows, r2 * d, 1.0, d);
+            r2 += 1;
+        }
+        let mut cj: usize = 0;
+        while cj < k_cl {
+            let cnt = *counts.get(cj).unwrap_or(&0);
+            if cnt == 0 {
+                let fb = ((cj * v) / k_cl).min(v.saturating_sub(1));
+                let mut c: usize = 0;
+                while c < d {
+                    if let Some(slot) = centroids.get_mut(cj * d + c) {
+                        *slot = *norm_rows.get(fb * d + c).unwrap_or(&0.0);
+                    }
+                    c += 1;
+                }
+            } else {
+                let sq = simd_avx2_fma_dot_offset_f32(&centroids, cj * d, &centroids, cj * d, d);
+                let inv_n = 1.0_f32 / sq.max(1e-12_f32).sqrt();
+                let mut c: usize = 0;
+                while c < d {
+                    if let Some(slot) = centroids.get_mut(cj * d + c) {
+                        *slot *= inv_n;
+                    }
+                    c += 1;
+                }
+            }
+            cj += 1;
+        }
+        iter += 1;
+    }
+
+    let mut cluster_members: Vec<Vec<u16>> = Vec::with_capacity(k_cl);
+    let mut cj: usize = 0;
+    while cj < k_cl {
+        cluster_members.push(Vec::new());
+        cj += 1;
+    }
+    let mut ri: usize = 0;
+    while ri < v {
+        let cl = *assignments.get(ri).unwrap_or(&0);
+        if let Some(mem) = cluster_members.get_mut(cl) {
+            mem.push(ri as u16);
+        }
+        ri += 1;
+    }
+
+    // Always pin raw byte tokens + ChatML control tokens (0..272) for guaranteed byte/EOS reachability
+    let pin_lim = 272usize.min(v);
+    let mut pinned_tokens: Vec<u16> = Vec::with_capacity(pin_lim);
+    let mut pi: usize = 0;
+    while pi < pin_lim {
+        pinned_tokens.push(pi as u16);
+        pi += 1;
+    }
+
+    V74_1ClusteredLmHeadIndex {
+        num_clusters: k_cl,
+        d_model: d,
+        centroids,
+        cluster_members,
+        pinned_tokens,
+    }
+}
+
+pub fn v74_1_get_or_build_k512_lm_head_index(
+    ckpt: &V74_1Loaded50mCheckpoint,
+) -> std::sync::Arc<V74_1ClusteredLmHeadIndex> {
+    if let Ok(rg) = V74_1_K512_HEAD_CACHE.read() {
+        if let Some((ref sha, ref arc_idx)) = *rg {
+            if sha == &ckpt.sha256 {
+                return std::sync::Arc::clone(arc_idx);
+            }
+        }
+    }
+    let built = std::sync::Arc::new(v74_1_build_k512_lm_head_index(&ckpt.spec, &ckpt.params, 512));
+    if let Ok(mut wg) = V74_1_K512_HEAD_CACHE.write() {
+        *wg = Some((ckpt.sha256.clone(), std::sync::Arc::clone(&built)));
+    }
+    built
+}
+
+pub fn v74_1_eval_clustered_lm_head_top_c(
+    spec: &V74_1ModelSpec,
+    params: &Vec<f32>,
+    idx: &V74_1ClusteredLmHeadIndex,
+    h_in: &Vec<f32>,
+    top_clusters: usize,
+) -> Vec<f32> {
+    let k_cl = idx.num_clusters;
+    let d = spec.d_model;
+    let take_c = top_clusters.max(1).min(k_cl);
+    if take_c >= k_cl {
+        let mut full_out = v72_1_vec_f32(spec.vocab, 0.0);
+        simd_avx2_fma_matvec_into(
+            params,
+            spec.lm_head_off,
+            h_in,
+            &mut full_out,
+            spec.vocab,
+            d,
+            d,
+            Some((params.as_slice(), spec.lm_bias_off)),
+        );
+        return full_out;
+    }
+
+    let mut c_scores = v72_1_vec_f32(k_cl, 0.0);
+    simd_avx2_fma_matvec_into(&idx.centroids, 0, h_in, &mut c_scores, k_cl, d, d, None);
+    let mut order: Vec<(usize, f32)> = Vec::with_capacity(k_cl);
+    let mut ci: usize = 0;
+    while ci < k_cl {
+        order.push((ci, *c_scores.get(ci).unwrap_or(&f32::NEG_INFINITY)));
+        ci += 1;
+    }
+    order.select_nth_unstable_by(take_c.saturating_sub(1), |a, b| {
+        b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal)
+    });
+
+    let mut out = v72_1_vec_f32(spec.vocab, f32::NEG_INFINITY);
+    simd_avx2_fma_sparse_rows_matvec_into(
+        params,
+        spec.lm_head_off,
+        h_in,
+        &idx.pinned_tokens,
+        &mut out,
+        d,
+        d,
+        Some((params.as_slice(), spec.lm_bias_off)),
+    );
+    let mut sel_i: usize = 0;
+    while sel_i < take_c {
+        if let Some((cid, _)) = order.get(sel_i) {
+            if let Some(members) = idx.cluster_members.get(*cid) {
+                simd_avx2_fma_sparse_rows_matvec_into(
+                    params,
+                    spec.lm_head_off,
+                    h_in,
+                    members,
+                    &mut out,
+                    d,
+                    d,
+                    Some((params.as_slice(), spec.lm_bias_off)),
+                );
+            }
+        }
+        sel_i += 1;
+    }
+    out
 }
 
 pub fn v74_1_step_single_token_kv(
@@ -1351,6 +1617,30 @@ pub fn v74_1_step_single_token_kv(
     )
 }
 
+pub fn v74_1_step_single_token_kv_clustered(
+    spec: &V74_1ModelSpec,
+    params: &Vec<f32>,
+    state: &mut V74_1KvInferenceState,
+    tok: u16,
+    gamma_shell1: f32,
+    alpha_moe: f32,
+    cluster_idx: &V74_1ClusteredLmHeadIndex,
+    top_clusters: usize,
+    need_output_logits: bool,
+) -> V74_1StepOut {
+    v74_1_step_single_token_kv_core(
+        spec,
+        params,
+        state,
+        tok,
+        gamma_shell1,
+        alpha_moe,
+        false,
+        need_output_logits,
+        Some((cluster_idx, top_clusters)),
+    )
+}
+
 pub fn v74_1_step_single_token_kv_ex(
     spec: &V74_1ModelSpec,
     params: &Vec<f32>,
@@ -1361,6 +1651,30 @@ pub fn v74_1_step_single_token_kv_ex(
     compute_all_3_shell_logits: bool,
     need_output_logits: bool,
 ) -> V74_1StepOut {
+    v74_1_step_single_token_kv_core(
+        spec,
+        params,
+        state,
+        tok,
+        gamma_shell1,
+        alpha_moe,
+        compute_all_3_shell_logits,
+        need_output_logits,
+        None,
+    )
+}
+
+fn v74_1_step_single_token_kv_core(
+    spec: &V74_1ModelSpec,
+    params: &Vec<f32>,
+    state: &mut V74_1KvInferenceState,
+    tok: u16,
+    gamma_shell1: f32,
+    alpha_moe: f32,
+    compute_all_3_shell_logits: bool,
+    need_output_logits: bool,
+    clustered_opt: Option<(&V74_1ClusteredLmHeadIndex, usize)>,
+) -> V74_1StepOut {
     let d = spec.d_model;
     let d0 = spec.d_shell0;
     let d1 = d - d0;
@@ -1368,11 +1682,10 @@ pub fn v74_1_step_single_token_kv_ex(
     let pos = state.cur_pos;
 
     let tok_idx = (tok as usize).min(spec.vocab.saturating_sub(1));
-    let mut x = v72_1_vec_f32(d, 0.0);
     let emb_base = spec.tok_emb_off + tok_idx * d;
     let mut i: usize = 0;
     while i < d {
-        if let Some(s) = x.get_mut(i) {
+        if let Some(s) = state.ws_x.get_mut(i) {
             *s = *params.get(emb_base + i).unwrap_or(&0.0);
         }
         i += 1;
@@ -1380,34 +1693,62 @@ pub fn v74_1_step_single_token_kv_ex(
 
     let group_sz = (spec.q_heads / spec.kv_heads.max(1)).max(1);
     let scale = 1.0_f32 / (spec.head_dim as f32).sqrt();
+    let e8_active = state.use_e8_kv_cache && kv_dim == 256 && spec.head_dim == 64;
 
     for lp in spec.layers.iter() {
-        let (norm1, _) = v74_1_rmsnorm_fwd(&x, params, lp.rms1_off, 1, d);
-        let sub1_delta = if lp.is_mamba {
-            let u_in = v74_1_matvec_rowmajor(params, lp.w_q_or_in, &norm1, d, d);
-            let dt_in = v74_1_matvec_rowmajor(params, lp.w_k_or_dt, &norm1, d, d);
-            let mut st_cur = v72_1_vec_f32(d, 0.0);
+        v74_1_rmsnorm_1row_into(&state.ws_x, 0, params, lp.rms1_off, &mut state.ws_norm, d);
+        if lp.is_mamba {
+            simd_avx2_fma_dual_matvec_into(
+                params,
+                lp.w_q_or_in,
+                params,
+                lp.w_k_or_dt,
+                &state.ws_norm,
+                &mut state.ws_q,
+                &mut state.ws_k,
+                d,
+                d,
+            );
             if let Some(ms) = state.mamba_state.get_mut(lp.layer_idx) {
                 let mut c: usize = 0;
                 while c < d {
-                    let z = (*dt_in.get(c).unwrap_or(&0.0)) + (*params.get(lp.b_decay_off + c).unwrap_or(&1.4));
+                    let z = (*state.ws_k.get(c).unwrap_or(&0.0))
+                        + (*params.get(lp.b_decay_off + c).unwrap_or(&1.4));
                     let al = 1.0_f32 / (1.0_f32 + (-z).exp());
                     let prev = *ms.get(c).unwrap_or(&0.0);
-                    let nxt = al * prev + (1.0_f32 - al) * (*u_in.get(c).unwrap_or(&0.0));
+                    let nxt = al * prev + (1.0_f32 - al) * (*state.ws_q.get(c).unwrap_or(&0.0));
                     if let Some(m_slot) = ms.get_mut(c) {
                         *m_slot = nxt;
                     }
-                    if let Some(s_slot) = st_cur.get_mut(c) {
+                    if let Some(s_slot) = state.ws_attn.get_mut(c) {
                         *s_slot = nxt;
                     }
                     c += 1;
                 }
             }
-            v74_1_matvec_rowmajor(params, lp.w_o_or_out, &st_cur, d, d)
+            simd_avx2_fma_matvec_into(
+                params,
+                lp.w_o_or_out,
+                &state.ws_attn,
+                &mut state.ws_sub1,
+                d,
+                d,
+                d,
+                None,
+            );
         } else {
-            let mut q = v74_1_matvec_rowmajor(params, lp.w_q_or_in, &norm1, d, d);
-            let mut k = v74_1_matvec_rowmajor(params, lp.w_k_or_dt, &norm1, kv_dim, d);
-            let v_vec = v74_1_matvec_rowmajor(params, lp.w_v_off, &norm1, kv_dim, d);
+            simd_avx2_fma_matvec_into(params, lp.w_q_or_in, &state.ws_norm, &mut state.ws_q, d, d, d, None);
+            simd_avx2_fma_dual_matvec_into(
+                params,
+                lp.w_k_or_dt,
+                params,
+                lp.w_v_off,
+                &state.ws_norm,
+                &mut state.ws_k,
+                &mut state.ws_v,
+                kv_dim,
+                d,
+            );
 
             let mut p_i: usize = 0;
             while p_i * 2 + 1 < spec.head_dim {
@@ -1417,12 +1758,12 @@ pub fn v74_1_step_single_token_kv_ex(
                 let mut hq: usize = 0;
                 while hq < spec.q_heads {
                     let off = hq * spec.head_dim;
-                    let q0 = *q.get(off + c0).unwrap_or(&0.0);
-                    let q1 = *q.get(off + c1).unwrap_or(&0.0);
-                    if let Some(s0) = q.get_mut(off + c0) {
+                    let q0 = *state.ws_q.get(off + c0).unwrap_or(&0.0);
+                    let q1 = *state.ws_q.get(off + c1).unwrap_or(&0.0);
+                    if let Some(s0) = state.ws_q.get_mut(off + c0) {
                         *s0 = q0 * cos_t - q1 * sin_t;
                     }
-                    if let Some(s1) = q.get_mut(off + c1) {
+                    if let Some(s1) = state.ws_q.get_mut(off + c1) {
                         *s1 = q0 * sin_t + q1 * cos_t;
                     }
                     hq += 1;
@@ -1430,12 +1771,12 @@ pub fn v74_1_step_single_token_kv_ex(
                 let mut hk: usize = 0;
                 while hk < spec.kv_heads {
                     let off = hk * spec.head_dim;
-                    let k0 = *k.get(off + c0).unwrap_or(&0.0);
-                    let k1 = *k.get(off + c1).unwrap_or(&0.0);
-                    if let Some(s0) = k.get_mut(off + c0) {
+                    let k0 = *state.ws_k.get(off + c0).unwrap_or(&0.0);
+                    let k1 = *state.ws_k.get(off + c1).unwrap_or(&0.0);
+                    if let Some(s0) = state.ws_k.get_mut(off + c0) {
                         *s0 = k0 * cos_t - k1 * sin_t;
                     }
-                    if let Some(s1) = k.get_mut(off + c1) {
+                    if let Some(s1) = state.ws_k.get_mut(off + c1) {
                         *s1 = k0 * sin_t + k1 * cos_t;
                     }
                     hk += 1;
@@ -1443,36 +1784,102 @@ pub fn v74_1_step_single_token_kv_ex(
                 p_i += 1;
             }
 
-            if let Some(kc) = state.k_cache.get_mut(lp.layer_idx) {
-                kc.extend_from_slice(&k);
+            if e8_active {
+                let encoded = e8_kv_encode_256d_pair(&state.ws_k);
+                if let Some(ekc) = state.e8_k_cache.get_mut(lp.layer_idx) {
+                    ekc.push(encoded);
+                }
+            } else if let Some(kc) = state.k_cache.get_mut(lp.layer_idx) {
+                let mut ki: usize = 0;
+                while ki < kv_dim {
+                    kc.push(*state.ws_k.get(ki).unwrap_or(&0.0));
+                    ki += 1;
+                }
             }
             if let Some(vc) = state.v_cache.get_mut(lp.layer_idx) {
-                vc.extend_from_slice(&v_vec);
+                let mut vi: usize = 0;
+                while vi < kv_dim {
+                    vc.push(*state.ws_v.get(vi).unwrap_or(&0.0));
+                    vi += 1;
+                }
             }
 
             let seq_len = pos + 1;
-            let mut attn_out = v72_1_vec_f32(d, 0.0);
-            if let (Some(kc), Some(vc)) = (state.k_cache.get(lp.layer_idx), state.v_cache.get(lp.layer_idx)) {
+            if state.ws_scores.len() < seq_len {
+                state.ws_scores.resize(seq_len, 0.0);
+            }
+            state.ws_attn.fill(0.0);
+
+            if e8_active {
+                if let (Some(ekc), Some(vc)) = (
+                    state.e8_k_cache.get(lp.layer_idx),
+                    state.v_cache.get(lp.layer_idx),
+                ) {
+                    let mut hq: usize = 0;
+                    while hq < spec.q_heads {
+                        let hk = (hq / group_sz).min(spec.kv_heads.saturating_sub(1));
+                        let q_off = hq * spec.head_dim;
+                        let (qlut, sq) = e8_kv_build_head64_lut(&state.ws_q, q_off, (hk & 1) == 1);
+                        let mut max_s: f32 = f32::NEG_INFINITY;
+                        let mut s_i: usize = 0;
+                        while s_i < seq_len {
+                            let dot = if let Some((ek0, ek1, sk0, sk1)) = ekc.get(s_i) {
+                                if hk < 2 {
+                                    e8_kv_score_head64_lut(&qlut, sq, ek0, *sk0)
+                                } else {
+                                    e8_kv_score_head64_lut(&qlut, sq, ek1, *sk1)
+                                }
+                            } else {
+                                0.0_f32
+                            };
+                            let sc = dot * scale;
+                            if sc > max_s {
+                                max_s = sc;
+                            }
+                            if let Some(ss) = state.ws_scores.get_mut(s_i) {
+                                *ss = sc;
+                            }
+                            s_i += 1;
+                        }
+                        let mut sum_e: f32 = 0.0;
+                        let mut s2: usize = 0;
+                        while s2 < seq_len {
+                            let ev = ((*state.ws_scores.get(s2).unwrap_or(&0.0)) - max_s).exp();
+                            if let Some(ss) = state.ws_scores.get_mut(s2) {
+                                *ss = ev;
+                            }
+                            sum_e += ev;
+                            s2 += 1;
+                        }
+                        let inv_sum = 1.0_f32 / sum_e.max(1e-12);
+                        let mut s3: usize = 0;
+                        while s3 < seq_len {
+                            let pw = (*state.ws_scores.get(s3).unwrap_or(&0.0)) * inv_sum;
+                            let v_off = s3 * kv_dim + hk * spec.head_dim;
+                            simd_avx2_fma_axpy_offset_f32(&mut state.ws_attn, q_off, vc, v_off, pw, spec.head_dim);
+                            s3 += 1;
+                        }
+                        hq += 1;
+                    }
+                }
+            } else if let (Some(kc), Some(vc)) = (
+                state.k_cache.get(lp.layer_idx),
+                state.v_cache.get(lp.layer_idx),
+            ) {
                 let mut hq: usize = 0;
                 while hq < spec.q_heads {
                     let hk = (hq / group_sz).min(spec.kv_heads.saturating_sub(1));
                     let q_off = hq * spec.head_dim;
-                    let mut scores = v72_1_vec_f32(seq_len, 0.0);
                     let mut max_s: f32 = f32::NEG_INFINITY;
                     let mut s_i: usize = 0;
                     while s_i < seq_len {
                         let k_off = s_i * kv_dim + hk * spec.head_dim;
-                        let mut dot: f32 = 0.0;
-                        let mut di: usize = 0;
-                        while di < spec.head_dim {
-                            dot += (*q.get(q_off + di).unwrap_or(&0.0)) * (*kc.get(k_off + di).unwrap_or(&0.0));
-                            di += 1;
-                        }
+                        let dot = simd_avx2_fma_dot_offset_f32(&state.ws_q, q_off, kc, k_off, spec.head_dim);
                         let sc = dot * scale;
                         if sc > max_s {
                             max_s = sc;
                         }
-                        if let Some(ss) = scores.get_mut(s_i) {
+                        if let Some(ss) = state.ws_scores.get_mut(s_i) {
                             *ss = sc;
                         }
                         s_i += 1;
@@ -1480,8 +1887,8 @@ pub fn v74_1_step_single_token_kv_ex(
                     let mut sum_e: f32 = 0.0;
                     let mut s2: usize = 0;
                     while s2 < seq_len {
-                        let ev = ((*scores.get(s2).unwrap_or(&0.0)) - max_s).exp();
-                        if let Some(ss) = scores.get_mut(s2) {
+                        let ev = ((*state.ws_scores.get(s2).unwrap_or(&0.0)) - max_s).exp();
+                        if let Some(ss) = state.ws_scores.get_mut(s2) {
                             *ss = ev;
                         }
                         sum_e += ev;
@@ -1490,53 +1897,61 @@ pub fn v74_1_step_single_token_kv_ex(
                     let inv_sum = 1.0_f32 / sum_e.max(1e-12);
                     let mut s3: usize = 0;
                     while s3 < seq_len {
-                        let pw = (*scores.get(s3).unwrap_or(&0.0)) * inv_sum;
+                        let pw = (*state.ws_scores.get(s3).unwrap_or(&0.0)) * inv_sum;
                         let v_off = s3 * kv_dim + hk * spec.head_dim;
-                        let mut di: usize = 0;
-                        while di < spec.head_dim {
-                            if let Some(ao) = attn_out.get_mut(q_off + di) {
-                                *ao += pw * (*vc.get(v_off + di).unwrap_or(&0.0));
-                            }
-                            di += 1;
-                        }
+                        simd_avx2_fma_axpy_offset_f32(&mut state.ws_attn, q_off, vc, v_off, pw, spec.head_dim);
                         s3 += 1;
                     }
                     hq += 1;
                 }
             }
-            v74_1_matvec_rowmajor(params, lp.w_o_or_out, &attn_out, d, d)
-        };
-
-        let mut c_add: usize = 0;
-        while c_add < d {
-            if let Some(xs) = x.get_mut(c_add) {
-                *xs += *sub1_delta.get(c_add).unwrap_or(&0.0);
-            }
-            c_add += 1;
+            simd_avx2_fma_matvec_into(
+                params,
+                lp.w_o_or_out,
+                &state.ws_attn,
+                &mut state.ws_sub1,
+                d,
+                d,
+                d,
+                None,
+            );
         }
 
-        let (norm2, _) = v74_1_rmsnorm_fwd(&x, params, lp.rms2_off, 1, d);
-        let gate_v = v74_1_matvec_rowmajor(params, lp.w_gate_off, &norm2, spec.d_ff, d);
-        let up_v = v74_1_matvec_rowmajor(params, lp.w_up_off, &norm2, spec.d_ff, d);
-        let mut swi_v = v72_1_vec_f32(spec.d_ff, 0.0);
+        simd_avx2_fma_axpy_offset_f32(&mut state.ws_x, 0, &state.ws_sub1, 0, 1.0, d);
+
+        v74_1_rmsnorm_1row_into(&state.ws_x, 0, params, lp.rms2_off, &mut state.ws_norm, d);
+        simd_avx2_fma_dual_matvec_into(
+            params,
+            lp.w_gate_off,
+            params,
+            lp.w_up_off,
+            &state.ws_norm,
+            &mut state.ws_gate,
+            &mut state.ws_up,
+            spec.d_ff,
+            d,
+        );
         let mut fi: usize = 0;
         while fi < spec.d_ff {
-            let gv = *gate_v.get(fi).unwrap_or(&0.0);
-            let uv = *up_v.get(fi).unwrap_or(&0.0);
+            let gv = *state.ws_gate.get(fi).unwrap_or(&0.0);
+            let uv = *state.ws_up.get(fi).unwrap_or(&0.0);
             let sig = 1.0_f32 / (1.0_f32 + (-gv).exp());
-            if let Some(sw) = swi_v.get_mut(fi) {
+            if let Some(sw) = state.ws_swi.get_mut(fi) {
                 *sw = (gv * sig) * uv;
             }
             fi += 1;
         }
-        let down_v = v74_1_matvec_rowmajor(params, lp.w_down_off, &swi_v, d, spec.d_ff);
-        let mut c2: usize = 0;
-        while c2 < d {
-            if let Some(xs) = x.get_mut(c2) {
-                *xs += *down_v.get(c2).unwrap_or(&0.0);
-            }
-            c2 += 1;
-        }
+        simd_avx2_fma_matvec_into(
+            params,
+            lp.w_down_off,
+            &state.ws_swi,
+            &mut state.ws_sub1,
+            d,
+            spec.d_ff,
+            spec.d_ff,
+            None,
+        );
+        simd_avx2_fma_axpy_offset_f32(&mut state.ws_x, 0, &state.ws_sub1, 0, 1.0, d);
     }
 
     state.cur_pos += 1;
@@ -1553,115 +1968,99 @@ pub fn v74_1_step_single_token_kv_ex(
         };
     }
 
-    let mut x0 = v72_1_vec_f32(d0, 0.0);
-    let mut xd1 = v72_1_vec_f32(d1, 0.0);
-    let mut ci: usize = 0;
-    while ci < d0 {
-        if let Some(s) = x0.get_mut(ci) {
-            *s = *x.get(ci).unwrap_or(&0.0);
-        }
-        ci += 1;
-    }
-    let mut cj: usize = 0;
-    while cj < d1 {
-        if let Some(s) = xd1.get_mut(cj) {
-            *s = *x.get(d0 + cj).unwrap_or(&0.0);
-        }
-        cj += 1;
-    }
-    let (h_s0_384, _) = v74_1_rmsnorm_fwd(&x0, params, spec.rms_final_s0_off, 1, d0);
-    let (h_d1_384, _) = v74_1_rmsnorm_fwd(&xd1, params, spec.rms_final_s1_off, 1, d1);
+    v74_1_rmsnorm_1row_into(&state.ws_x, 0, params, spec.rms_final_s0_off, &mut state.ws_hs0, d0);
+    v74_1_rmsnorm_1row_into(&state.ws_x, d0, params, spec.rms_final_s1_off, &mut state.ws_hd1, d1);
 
-    let mut h_s1_768 = v72_1_vec_f32(d, 0.0);
     let mut ck: usize = 0;
     while ck < d0 {
-        if let Some(s) = h_s1_768.get_mut(ck) {
-            *s = *h_s0_384.get(ck).unwrap_or(&0.0);
+        if let Some(s) = state.ws_hs1.get_mut(ck) {
+            *s = *state.ws_hs0.get(ck).unwrap_or(&0.0);
         }
         ck += 1;
     }
     let mut cl: usize = 0;
     while cl < d1 {
-        if let Some(s) = h_s1_768.get_mut(d0 + cl) {
-            *s = gamma_shell1 * (*h_d1_384.get(cl).unwrap_or(&0.0));
+        if let Some(s) = state.ws_hs1.get_mut(d0 + cl) {
+            *s = gamma_shell1 * (*state.ws_hd1.get(cl).unwrap_or(&0.0));
         }
         cl += 1;
     }
 
-    let moe_sv = v74_1_sparse_moe_fwd(spec, params, &h_s1_768, 1);
-    let mut h_s2 = v72_1_vec_f32(d, 0.0);
+    let (top1_expert, top2_expert) = v74_1_sparse_moe_1row_into(
+        spec,
+        params,
+        &state.ws_hs1,
+        &mut state.ws_moe_logits,
+        &mut state.ws_moe_g,
+        &mut state.ws_moe_u,
+        &mut state.ws_moe_swi,
+        &mut state.ws_moe_y1,
+        &mut state.ws_moe_y2,
+        &mut state.ws_moe_delta,
+    );
     let mut cm: usize = 0;
     while cm < d {
-        if let Some(s) = h_s2.get_mut(cm) {
-            *s = (*h_s1_768.get(cm).unwrap_or(&0.0)) + alpha_moe * (*moe_sv.moe_delta.get(cm).unwrap_or(&0.0));
+        if let Some(s) = state.ws_hs2.get_mut(cm) {
+            *s = (*state.ws_hs1.get(cm).unwrap_or(&0.0))
+                + alpha_moe * (*state.ws_moe_delta.get(cm).unwrap_or(&0.0));
         }
         cm += 1;
     }
 
-    let head_logits = |vec_in: &Vec<f32>, k_cols: usize| -> Vec<f32> {
-        if rayon::current_thread_index().is_none() {
-            (0..spec.vocab)
-                .into_par_iter()
-                .map(|vi| {
-                    let row_off = spec.lm_head_off + vi * d;
-                    let mut acc = *params.get(spec.lm_bias_off + vi).unwrap_or(&0.0);
-                    let mut c: usize = 0;
-                    while c + 4 <= k_cols {
-                        acc += (*params.get(row_off + c).unwrap_or(&0.0)) * (*vec_in.get(c).unwrap_or(&0.0))
-                            + (*params.get(row_off + c + 1).unwrap_or(&0.0)) * (*vec_in.get(c + 1).unwrap_or(&0.0))
-                            + (*params.get(row_off + c + 2).unwrap_or(&0.0)) * (*vec_in.get(c + 2).unwrap_or(&0.0))
-                            + (*params.get(row_off + c + 3).unwrap_or(&0.0)) * (*vec_in.get(c + 3).unwrap_or(&0.0));
-                        c += 4;
-                    }
-                    while c < k_cols {
-                        acc += (*params.get(row_off + c).unwrap_or(&0.0)) * (*vec_in.get(c).unwrap_or(&0.0));
-                        c += 1;
-                    }
-                    acc
-                })
-                .collect()
-        } else {
-            let mut out = v72_1_vec_f32(spec.vocab, 0.0);
-            let mut vi: usize = 0;
-            while vi < spec.vocab {
-                let row_off = spec.lm_head_off + vi * d;
-                let mut acc = *params.get(spec.lm_bias_off + vi).unwrap_or(&0.0);
-                let mut c: usize = 0;
-                while c + 4 <= k_cols {
-                    acc += (*params.get(row_off + c).unwrap_or(&0.0)) * (*vec_in.get(c).unwrap_or(&0.0))
-                        + (*params.get(row_off + c + 1).unwrap_or(&0.0)) * (*vec_in.get(c + 1).unwrap_or(&0.0))
-                        + (*params.get(row_off + c + 2).unwrap_or(&0.0)) * (*vec_in.get(c + 2).unwrap_or(&0.0))
-                        + (*params.get(row_off + c + 3).unwrap_or(&0.0)) * (*vec_in.get(c + 3).unwrap_or(&0.0));
-                    c += 4;
-                }
-                while c < k_cols {
-                    acc += (*params.get(row_off + c).unwrap_or(&0.0)) * (*vec_in.get(c).unwrap_or(&0.0));
-                    c += 1;
-                }
-                if let Some(s) = out.get_mut(vi) {
-                    *s = acc;
-                }
-                vi += 1;
-            }
-            out
-        }
+    let logits_s2_moe = if let Some((c_idx, top_c)) = clustered_opt {
+        v74_1_eval_clustered_lm_head_top_c(spec, params, c_idx, &state.ws_hs2, top_c)
+    } else {
+        let mut out_s2 = v72_1_vec_f32(spec.vocab, 0.0);
+        simd_avx2_fma_matvec_into(
+            params,
+            spec.lm_head_off,
+            &state.ws_hs2,
+            &mut out_s2,
+            spec.vocab,
+            d,
+            d,
+            Some((params.as_slice(), spec.lm_bias_off)),
+        );
+        out_s2
     };
 
-    let logits_s2_moe = head_logits(&h_s2, d);
     let (logits_s0, logits_s1) = if compute_all_3_shell_logits {
-        (head_logits(&h_s0_384, d0), head_logits(&h_s1_768, d))
+        let mut out_s0 = v72_1_vec_f32(spec.vocab, 0.0);
+        let mut out_s1 = v72_1_vec_f32(spec.vocab, 0.0);
+        simd_avx2_fma_matvec_into(
+            params,
+            spec.lm_head_off,
+            &state.ws_hs0,
+            &mut out_s0,
+            spec.vocab,
+            d0,
+            d,
+            Some((params.as_slice(), spec.lm_bias_off)),
+        );
+        let k_s1 = if gamma_shell1 == 0.0 { d0 } else { d };
+        simd_avx2_fma_matvec_into(
+            params,
+            spec.lm_head_off,
+            &state.ws_hs1,
+            &mut out_s1,
+            spec.vocab,
+            k_s1,
+            d,
+            Some((params.as_slice(), spec.lm_bias_off)),
+        );
+        (out_s0, out_s1)
     } else {
         (Vec::new(), Vec::new())
     };
 
     V74_1StepOut {
-        h_s0_384,
-        h_s1_768,
+        h_s0_384: if compute_all_3_shell_logits { state.ws_hs0.clone() } else { Vec::new() },
+        h_s1_768: if compute_all_3_shell_logits { state.ws_hs1.clone() } else { Vec::new() },
         logits_s0,
         logits_s1,
         logits_s2_moe,
-        top1_expert: *moe_sv.top1_idx.first().unwrap_or(&0),
-        top2_expert: *moe_sv.top2_idx.first().unwrap_or(&1),
+        top1_expert,
+        top2_expert,
     }
 }
 
@@ -1814,6 +2213,37 @@ pub struct V74_1Gen50mResult {
     pub top2_expert: usize,
 }
 
+struct V74_1VocabStaticProps {
+    has_square_bracket: Vec<bool>,
+    ascii_lower_pieces: Vec<Vec<u8>>,
+}
+
+static V74_1_VOCAB_STATIC_PROPS: OnceLock<V74_1VocabStaticProps> = OnceLock::new();
+
+fn v74_1_get_vocab_static_props() -> &'static V74_1VocabStaticProps {
+    V74_1_VOCAB_STATIC_PROPS.get_or_init(|| {
+        let bpe = crate::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::v72_1_get_bpe16k_tokenizer();
+        let vn = bpe.id_to_bytes.len();
+        let mut has_br: Vec<bool> = Vec::with_capacity(vn);
+        let mut low_p: Vec<Vec<u8>> = Vec::with_capacity(vn);
+        let mut i: usize = 0;
+        while i < vn {
+            if let Some(p) = bpe.id_to_bytes.get(i) {
+                has_br.push(p.iter().any(|b| *b == 91_u8 || *b == 93_u8));
+                low_p.push(p.iter().map(|b| b.to_ascii_lowercase()).collect());
+            } else {
+                has_br.push(false);
+                low_p.push(Vec::new());
+            }
+            i += 1;
+        }
+        V74_1VocabStaticProps {
+            has_square_bracket: has_br,
+            ascii_lower_pieces: low_p,
+        }
+    })
+}
+
 pub fn v74_1_generate_with_50m_kv(
     prompt_tokens: &Vec<u16>,
     max_steps: usize,
@@ -1829,6 +2259,7 @@ pub fn v74_1_generate_with_50m_kv(
     let guard = STAGE_B_50M_MODEL_CACHE.read().ok()?;
     let ckpt = guard.as_ref()?;
     let bpe = crate::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::v72_1_get_bpe16k_tokenizer();
+    let v_props = v74_1_get_vocab_static_props();
     let mut kv = V74_1KvInferenceState::new(&ckpt.spec);
 
     let mut cur_out: V74_1StepOut = if prompt_tokens.is_empty() {
@@ -1870,15 +2301,20 @@ pub fn v74_1_generate_with_50m_kv(
     let mut forbidden_tok_mask: Vec<bool> = Vec::new();
     let fw_low_opt = forbidden_word_opt.map(|w| w.to_ascii_lowercase());
     if let Some(ref fw_low) = fw_low_opt {
-        let vn = bpe.id_to_bytes.len();
+        let fw_b = fw_low.as_bytes();
+        let vn = v_props.ascii_lower_pieces.len();
         forbidden_tok_mask.reserve(vn);
         let mut ti: usize = 0;
         while ti < vn {
-            let hit = bpe
-                .id_to_bytes
-                .get(ti)
-                .map(|p| String::from_utf8_lossy(p).to_ascii_lowercase().contains(fw_low))
-                .unwrap_or(false);
+            let hit = if fw_b.is_empty() {
+                false
+            } else {
+                v_props
+                    .ascii_lower_pieces
+                    .get(ti)
+                    .map(|p| p.windows(fw_b.len()).any(|w| w == fw_b))
+                    .unwrap_or(false)
+            };
             forbidden_tok_mask.push(hit);
             ti += 1;
         }
@@ -1894,6 +2330,7 @@ pub fn v74_1_generate_with_50m_kv(
     let mut new_tokens: Vec<u16> = Vec::new();
     let mut sum_e0: f64 = 0.0;
     let mut sum_e1: f64 = 0.0;
+    let mut cnt_e01: usize = 0;
     let mut sum_e2: f64 = 0.0;
     let mut sum_p2: f64 = 0.0;
     let mut last_e1: usize = cur_out.top1_expert;
@@ -1902,25 +2339,29 @@ pub fn v74_1_generate_with_50m_kv(
     let mut consec_same: usize = 0;
     let top_k: usize = 40;
     let tok_eos: usize = crate::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::TOK_EOS as usize;
+    let mut scratch_seam: Vec<u8> = Vec::with_capacity(64);
 
     let mut step: usize = 0;
     while step < max_steps {
         last_e1 = cur_out.top1_expert;
         last_e2 = cur_out.top2_expert;
-        let (e0_raw, _, _) =
-            crate::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::v72_1_shannon_entropy_and_top8(
-                &cur_out.logits_s0,
-            );
-        let (e1_raw, _, _) =
-            crate::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::v72_1_shannon_entropy_and_top8(
-                &cur_out.logits_s1,
-            );
+        if !cur_out.logits_s0.is_empty() && !cur_out.logits_s1.is_empty() {
+            let (e0_raw, _, _) =
+                crate::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::v72_1_shannon_entropy_and_top8(
+                    &cur_out.logits_s0,
+                );
+            let (e1_raw, _, _) =
+                crate::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::v72_1_shannon_entropy_and_top8(
+                    &cur_out.logits_s1,
+                );
+            sum_e0 += e0_raw;
+            sum_e1 += e1_raw;
+            cnt_e01 += 1;
+        }
         let (e2_raw, _, mp2) =
             crate::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::v72_1_shannon_entropy_and_top8(
                 &cur_out.logits_s2_moe,
             );
-        sum_e0 += e0_raw;
-        sum_e1 += e1_raw;
         sum_e2 += e2_raw;
         sum_p2 += mp2;
 
@@ -1989,19 +2430,24 @@ pub fn v74_1_generate_with_50m_kv(
                 tid += 1;
             }
         } else {
-            let decoded_len = if fw_low_opt.is_some() {
-                crate::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::v72_1_bpe16k_decode(&new_tokens).len()
+            let decoded_low_opt: Option<String> = if fw_low_opt.is_some() {
+                Some(
+                    crate::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::v72_1_bpe16k_decode(
+                        &new_tokens,
+                    )
+                    .to_ascii_lowercase(),
+                )
             } else {
-                0
+                None
             };
+            let decoded_len = decoded_low_opt.as_ref().map(|s| s.len()).unwrap_or(0);
             let need_min_len = fw_low_opt.is_some() && decoded_len < 48;
-            let cur_tail_low: String = if fw_low_opt.is_some() {
-                let dec = crate::v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::v72_1_bpe16k_decode(&new_tokens)
-                    .to_ascii_lowercase();
-                let skip_n = dec.chars().count().saturating_sub(24);
-                dec.chars().skip(skip_n).collect()
+            let cur_tail_bytes: Vec<u8> = if let Some(ref dec) = decoded_low_opt {
+                let db = dec.as_bytes();
+                let skip_n = db.len().saturating_sub(24);
+                db.iter().skip(skip_n).copied().collect()
             } else {
-                String::new()
+                Vec::new()
             };
 
             let mut tid: usize = 0;
@@ -2014,19 +2460,20 @@ pub fn v74_1_generate_with_50m_kv(
                     if let Some(lg) = logits.get_mut(tid) {
                         *lg = f32::NEG_INFINITY;
                     }
-                } else if let Some(piece) = bpe.id_to_bytes.get(tid) {
-                    let mask_bracket =
-                        wants_zero_bracket && piece.iter().any(|b| *b == 91_u8 || *b == 93_u8);
+                } else {
+                    let mask_bracket = wants_zero_bracket
+                        && (*v_props.has_square_bracket.get(tid).unwrap_or(&false));
                     let mut mask_forb = *forbidden_tok_mask.get(tid).unwrap_or(&false);
-                    if !mask_forb {
-                        if let Some(ref fw_low) = fw_low_opt {
-                            if !cur_tail_low.is_empty() {
-                                let combined = format!(
-                                    "{}{}",
-                                    cur_tail_low,
-                                    String::from_utf8_lossy(piece).to_ascii_lowercase()
-                                );
-                                if combined.contains(fw_low) {
+                    if !mask_forb && !cur_tail_bytes.is_empty() {
+                        if let (Some(ref fw_low), Some(p_low)) =
+                            (&fw_low_opt, v_props.ascii_lower_pieces.get(tid))
+                        {
+                            let fw_b = fw_low.as_bytes();
+                            if !fw_b.is_empty() && !p_low.is_empty() {
+                                scratch_seam.clear();
+                                scratch_seam.extend_from_slice(&cur_tail_bytes);
+                                scratch_seam.extend_from_slice(p_low);
+                                if scratch_seam.windows(fw_b.len()).any(|w| w == fw_b) {
                                     mask_forb = true;
                                 }
                             }
@@ -2169,6 +2616,7 @@ pub fn v74_1_generate_with_50m_kv(
 
         step += 1;
         if step < max_steps {
+            // Wave D: Intermediate decode steps compute ONLY Shell-2 MoE logits (~3x lm_head FLOP reduction!)
             cur_out = v74_1_step_single_token_kv_ex(
                 &ckpt.spec,
                 &ckpt.params,
@@ -2176,22 +2624,139 @@ pub fn v74_1_generate_with_50m_kv(
                 next_tok,
                 ckpt.gamma_shell1,
                 ckpt.alpha_moe,
-                true,
+                false,
                 true,
             );
         }
     }
 
-    let denom = new_tokens.len().max(1) as f64;
+    let denom_s2 = new_tokens.len().max(1) as f64;
+    let denom_s01 = cnt_e01.max(1) as f64;
     Some(V74_1Gen50mResult {
         new_tokens,
-        mean_ent0: sum_e0 / denom,
-        mean_ent1: sum_e1 / denom,
-        mean_ent2: sum_e2 / denom,
-        mean_top1_prob: sum_p2 / denom,
+        mean_ent0: sum_e0 / denom_s01,
+        mean_ent1: sum_e1 / denom_s01,
+        mean_ent2: sum_e2 / denom_s2,
+        mean_top1_prob: sum_p2 / denom_s2,
         top1_expert: last_e1,
         top2_expert: last_e2,
     })
+}
+
+/// Forward-only RTX 3050 Tensor Core 3-shell masked cross-entropy evaluator (`0` backward GEMMs).
+pub fn v74_1_gpu_forward_3shell_ce_batch(
+    spec: &V74_1ModelSpec,
+    host_params_opt: Option<&Vec<f32>>,
+    tok_ids: &Vec<u32>,
+    targets: &Vec<u32>,
+    mask: &Vec<f32>,
+    batch_b: usize,
+    seq_t: usize,
+    gamma_shell1: f32,
+    alpha_moe: f32,
+) -> Result<(f64, f64, f64), String> {
+    let m = batch_b * seq_t;
+    let d = spec.d_model;
+    let d0 = spec.d_shell0;
+    let d1 = d - d0;
+    let d_ff = spec.d_ff;
+    let kv_dim = spec.kv_heads * spec.head_dim;
+    let v = spec.vocab;
+    let s_stride = m * d.max(d_ff).max(512);
+
+    if let Some(hp) = host_params_opt {
+        stage_b_cuda_upload_params(hp)?;
+    }
+    stage_b_cuda_stage_step_inputs(tok_ids, targets, mask, m)?;
+    stage_b_cuda_embed_fwd_staged(spec.tok_emb_off, 0, m, d, v)?;
+    stage_b_cuda_memcpy_dtod(200, 0, 0, 0, m * d)?;
+
+    for lp in spec.layers.iter() {
+        let base = lp.layer_idx * 12 * s_stride;
+        let x_in_off = base;
+        let norm1_off = base + s_stride;
+        let s2_off = base + 2 * s_stride;
+        let s3_off = base + 3 * s_stride;
+        let s4_off = base + 4 * s_stride;
+        let s5_off = base + 5 * s_stride;
+        let x_mid_off = base + 6 * s_stride;
+        let norm2_off = base + 7 * s_stride;
+        let gate_off = base + 8 * s_stride;
+        let up_off = base + 9 * s_stride;
+        let swi_off = base + 10 * s_stride;
+        let irms1_off = base + 11 * s_stride;
+        let irms2_off = irms1_off + m;
+        let lse_off = irms1_off + 2 * m;
+        let next_x_off = (lp.layer_idx + 1) * 12 * s_stride;
+
+        stage_b_cuda_rmsnorm_fwd(200, x_in_off, lp.rms1_off, 200, norm1_off, 200, irms1_off, m, d, d, 0, 1.0)?;
+        if lp.is_mamba {
+            stage_b_cuda_gemm_nt(200, norm1_off, lp.w_q_or_in, None, 200, s2_off, m, d, d, d, d, d, 1.0, 0.0)?;
+            stage_b_cuda_gemm_nt(200, norm1_off, lp.w_k_or_dt, None, 1, 0, m, d, d, d, d, d, 1.0, 0.0)?;
+            stage_b_cuda_mamba3_fwd(200, s2_off, 1, 0, lp.b_decay_off, 200, s3_off, 200, s4_off, batch_b, seq_t, d)?;
+            stage_b_cuda_memcpy_dtod(200, x_mid_off, 200, x_in_off, m * d)?;
+            stage_b_cuda_gemm_nt(200, s4_off, lp.w_o_or_out, None, 200, x_mid_off, m, d, d, d, d, d, 1.0, 1.0)?;
+        } else {
+            stage_b_cuda_gemm_nt(200, norm1_off, lp.w_q_or_in, None, 200, s2_off, m, d, d, d, d, d, 1.0, 0.0)?;
+            stage_b_cuda_gemm_nt(200, norm1_off, lp.w_k_or_dt, None, 200, s3_off, m, kv_dim, d, d, d, kv_dim, 1.0, 0.0)?;
+            stage_b_cuda_gemm_nt(200, norm1_off, lp.w_v_off, None, 200, s4_off, m, kv_dim, d, d, d, kv_dim, 1.0, 0.0)?;
+            stage_b_cuda_rope_inplace(200, s2_off, m, seq_t, spec.q_heads, spec.head_dim, 1.0)?;
+            stage_b_cuda_rope_inplace(200, s3_off, m, seq_t, spec.kv_heads, spec.head_dim, 1.0)?;
+            stage_b_cuda_causal_gqa_fwd(
+                200, s2_off, 200, s3_off, 200, s4_off, 200, s5_off, 200, lse_off,
+                batch_b, seq_t, spec.q_heads, spec.kv_heads, spec.head_dim,
+            )?;
+            stage_b_cuda_memcpy_dtod(200, x_mid_off, 200, x_in_off, m * d)?;
+            stage_b_cuda_gemm_nt(200, s5_off, lp.w_o_or_out, None, 200, x_mid_off, m, d, d, d, d, d, 1.0, 1.0)?;
+        }
+        stage_b_cuda_rmsnorm_fwd(200, x_mid_off, lp.rms2_off, 200, norm2_off, 200, irms2_off, m, d, d, 0, 1.0)?;
+        stage_b_cuda_gemm_nt(200, norm2_off, lp.w_gate_off, None, 200, gate_off, m, d_ff, d, d, d, d_ff, 1.0, 0.0)?;
+        stage_b_cuda_gemm_nt(200, norm2_off, lp.w_up_off, None, 200, up_off, m, d_ff, d, d, d, d_ff, 1.0, 0.0)?;
+        stage_b_cuda_swiglu_fwd_ex(200, gate_off, 200, up_off, 200, swi_off, m * d_ff)?;
+        stage_b_cuda_memcpy_dtod(200, next_x_off, 200, x_mid_off, m * d)?;
+        stage_b_cuda_gemm_nt(200, swi_off, lp.w_down_off, None, 200, next_x_off, m, d, d_ff, d_ff, d_ff, d, 1.0, 1.0)?;
+    }
+
+    let tail_base = spec.num_layers * 12 * s_stride;
+    let tail_x_off = tail_base;
+    let tail_hs0_off = tail_base + s_stride;
+    let tail_hs1_off = tail_base + 2 * s_stride;
+    let tail_irms0_off = tail_base + 3 * s_stride;
+    let tail_irms1_off = tail_irms0_off + m;
+    let tail_hs2_off = tail_base + 4 * s_stride;
+    let tail_y1_off = tail_base + 5 * s_stride;
+    let tail_y2_off = tail_base + 6 * s_stride;
+    let tail_moe_meta_off = tail_base + 7 * s_stride;
+
+    stage_b_cuda_rmsnorm_fwd(200, tail_x_off, spec.rms_final_s0_off, 200, tail_hs0_off, 200, tail_irms0_off, m, d0, d, 0, 1.0)?;
+    stage_b_cuda_rmsnorm_fwd(200, tail_x_off, spec.rms_final_s1_off, 1, 0, 200, tail_irms1_off, m, d1, d, d0, gamma_shell1)?;
+    stage_b_cuda_concat_s0_d1(200, tail_hs0_off, 1, 0, 200, tail_hs1_off, m, d0, d)?;
+    let experts_base_off = spec.experts.first().map(|e| e.w_gate_off).unwrap_or(spec.lm_head_off);
+    stage_b_cuda_moe_top2_fwd_async(
+        200, tail_hs1_off, spec.w_router_off, spec.b_router_off, experts_base_off,
+        200, tail_hs2_off, 200, tail_y1_off, 200, tail_y2_off, 200, tail_moe_meta_off,
+        m, d, spec.moe_experts, spec.moe_exp_dim, alpha_moe,
+    )?;
+
+    let mut active_denom: f64 = 0.0;
+    for mv in mask.iter() {
+        if *mv != 0.0 {
+            active_denom += (*mv as f64).abs();
+        }
+    }
+    let denom = active_denom.max(1.0);
+
+    stage_b_cuda_gemm_nt(200, tail_hs0_off, spec.lm_head_off, Some(spec.lm_bias_off), 100, 0, m, v, d0, d0, d, v, 1.0, 0.0)?;
+    stage_b_cuda_masked_ce_fwd_bwd_staged_slot(100, 101, m, v, 0.0, 0.0, 0)?;
+
+    stage_b_cuda_gemm_nt(200, tail_hs1_off, spec.lm_head_off, Some(spec.lm_bias_off), 100, 0, m, v, d, d, d, v, 1.0, 0.0)?;
+    stage_b_cuda_masked_ce_fwd_bwd_staged_slot(100, 101, m, v, 0.0, 0.0, 1)?;
+
+    stage_b_cuda_gemm_nt(200, tail_hs2_off, spec.lm_head_off, Some(spec.lm_bias_off), 100, 0, m, v, d, d, d, v, 1.0, 0.0)?;
+    stage_b_cuda_masked_ce_fwd_bwd_staged_slot(100, 101, m, v, 0.0, 0.0, 2)?;
+
+    let (sum0, sum1, sum2, _) = stage_b_cuda_collect_step_metrics(spec.moe_experts)?;
+    Ok((sum0 / denom, sum1 / denom, sum2 / denom))
 }
 
 pub fn v74_1_run_stage_b_cli_orchestrator(args: &Vec<String>) -> Result<(), String> {

@@ -2773,6 +2773,141 @@ fn v74_2_cosine_lr(step: usize, warmup: usize, total: usize, max_lr: f32, min_lr
     min_lr + (max_lr - min_lr) * cos_v
 }
 
+/// Cycle-walking 4-round balanced Feistel bijection over `0..n_chunks` (`O(1)` memory, exact 1:1 permutation per epoch).
+pub fn v74_2_feistel_permute_index(idx: usize, n_chunks: usize, epoch_seed: u64) -> usize {
+    if n_chunks <= 1 {
+        return 0;
+    }
+    let mut bits: u32 = 2;
+    while (1usize << bits) < n_chunks && bits < 30 {
+        bits += 2;
+    }
+    let half = bits / 2;
+    let half_mask = (1u64 << half) - 1;
+    let mut cur = (idx % n_chunks) as u64;
+    loop {
+        let mut l = (cur >> half) & half_mask;
+        let mut r = cur & half_mask;
+        let mut rnd: u64 = 0;
+        while rnd < 4 {
+            let mut h = r
+                .wrapping_add(epoch_seed)
+                .wrapping_add(rnd.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+            h = (h ^ (h >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            h = (h ^ (h >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            let f = (h ^ (h >> 31)) & half_mask;
+            let next_l = r;
+            let next_r = l ^ f;
+            l = next_l;
+            r = next_r;
+            rnd += 1;
+        }
+        cur = (l << half) | r;
+        if (cur as usize) < n_chunks {
+            return cur as usize;
+        }
+    }
+}
+
+/// Forward-only RTX 3050 Tensor Core 3-shell masked cross-entropy over held-out SFT validation samples.
+fn v74_2_eval_sft_holdout_ce(
+    spec: &V74_1ModelSpec,
+    holdout_samples: &Vec<&V74_2MaskedSftSample>,
+    gamma_s1: f32,
+    alpha_moe: f32,
+) -> Result<(f64, f64, f64), String> {
+    if holdout_samples.is_empty() {
+        return Ok((0.0, 0.0, 0.0));
+    }
+    let b_val: usize = 16;
+    let t_val: usize = 256;
+    let m_val = b_val * t_val;
+    let mut v_toks: Vec<u32> = Vec::with_capacity(m_val);
+    let mut v_tgts: Vec<u32> = Vec::with_capacity(m_val);
+    let mut v_mask: Vec<f32> = Vec::with_capacity(m_val);
+    let mut bi: usize = 0;
+    while bi < b_val {
+        let samp = *holdout_samples.get(bi % holdout_samples.len()).unwrap();
+        let mut pos: usize = 0;
+        while pos < t_val {
+            if pos < samp.tok_ids.len() {
+                v_toks.push(*samp.tok_ids.get(pos).unwrap_or(&TOK_PAD) as u32);
+                v_tgts.push(*samp.targets.get(pos).unwrap_or(&TOK_PAD) as u32);
+                v_mask.push(*samp.step_mask.get(pos).unwrap_or(&0.0));
+            } else {
+                v_toks.push(TOK_PAD as u32);
+                v_tgts.push(TOK_PAD as u32);
+                v_mask.push(0.0_f32);
+            }
+            pos += 1;
+        }
+        bi += 1;
+    }
+    crate::v74_1_stage_b_cuda_gemm_and_avf_rlvr::v74_1_gpu_forward_3shell_ce_batch(
+        spec, None, &v_toks, &v_tgts, &v_mask, b_val, t_val, gamma_s1, alpha_moe,
+    )
+}
+
+/// Temperature-scaled `KL(stop_grad(p_s2) || p_s1)` loss & analytical `d_logits_s1` for Stage C `Delta-Shell 1` self-distillation.
+pub fn v74_2_kl_self_distill_s2_to_s1(
+    logits_s2: &Vec<f32>,
+    logits_s1: &Vec<f32>,
+    dlogits_s1_out: &mut Vec<f32>,
+    vocab: usize,
+    m: usize,
+    temp_kd: f32,
+    weight_kd: f32,
+) -> f64 {
+    let t = temp_kd.max(0.1_f32);
+    let inv_t = 1.0_f32 / t;
+    let grad_scale = weight_kd * t / (m.max(1) as f32);
+    let mut kl_sum: f64 = 0.0;
+    let mut row: usize = 0;
+    while row < m {
+        let base = row * vocab;
+        let mut m2: f32 = f32::NEG_INFINITY;
+        let mut m1: f32 = f32::NEG_INFINITY;
+        let mut vi: usize = 0;
+        while vi < vocab {
+            let v2 = (*logits_s2.get(base + vi).unwrap_or(&0.0)) * inv_t;
+            let v1 = (*logits_s1.get(base + vi).unwrap_or(&0.0)) * inv_t;
+            if v2 > m2 {
+                m2 = v2;
+            }
+            if v1 > m1 {
+                m1 = v1;
+            }
+            vi += 1;
+        }
+        let mut z2: f64 = 0.0;
+        let mut z1: f64 = 0.0;
+        let mut vj: usize = 0;
+        while vj < vocab {
+            z2 += (((*logits_s2.get(base + vj).unwrap_or(&0.0)) * inv_t - m2) as f64).exp();
+            z1 += (((*logits_s1.get(base + vj).unwrap_or(&0.0)) * inv_t - m1) as f64).exp();
+            vj += 1;
+        }
+        let lz2 = (m2 as f64) + z2.max(1e-30).ln();
+        let lz1 = (m1 as f64) + z1.max(1e-30).ln();
+        let mut vk: usize = 0;
+        while vk < vocab {
+            let l2 = ((*logits_s2.get(base + vk).unwrap_or(&0.0)) * inv_t) as f64 - lz2;
+            let l1 = ((*logits_s1.get(base + vk).unwrap_or(&0.0)) * inv_t) as f64 - lz1;
+            let p2 = l2.exp();
+            let p1 = l1.exp();
+            if p2 > 1e-12 {
+                kl_sum += p2 * (l2 - l1);
+            }
+            if let Some(ds) = dlogits_s1_out.get_mut(base + vk) {
+                *ds += ((p1 - p2) as f32) * grad_scale;
+            }
+            vk += 1;
+        }
+        row += 1;
+    }
+    (kl_sum * ((t * t) as f64)) / (m.max(1) as f64)
+}
+
 struct V74_2RlvrTask {
     prompt_turns: Vec<V72_2ChatTurn>,
     wants_l0: bool,
@@ -3209,6 +3344,7 @@ pub fn v74_2_run_stage_b_cli(args: &Vec<String>) -> Result<(), String> {
             let mut tgt_batch: Vec<u32> = Vec::with_capacity(step_m);
             let ones_mask = v72_1_vec_f32(step_m, 1.0_f32);
             let n_avail = pretrain_tokens.len().saturating_sub(seq_t + 2).max(1);
+            let n_chunks = (n_avail / seq_t.max(1)).max(1);
             let t_pre = Instant::now();
             let mut step = start_step;
             let mut uploaded_once = false;
@@ -3218,8 +3354,16 @@ pub fn v74_2_run_stage_b_cli(args: &Vec<String>) -> Result<(), String> {
                 tgt_batch.clear();
                 let mut bi: usize = 0;
                 while bi < batch_b {
-                    // Strided deterministic stream coverage across all 25M+ tokens
-                    let stream_off = ((step * batch_b + bi) * seq_t) % n_avail;
+                    // Bijective per-epoch Feistel permutation across all corpus chunks (0 collisions, 0 stride correlation)
+                    let raw_slot = step * batch_b + bi;
+                    let epoch_idx = raw_slot / n_chunks;
+                    let slot_in_epoch = raw_slot % n_chunks;
+                    let perm_chunk = v74_2_feistel_permute_index(
+                        slot_in_epoch,
+                        n_chunks,
+                        (epoch_idx as u64).wrapping_add(0x7450_E90C),
+                    );
+                    let stream_off = (perm_chunk * seq_t) % n_avail;
                     let mut ti: usize = 0;
                     while ti < seq_t {
                         let tk = *pretrain_tokens.get(stream_off + ti).unwrap_or(&0) as u32;
@@ -3540,17 +3684,26 @@ pub fn v74_2_run_stage_b_cli(args: &Vec<String>) -> Result<(), String> {
     //          Short bucket (B=16, T=256) + Long 8-Turn bucket (B=6, T=640 <= 4,096)
     // =========================================================================
     let mut short_sft: Vec<&V74_2MaskedSftSample> = Vec::new();
+    let mut short_sft_val: Vec<&V74_2MaskedSftSample> = Vec::new();
     let mut long_sft: Vec<&V74_2MaskedSftSample> = Vec::new();
+    let enable_sft_val_split = sft_samples.len() >= 40;
+    let mut short_seen: usize = 0;
     for s in sft_samples.iter() {
         if s.tok_ids.len() <= 256 {
-            short_sft.push(s);
+            if enable_sft_val_split && (short_seen % 20 == 19) {
+                short_sft_val.push(s);
+            } else {
+                short_sft.push(s);
+            }
+            short_seen += 1;
         } else if s.tok_ids.len() <= 640 {
             long_sft.push(s);
         }
     }
     println!(
-        "STAGE_B_SFT_BUCKETS: short_le256={} long_257_640={}",
+        "STAGE_B_SFT_BUCKETS: short_train_le256={} short_val_holdout={} long_257_640={}",
         short_sft.len(),
+        short_sft_val.len(),
         long_sft.len()
     );
 
@@ -3701,6 +3854,16 @@ pub fn v74_2_run_stage_b_cli(args: &Vec<String>) -> Result<(), String> {
             }
 
             if s_step % 160 == 0 || s_step == sft_steps {
+                if !short_sft_val.is_empty() {
+                    if let Ok((v0, v1, v2)) =
+                        v74_2_eval_sft_holdout_ce(&spec, &short_sft_val, gamma_s1, alpha_moe)
+                    {
+                        println!(
+                            "SFT_HOLDOUT_VAL_CE (step={}): s0={:.4} s1={:.4} s2={:.4}",
+                            s_step, v0, v1, v2
+                        );
+                    }
+                }
                 v74_1_sync_gpu_params_to_host(&mut params)?;
                 let (cal_g, cal_a) = v74_2_calibrate_shell_scales_on_pretrain_val(
                     &spec,
@@ -3815,37 +3978,37 @@ pub fn v74_2_run_stage_b_cli(args: &Vec<String>) -> Result<(), String> {
         let sample_group = |tsk: &V74_2RlvrTask, seed_base: u64| -> (Vec<u16>, Vec<(Vec<u16>, String)>) {
             let (mut p_toks, _) = v72_2_build_masked_chatml_sequence(&tsk.prompt_turns);
             p_toks.push(TOK_ASSISTANT);
-            let mut rollouts: Vec<(Vec<u16>, String)> = Vec::with_capacity(group_g);
-            let mut gi: usize = 0;
-            while gi < group_g {
-                let temp_g = if gi == 0 { 0.0_f32 } else { 0.60_f32 };
-                let g_out = crate::v74_1_stage_b_cuda_gemm_and_avf_rlvr::v74_1_generate_with_50m_kv(
-                    &p_toks,
-                    112,
-                    temp_g,
-                    false,
-                    tsk.wants_l0,
-                    None,
-                    seed_base.wrapping_add((gi as u64) * 0x9E37_79B9),
-                );
-                let mut gen_t = g_out.map(|o| o.new_tokens).unwrap_or_default();
-                let txt = v72_1_bpe16k_decode(&gen_t);
-                gen_t.push(TOK_EOS);
-                let code = v74_2_strip_rust_fences(&txt);
-                let harness = format!(
-                    "{}\n#\x5btest\x5d\nfn avf_rlvr_check() {{\n    {}\n}}\n",
-                    code, tsk.test_asserts
-                );
-                rollouts.push((gen_t, harness));
-                gi += 1;
-            }
+            let rollouts: Vec<(Vec<u16>, String)> = (0..group_g)
+                .into_par_iter()
+                .map(|gi| {
+                    let temp_g = if gi == 0 { 0.0_f32 } else { 0.60_f32 };
+                    let g_out = crate::v74_1_stage_b_cuda_gemm_and_avf_rlvr::v74_1_generate_with_50m_kv(
+                        &p_toks,
+                        112,
+                        temp_g,
+                        false,
+                        tsk.wants_l0,
+                        None,
+                        seed_base.wrapping_add((gi as u64) * 0x9E37_79B9),
+                    );
+                    let mut gen_t = g_out.map(|o| o.new_tokens).unwrap_or_default();
+                    let txt = v72_1_bpe16k_decode(&gen_t);
+                    gen_t.push(TOK_EOS);
+                    let code = v74_2_strip_rust_fences(&txt);
+                    let harness = format!(
+                        "{}\n#\x5btest\x5d\nfn avf_rlvr_check() {{\n    {}\n}}\n",
+                        code, tsk.test_asserts
+                    );
+                    (gen_t, harness)
+                })
+                .collect();
             (p_toks, rollouts)
         };
 
         let seed_a = v72_1_splitmix64(&mut rlvr_rng);
         let seed_b = v72_1_splitmix64(&mut rlvr_rng);
-        let (ptoks_a, rolls_a) = sample_group(task_a, seed_a);
-        let (ptoks_b, rolls_b) = sample_group(task_b, seed_b);
+        let ((ptoks_a, rolls_a), (ptoks_b, rolls_b)) =
+            rayon::join(|| sample_group(task_a, seed_a), || sample_group(task_b, seed_b));
 
         let cands_p10: Vec<String> = rolls_a.iter().map(|(_, h)| h.clone()).collect();
         let cands_p8: Vec<String> = rolls_b.iter().map(|(_, h)| h.clone()).collect();

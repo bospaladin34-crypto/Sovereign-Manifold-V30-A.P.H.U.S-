@@ -1,12 +1,12 @@
 {
     "schema":  "ACT_OMEGA_V73_FETCH_LIST_AND_NEGATIVE_TEST_AUDIT_V1",
     "version":  "v74.1.0",
-    "generated_at_utc":  "2026-12-02T22:04:12Z",
+    "generated_at_utc":  "2026-12-02T23:27:28Z",
     "author":  "Donevin Frownfelter (@bospaladin34-crypto)",
     "disposition":  "v73.2.5 Certified FULL ALL CLEAR -\u003e v74.0.0 Stage A -\u003e v74.1.0 Stage B (SH-XI-v7400-50M 51,356,432-Param CUDA + Dual-AVF GRPO RLVR; Organic Gate 5 MEASURED ifeval_lite_64_passed=58 + gauntlet_8turn_passed=8 + unseen_stage_b_holdouts_passed_of_5=5 + Monotonic 3-Shell 2.842434 -\u003e 2.842246 -\u003e 2.831791 BPB; 1,060/1,060 Lean 4 QED)",
     "sh_xi_turn_counter_receipt_parity":  {
-                                              "final_global_turn_seq":  7194,
-                                              "ledger_sha256":  "1e02ae7018677c22a7155c3e4bc4bc1c84ff027e401154f3ed80604ec750c918",
+                                              "final_global_turn_seq":  7198,
+                                              "ledger_sha256":  "f0d9f09aeeedcedab9974de1fc39b6c7eb345ce1b5ec1505a6beb9ed21dcb277",
                                               "ledger_c_e_sha256_match":  true
                                           },
     "cloudflare_edge_worker_deployment_receipt_present":  true,
@@ -35,9 +35,9 @@
                                                           },
                                                           {
                                                               "path":  "01_l0_rust/tests/muse_v73_remediation_tests.rs",
-                                                              "lines":  2824,
-                                                              "bytes":  131451,
-                                                              "sha256":  "f93dfadda7ff1cce67ea7842986e8cbb23d556db7736a2a7e7d4b3cab8c8592c",
+                                                              "lines":  2831,
+                                                              "bytes":  131926,
+                                                              "sha256":  "d1c098835aadc27d725f0436e8cfe27991e732526f9d435d3dacdeba264e9bbf",
                                                               "run_command":  "cargo test --manifest-path 01_l0_rust\\Cargo.toml --release --target-dir target_stage --test muse_v73_remediation_tests",
                                                               "exit_code":  0,
                                                               "summary":  "Rust integration \u0026 negative tests covering R1-R8, sh_xi pretrainer live \u0026cand_model, MoE footing, telemetry ingest, 11 handler groups, Timing-Allow-Origin, real .e8z PoC on acquire+release, live AXML version_code, D1 11-table parsing, monotonic SH-XI turn counter, and C:/E: invariance."
@@ -148,7 +148,7 @@
                                                               "sha256":  "2eb2b8735bcfbf29b3764d4d6f52927b2dc8253143bdadcd4f9eb0019c96c1c2",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Verify-ShXiTurnCountersReceipt.ps1 -AuditOnly",
                                                               "exit_code":  0,
-                                                              "summary":  "Read-only verification of C:==E: sh_xi_session_turn_counters.json SHA-256 (1e02ae701867...) and global_turn_seq=7194 parity with v73_2_4_sh_xi_turn_counter_receipt.json."
+                                                              "summary":  "Read-only verification of C:==E: sh_xi_session_turn_counters.json SHA-256 (f0d9f09aeeed...) and global_turn_seq=7198 parity with v73_2_4_sh_xi_turn_counter_receipt.json."
                                                           },
                                                           {
                                                               "path":  "tests/e2e/test_m3_gatekeeper_negative.ps1",
@@ -699,7 +699,7 @@
                                                                                 "git_blob_sha1":  "b6d56a3ca914de55da24900d21469aeae6aa08ae",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-02T21:29:19Z",
+                                                                                "last_write_utc":  "2026-12-02T23:18:05Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Tool 339 (v71_2_sovereign_harmonic_week2_chinchilla_16k_bpe_leech.rs:2955) overwrites elapsed_ms and wireless_p8_rtt_ms on execution."
                                                                             },
@@ -871,11 +871,11 @@
                                                                             {
                                                                                 "name":  "v73_2_4_sh_xi_turn_counter_receipt.json",
                                                                                 "bytes":  11850,
-                                                                                "sha256":  "662df0ac1e04dc08e08480dba65b0f23359e0134252c930634fdf03481f7a106",
-                                                                                "git_blob_sha1":  "ec22d2df340aaddeb96e86149c6a474798b59509",
+                                                                                "sha256":  "4be5201147fd8154bd04272e6a70ddfa55b37129079745aaba8924d3a578fc74",
+                                                                                "git_blob_sha1":  "9cef718b7d491973f9516455e9cb5bee1ed03c22",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-02T22:04:03Z",
+                                                                                "last_write_utc":  "2026-12-02T23:27:22Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Verify-ShXiTurnCountersReceipt.ps1 updates ledger_sha256, final_global_turn_seq, session_count, and generated_at_utc LAST after all /converse \u0026 /v1/chat/completions suites."
                                                                             },
@@ -1068,12 +1068,12 @@
                                                                             },
                                                                             {
                                                                                 "name":  "v74_4_chain442_master_certification_receipt.json",
-                                                                                "bytes":  717,
-                                                                                "sha256":  "3dc2e92efbc5a162a82973f66684563fb47a022417d3d671df738aa141602ffb",
-                                                                                "git_blob_sha1":  "ec3da713715ef2d27b3f5d0cf84bc1f3a31bf2fe",
+                                                                                "bytes":  716,
+                                                                                "sha256":  "5d926437142703f620125673aea0178f7e636f9fd20a1b9c869d949d884ae1ba",
+                                                                                "git_blob_sha1":  "da5e5d2089e7e0b6294bd6113a4de35b3c33f371",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-02T22:03:56Z",
+                                                                                "last_write_utc":  "2026-12-02T23:24:06Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Tool 442 (/api/v1/chain442/master_certification) records live CHAIN 442 verification latency, 6-pool GOPS, bus sequence, and E: writeback SHA-256."
                                                                             },
@@ -1735,7 +1735,7 @@
                                                                        "file":  "01_l0_rust/tests/muse_v73_remediation_tests.rs",
                                                                        "test_name":  "test_v73_2_4_m3_item10_persistent_monotonic_sh_xi_turn_counters",
                                                                        "exit_code":  0,
-                                                                       "observed":  "15 sequential turns cross #8 monotonically (M3 baseline turn_15 seq=649, v73.2.4 versionCode=77; current v73.2.5 live ledger final_global_turn_seq=7194, Pixel 8/10 versionCode=80) and persist across hot-swap."
+                                                                       "observed":  "15 sequential turns cross #8 monotonically (M3 baseline turn_15 seq=649, v73.2.4 versionCode=77; current v73.2.5 live ledger final_global_turn_seq=7198, Pixel 8/10 versionCode=80) and persist across hot-swap."
                                                                    },
                                                  "negative_test":  {
                                                                        "file":  "00_control/Test-V73_2_3-SecurityNegativeProbes.ps1",
@@ -1755,7 +1755,7 @@
                        "muse_v73_remediation_tests":  {
                                                           "command":  "cargo test --manifest-path 01_l0_rust\\Cargo.toml --release --target-dir 01_l0_rust\\target_stage --test muse_v73_remediation_tests",
                                                           "exit_code":  0,
-                                                          "summary":  "29 #[test] functions counted from shipped file 01_l0_rust/tests/muse_v73_remediation_tests.rs at generation time (file-count basis; sha256=f93dfadda7ff1cce67ea7842986e8cbb23d556db7736a2a7e7d4b3cab8c8592c; indexed in 03_vault/receipts/v73_fetch_list_and_negative_test_audit.json)"
+                                                          "summary":  "29 #[test] functions counted from shipped file 01_l0_rust/tests/muse_v73_remediation_tests.rs at generation time (file-count basis; sha256=d1c098835aadc27d725f0436e8cfe27991e732526f9d435d3dacdeba264e9bbf; indexed in 03_vault/receipts/v73_fetch_list_and_negative_test_audit.json)"
                                                       },
                        "verify_lean4_independent_receipt":  {
                                                                 "command":  ".\\00_control\\Verify-Lean4IndependentReceipt.ps1 (+ -TestNegative + -VerifyOnly)",
@@ -1835,7 +1835,7 @@
                        "verify_sh_xi_turn_counters_receipt":  {
                                                                   "command":  ".\\00_control\\Verify-ShXiTurnCountersReceipt.ps1 -AuditOnly",
                                                                   "exit_code":  0,
-                                                                  "summary":  "PASS: global_turn_seq=7194 sha256=1e02ae701867... C:==E:=True"
+                                                                  "summary":  "PASS: global_turn_seq=7198 sha256=f0d9f09aeeed... C:==E:=True"
                                                               },
                        "android_apk_clean_build":  {
                                                        "command":  ".\\gradlew.bat clean assembleDebug --console=plain",

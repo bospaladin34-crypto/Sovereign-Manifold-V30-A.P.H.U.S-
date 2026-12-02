@@ -1,7 +1,7 @@
 {
     "schema":  "act_omega.jsonl_epoch_archive_chain.v1",
     "epoch_label":  "v74_0_0_pre_stage_b",
-    "rotated_at_utc":  "2026-12-02T22:04:02Z",
+    "rotated_at_utc":  "2026-12-02T23:27:22Z",
     "e_archive_dir":  "E:\\Sovereign_Manifold_SSD_Vault\\epoch_ledger_archives\\v74_0_0_pre_stage_b",
     "ledgers":  [
                     {
@@ -9,12 +9,12 @@
                         "pre_rotation_bytes":  41947347,
                         "pre_rotation_lines":  65964,
                         "pre_rotation_sha256":  "8e3558ca906649d013644f1ecab95e55e29ec5587dbefd66b3b9235add378c0e",
-                        "post_rotation_bytes":  914421,
+                        "post_rotation_bytes":  913932,
                         "post_rotation_lines":  1500,
-                        "post_rotation_sha256":  "8b2e3f676e18f5557bfe38d0cb7b0d6167167d816d75169a48224abd8d282125",
-                        "bytes_reclaimed_in_git":  41032926,
+                        "post_rotation_sha256":  "3cb10e714d2deabe09c1840fe9b2342278ef8b1917b9b6f1ccb6dc1dfffc83ba",
+                        "bytes_reclaimed_in_git":  41033415,
                         "e_vault_full_ledger":  "E:\\Sovereign_Manifold_SSD_Vault\\coordinator_bus\\message_bus_ledger_v4800.jsonl",
-                        "e_vault_full_bytes":  193549,
+                        "e_vault_full_bytes":  197443,
                         "e_epoch_raw_archive":  "E:\\Sovereign_Manifold_SSD_Vault\\epoch_ledger_archives\\v74_0_0_pre_stage_b\\message_bus_ledger_v4800.jsonl",
                         "e_epoch_gzip_archive":  "E:\\Sovereign_Manifold_SSD_Vault\\epoch_ledger_archives\\v74_0_0_pre_stage_b\\message_bus_ledger_v4800.jsonl.gz",
                         "e_epoch_gzip_bytes":  3114699,
@@ -30,7 +30,7 @@
                         "post_rotation_sha256":  "af4b034eab426b7e6fab27b9c30b9ac3e9c96db3e0c8f8734add99a48a91e0f4",
                         "bytes_reclaimed_in_git":  14532709,
                         "e_vault_full_ledger":  "E:\\Sovereign_Manifold_SSD_Vault\\coordinator_bus\\aegis_autonomous_cron_ledger_v5700.jsonl",
-                        "e_vault_full_bytes":  23886007,
+                        "e_vault_full_bytes":  23930209,
                         "e_epoch_raw_archive":  "E:\\Sovereign_Manifold_SSD_Vault\\epoch_ledger_archives\\v74_0_0_pre_stage_b\\aegis_autonomous_cron_ledger_v5700.jsonl",
                         "e_epoch_gzip_archive":  "E:\\Sovereign_Manifold_SSD_Vault\\epoch_ledger_archives\\v74_0_0_pre_stage_b\\aegis_autonomous_cron_ledger_v5700.jsonl.gz",
                         "e_epoch_gzip_bytes":  3352840,
@@ -41,12 +41,12 @@
                         "pre_rotation_bytes":  12673249,
                         "pre_rotation_lines":  33360,
                         "pre_rotation_sha256":  "677b2b7d0bb2c85b1c9c9f40bb86bd42b8140fd46800866e0fbcb32d7e18503d",
-                        "post_rotation_bytes":  303692,
+                        "post_rotation_bytes":  303694,
                         "post_rotation_lines":  800,
-                        "post_rotation_sha256":  "d0dd4b8b1dc1b453c03d7b3a0a4f02d1b2555dc195b2cee9f8f768fd23d52552",
-                        "bytes_reclaimed_in_git":  12369557,
+                        "post_rotation_sha256":  "8b4f2d0b02d2d38ae06dc35fa8153200733d60592e0e6ed9ff3391a03288608c",
+                        "bytes_reclaimed_in_git":  12369555,
                         "e_vault_full_ledger":  "E:\\Sovereign_Manifold_SSD_Vault\\coordinator_bus\\codegen_integration_manifest_v4800.jsonl",
-                        "e_vault_full_bytes":  17536113,
+                        "e_vault_full_bytes":  17537252,
                         "e_epoch_raw_archive":  "E:\\Sovereign_Manifold_SSD_Vault\\epoch_ledger_archives\\v74_0_0_pre_stage_b\\codegen_integration_manifest_v4800.jsonl",
                         "e_epoch_gzip_archive":  "E:\\Sovereign_Manifold_SSD_Vault\\epoch_ledger_archives\\v74_0_0_pre_stage_b\\codegen_integration_manifest_v4800.jsonl.gz",
                         "e_epoch_gzip_bytes":  1866022,
@@ -69,5 +69,5 @@
                         "e_epoch_gzip_sha256":  "c315d90914ba845ef25c2026c80b4c84bb2f7628030234ae497c4af82f93c65a"
                     }
                 ],
-    "total_reclaimed_bytes":  67935192
+    "total_reclaimed_bytes":  67935679
 }

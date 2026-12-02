@@ -4031,6 +4031,402 @@ pub fn stage_b_cuda_grad_norm_and_adamw_step(
     })
 }
 
+// =============================================================================
+// WAVE D: 4-ACCUMULATOR AVX2+FMA HOST SIMD ENGINE & E8KEY128 KV-CACHE BRIDGE
+// Exposes zero-square-bracket-callable slices to `v74_1` / `SH-XI` hot path.
+// =============================================================================
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2,fma")]
+unsafe fn avx2_fma_dot_raw(a: *const f32, b: *const f32, n: usize) -> f32 {
+    use core::arch::x86_64::*;
+    let mut acc0 = _mm256_setzero_ps();
+    let mut acc1 = _mm256_setzero_ps();
+    let mut acc2 = _mm256_setzero_ps();
+    let mut acc3 = _mm256_setzero_ps();
+    let mut i = 0usize;
+    while i + 32 <= n {
+        acc0 = _mm256_fmadd_ps(_mm256_loadu_ps(a.add(i)), _mm256_loadu_ps(b.add(i)), acc0);
+        acc1 = _mm256_fmadd_ps(_mm256_loadu_ps(a.add(i + 8)), _mm256_loadu_ps(b.add(i + 8)), acc1);
+        acc2 = _mm256_fmadd_ps(_mm256_loadu_ps(a.add(i + 16)), _mm256_loadu_ps(b.add(i + 16)), acc2);
+        acc3 = _mm256_fmadd_ps(_mm256_loadu_ps(a.add(i + 24)), _mm256_loadu_ps(b.add(i + 24)), acc3);
+        i += 32;
+    }
+    if i + 16 <= n {
+        acc0 = _mm256_fmadd_ps(_mm256_loadu_ps(a.add(i)), _mm256_loadu_ps(b.add(i)), acc0);
+        acc1 = _mm256_fmadd_ps(_mm256_loadu_ps(a.add(i + 8)), _mm256_loadu_ps(b.add(i + 8)), acc1);
+        i += 16;
+    }
+    if i + 8 <= n {
+        acc0 = _mm256_fmadd_ps(_mm256_loadu_ps(a.add(i)), _mm256_loadu_ps(b.add(i)), acc0);
+        i += 8;
+    }
+    let s01 = _mm256_add_ps(acc0, acc1);
+    let s23 = _mm256_add_ps(acc2, acc3);
+    let sum8 = _mm256_add_ps(s01, s23);
+    let hi128 = _mm256_extractf128_ps(sum8, 1);
+    let lo128 = _mm256_castps256_ps128(sum8);
+    let sum4 = _mm_add_ps(lo128, hi128);
+    let shuf = _mm_movehdup_ps(sum4);
+    let sum2 = _mm_add_ps(sum4, shuf);
+    let shuf2 = _mm_movehl_ps(shuf, sum2);
+    let mut total = _mm_cvtss_f32(_mm_add_ss(sum2, shuf2));
+    while i < n {
+        total += (*a.add(i)) * (*b.add(i));
+        i += 1;
+    }
+    total
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2,fma")]
+unsafe fn avx2_fma_dual_dot_raw(w1: *const f32, w2: *const f32, x: *const f32, n: usize) -> (f32, f32) {
+    use core::arch::x86_64::*;
+    let mut a0 = _mm256_setzero_ps();
+    let mut a1 = _mm256_setzero_ps();
+    let mut b0 = _mm256_setzero_ps();
+    let mut b1 = _mm256_setzero_ps();
+    let mut i = 0usize;
+    while i + 16 <= n {
+        let vx0 = _mm256_loadu_ps(x.add(i));
+        let vx1 = _mm256_loadu_ps(x.add(i + 8));
+        a0 = _mm256_fmadd_ps(_mm256_loadu_ps(w1.add(i)), vx0, a0);
+        a1 = _mm256_fmadd_ps(_mm256_loadu_ps(w1.add(i + 8)), vx1, a1);
+        b0 = _mm256_fmadd_ps(_mm256_loadu_ps(w2.add(i)), vx0, b0);
+        b1 = _mm256_fmadd_ps(_mm256_loadu_ps(w2.add(i + 8)), vx1, b1);
+        i += 16;
+    }
+    while i + 8 <= n {
+        let vx = _mm256_loadu_ps(x.add(i));
+        a0 = _mm256_fmadd_ps(_mm256_loadu_ps(w1.add(i)), vx, a0);
+        b0 = _mm256_fmadd_ps(_mm256_loadu_ps(w2.add(i)), vx, b0);
+        i += 8;
+    }
+    let hsum = |v: __m256| -> f32 {
+        let hi = _mm256_extractf128_ps(v, 1);
+        let lo = _mm256_castps256_ps128(v);
+        let s4 = _mm_add_ps(lo, hi);
+        let sh = _mm_movehdup_ps(s4);
+        let s2 = _mm_add_ps(s4, sh);
+        let sh2 = _mm_movehl_ps(sh, s2);
+        _mm_cvtss_f32(_mm_add_ss(s2, sh2))
+    };
+    let mut t1 = hsum(_mm256_add_ps(a0, a1));
+    let mut t2 = hsum(_mm256_add_ps(b0, b1));
+    while i < n {
+        let xv = *x.add(i);
+        t1 += (*w1.add(i)) * xv;
+        t2 += (*w2.add(i)) * xv;
+        i += 1;
+    }
+    (t1, t2)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2,fma")]
+unsafe fn avx2_fma_axpy_raw(dst: *mut f32, src: *const f32, scale: f32, n: usize) {
+    use core::arch::x86_64::*;
+    let vs = _mm256_set1_ps(scale);
+    let mut i = 0usize;
+    while i + 32 <= n {
+        let d0 = _mm256_fmadd_ps(vs, _mm256_loadu_ps(src.add(i)), _mm256_loadu_ps(dst.add(i)));
+        let d1 = _mm256_fmadd_ps(vs, _mm256_loadu_ps(src.add(i + 8)), _mm256_loadu_ps(dst.add(i + 8)));
+        let d2 = _mm256_fmadd_ps(vs, _mm256_loadu_ps(src.add(i + 16)), _mm256_loadu_ps(dst.add(i + 16)));
+        let d3 = _mm256_fmadd_ps(vs, _mm256_loadu_ps(src.add(i + 24)), _mm256_loadu_ps(dst.add(i + 24)));
+        _mm256_storeu_ps(dst.add(i), d0);
+        _mm256_storeu_ps(dst.add(i + 8), d1);
+        _mm256_storeu_ps(dst.add(i + 16), d2);
+        _mm256_storeu_ps(dst.add(i + 24), d3);
+        i += 32;
+    }
+    while i + 8 <= n {
+        let d0 = _mm256_fmadd_ps(vs, _mm256_loadu_ps(src.add(i)), _mm256_loadu_ps(dst.add(i)));
+        _mm256_storeu_ps(dst.add(i), d0);
+        i += 8;
+    }
+    while i < n {
+        *dst.add(i) += scale * (*src.add(i));
+        i += 1;
+    }
+}
+
+#[inline]
+fn has_avx2_fma() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        static HAS_SIMD: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *HAS_SIMD.get_or_init(|| {
+            std::is_x86_feature_detected!("avx2") && std::is_x86_feature_detected!("fma")
+        })
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        false
+    }
+}
+
+#[inline]
+pub fn simd_avx2_fma_dot_f32(a: &[f32], b: &[f32]) -> f32 {
+    let n = a.len().min(b.len());
+    #[cfg(target_arch = "x86_64")]
+    {
+        if has_avx2_fma() {
+            return unsafe { avx2_fma_dot_raw(a.as_ptr(), b.as_ptr(), n) };
+        }
+    }
+    let mut acc = 0.0_f32;
+    for i in 0..n {
+        acc += a[i] * b[i];
+    }
+    acc
+}
+
+#[inline]
+pub fn simd_avx2_fma_dot_offset_f32(a: &[f32], a_off: usize, b: &[f32], b_off: usize, len: usize) -> f32 {
+    if a_off + len > a.len() || b_off + len > b.len() {
+        let mut acc = 0.0_f32;
+        for i in 0..len {
+            let av = *a.get(a_off + i).unwrap_or(&0.0);
+            let bv = *b.get(b_off + i).unwrap_or(&0.0);
+            acc += av * bv;
+        }
+        return acc;
+    }
+    simd_avx2_fma_dot_f32(&a[a_off..a_off + len], &b[b_off..b_off + len])
+}
+
+#[inline]
+pub fn simd_avx2_fma_axpy_offset_f32(dst: &mut [f32], dst_off: usize, src: &[f32], src_off: usize, scale: f32, len: usize) {
+    if dst_off + len > dst.len() || src_off + len > src.len() {
+        for i in 0..len {
+            if let Some(d) = dst.get_mut(dst_off + i) {
+                *d += scale * (*src.get(src_off + i).unwrap_or(&0.0));
+            }
+        }
+        return;
+    }
+    #[cfg(target_arch = "x86_64")]
+    {
+        if has_avx2_fma() {
+            unsafe {
+                avx2_fma_axpy_raw(dst.as_mut_ptr().add(dst_off), src.as_ptr().add(src_off), scale, len);
+            }
+            return;
+        }
+    }
+    for i in 0..len {
+        dst[dst_off + i] += scale * src[src_off + i];
+    }
+}
+
+pub fn simd_avx2_fma_matvec_into(
+    w: &[f32],
+    w_off: usize,
+    x: &[f32],
+    out: &mut [f32],
+    rows: usize,
+    cols: usize,
+    row_stride: usize,
+    bias_opt: Option<(&[f32], usize)>,
+) {
+    use rayon::prelude::*;
+    let x_sl = &x[..cols.min(x.len())];
+    let use_simd = has_avx2_fma()
+        && x_sl.len() == cols
+        && rows > 0
+        && w_off + (rows - 1) * row_stride + cols <= w.len();
+
+    if rows >= 512 && rayon::current_thread_index().is_none() && out.len() >= rows {
+        out[..rows].par_iter_mut().enumerate().for_each(|(r, slot)| {
+            let b_val = bias_opt
+                .and_then(|(bs, bo)| bs.get(bo + r).copied())
+                .unwrap_or(0.0);
+            let row_base = w_off + r * row_stride;
+            let dot = if use_simd {
+                #[cfg(target_arch = "x86_64")]
+                unsafe {
+                    avx2_fma_dot_raw(w.as_ptr().add(row_base), x_sl.as_ptr(), cols)
+                }
+                #[cfg(not(target_arch = "x86_64"))]
+                {
+                    0.0_f32
+                }
+            } else {
+                simd_avx2_fma_dot_offset_f32(w, row_base, x_sl, 0, cols)
+            };
+            *slot = b_val + dot;
+        });
+    } else {
+        let r_lim = rows.min(out.len());
+        for r in 0..r_lim {
+            let b_val = bias_opt
+                .and_then(|(bs, bo)| bs.get(bo + r).copied())
+                .unwrap_or(0.0);
+            let row_base = w_off + r * row_stride;
+            let dot = if use_simd {
+                #[cfg(target_arch = "x86_64")]
+                unsafe {
+                    avx2_fma_dot_raw(w.as_ptr().add(row_base), x_sl.as_ptr(), cols)
+                }
+                #[cfg(not(target_arch = "x86_64"))]
+                {
+                    0.0_f32
+                }
+            } else {
+                simd_avx2_fma_dot_offset_f32(w, row_base, x_sl, 0, cols)
+            };
+            out[r] = b_val + dot;
+        }
+    }
+}
+
+pub fn simd_avx2_fma_dual_matvec_into(
+    w1: &[f32],
+    w1_off: usize,
+    w2: &[f32],
+    w2_off: usize,
+    x: &[f32],
+    out1: &mut [f32],
+    out2: &mut [f32],
+    rows: usize,
+    cols: usize,
+) {
+    let r_lim = rows.min(out1.len()).min(out2.len());
+    let use_simd = has_avx2_fma()
+        && x.len() >= cols
+        && r_lim > 0
+        && w1_off + r_lim * cols <= w1.len()
+        && w2_off + r_lim * cols <= w2.len();
+    if use_simd {
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            let xp = x.as_ptr();
+            for r in 0..r_lim {
+                let (d1, d2) = avx2_fma_dual_dot_raw(
+                    w1.as_ptr().add(w1_off + r * cols),
+                    w2.as_ptr().add(w2_off + r * cols),
+                    xp,
+                    cols,
+                );
+                *out1.get_unchecked_mut(r) = d1;
+                *out2.get_unchecked_mut(r) = d2;
+            }
+            return;
+        }
+    }
+    for r in 0..r_lim {
+        out1[r] = simd_avx2_fma_dot_offset_f32(w1, w1_off + r * cols, x, 0, cols);
+        out2[r] = simd_avx2_fma_dot_offset_f32(w2, w2_off + r * cols, x, 0, cols);
+    }
+}
+
+pub fn simd_avx2_fma_sparse_rows_matvec_into(
+    w: &[f32],
+    w_off: usize,
+    x: &[f32],
+    row_indices: &[u16],
+    out: &mut [f32],
+    cols: usize,
+    row_stride: usize,
+    bias_opt: Option<(&[f32], usize)>,
+) {
+    let use_simd = has_avx2_fma() && x.len() >= cols;
+    for &ri_u16 in row_indices.iter() {
+        let r = ri_u16 as usize;
+        if r < out.len() {
+            let b_val = bias_opt
+                .and_then(|(bs, bo)| bs.get(bo + r).copied())
+                .unwrap_or(0.0);
+            let row_base = w_off + r * row_stride;
+            let dot = if use_simd && row_base + cols <= w.len() {
+                #[cfg(target_arch = "x86_64")]
+                unsafe {
+                    avx2_fma_dot_raw(w.as_ptr().add(row_base), x.as_ptr(), cols)
+                }
+                #[cfg(not(target_arch = "x86_64"))]
+                {
+                    0.0_f32
+                }
+            } else {
+                simd_avx2_fma_dot_offset_f32(w, row_base, x, 0, cols)
+            };
+            out[r] = b_val + dot;
+        }
+    }
+}
+
+/// Encodes a 256D GQA Key vector (`4 x 64D` heads) into `2 x E8Key128` (`72 B` + `8 B` scales = `80 B` vs `1,024 B` FP32).
+pub fn e8_kv_encode_256d_pair(
+    k_vec: &[f32],
+) -> (
+    sh4z_e8_kv_lut::E8Key128,
+    sh4z_e8_kv_lut::E8Key128,
+    f32,
+    f32,
+) {
+    let encode_half = |off: usize| -> (sh4z_e8_kv_lut::E8Key128, f32) {
+        let mut max_abs = 0.0_f32;
+        for i in 0..128 {
+            let v = k_vec.get(off + i).copied().unwrap_or(0.0).abs();
+            if v > max_abs {
+                max_abs = v;
+            }
+        }
+        let s_k = (max_abs / 1.55_f32).max(1e-6_f32);
+        let inv_sk = 1024.0_f32 / s_k;
+        let mut q10 = [0i32; 128];
+        for i in 0..128 {
+            let v = k_vec.get(off + i).copied().unwrap_or(0.0);
+            let raw_q = (v * inv_sk).round() as i32;
+            q10[i] = if (i & 7) == 7 {
+                raw_q.clamp(-1400, 700)
+            } else {
+                raw_q.clamp(-1950, 1450)
+            };
+        }
+        (sh4z_e8_kv_lut::encode_e8_key128(&q10, 4096), s_k)
+    };
+    let (k0, s0) = encode_half(0);
+    let (k1, s1) = encode_half(128);
+    (k0, k1, s0, s1)
+}
+
+/// Builds a `580 B` `E8QueryLut128` for a single 64D Q head targeting either the lower (`0..64`) or upper (`64..128`) half of an `E8Key128`.
+pub fn e8_kv_build_head64_lut(
+    q_vec: &[f32],
+    q_off: usize,
+    upper_half: bool,
+) -> (sh4z_e8_kv_lut::E8QueryLut128, f32) {
+    let mut max_abs = 0.0_f32;
+    for i in 0..64 {
+        let v = q_vec.get(q_off + i).copied().unwrap_or(0.0).abs();
+        if v > max_abs {
+            max_abs = v;
+        }
+    }
+    let s_q = (max_abs / 1.95_f32).max(1e-6_f32);
+    let inv_sq = 16384.0_f32 / s_q;
+    let mut q_q14 = [0i16; 128];
+    let dst_base = if upper_half { 64usize } else { 0usize };
+    for i in 0..64 {
+        let v = q_vec.get(q_off + i).copied().unwrap_or(0.0);
+        q_q14[dst_base + i] = (v * inv_sq).round().clamp(-32767.0, 32767.0) as i16;
+    }
+    (sh4z_e8_kv_lut::build_query_lut128(&q_q14, 4096), s_q)
+}
+
+/// Asymmetric zero-dequantization `E8Key128` dot-product score in exact float units.
+#[inline]
+pub fn e8_kv_score_head64_lut(
+    lut: &sh4z_e8_kv_lut::E8QueryLut128,
+    s_q: f32,
+    key: &sh4z_e8_kv_lut::E8Key128,
+    s_k: f32,
+) -> f32 {
+    let raw_i64 = sh4z_e8_kv_lut::score_e8_key128_lut(lut, key);
+    (raw_i64 as f32) * (0.5_f32 * s_q * s_k / 16384.0_f32)
+}
+
 #[cfg(test)]
 mod stage_b_ptx_tests {
     use super::*;
@@ -4578,6 +4974,189 @@ mod stage_b_ptx_tests {
             s3.loss_s2
         );
         assert!(s3.loss_s2 < s1.loss_s2, "50M Tensor Core AdamW steps on RTX 3050 must reduce loss");
+    }
+
+    #[test]
+    fn test_wave_d_avx2_fma_e8kv_clustered_head_and_decode_speedup() {
+        use crate::v74_1_stage_b_cuda_gemm_and_avf_rlvr::*;
+
+        // 1. Verify 4-accumulator AVX2+FMA dot & dual-matvec bit-close parity against f64 reference
+        let n = 768usize;
+        let a: Vec<f32> = (0..n).map(|i| ((i as f32 * 0.137).sin()) * 0.8).collect();
+        let b: Vec<f32> = (0..n).map(|i| ((i as f32 * 0.271).cos()) * 0.9).collect();
+        let ref_dot: f64 = a.iter().zip(b.iter()).map(|(&x, &y)| (x as f64) * (y as f64)).sum();
+        let simd_dot = simd_avx2_fma_dot_f32(&a, &b) as f64;
+        assert!(
+            (simd_dot - ref_dot).abs() < 1e-4,
+            "AVX2+FMA dot parity err: simd={} ref={}",
+            simd_dot,
+            ref_dot
+        );
+
+        // 2. Verify E8Key128 256D KV quantization + 64D head LUT dot-product fidelity (`cos > 0.99`)
+        let k256: Vec<f32> = (0..256).map(|i| ((i as f32 * 0.19).sin()) * 1.4).collect();
+        let q768: Vec<f32> = (0..768).map(|i| ((i as f32 * 0.31).cos()) * 1.1).collect();
+        let (ek0, ek1, sk0, sk1) = e8_kv_encode_256d_pair(&k256);
+        for hk in 0..4usize {
+            let q_off = (hk * 3) * 64;
+            let k_off = hk * 64;
+            let (qlut, sq) = e8_kv_build_head64_lut(&q768, q_off, (hk & 1) == 1);
+            let approx = if hk < 2 {
+                e8_kv_score_head64_lut(&qlut, sq, &ek0, sk0)
+            } else {
+                e8_kv_score_head64_lut(&qlut, sq, &ek1, sk1)
+            };
+            let exact = simd_avx2_fma_dot_offset_f32(&q768, q_off, &k256, k_off, 64);
+            let qn = simd_avx2_fma_dot_offset_f32(&q768, q_off, &q768, q_off, 64).sqrt();
+            let kn = simd_avx2_fma_dot_offset_f32(&k256, k_off, &k256, k_off, 64).sqrt();
+            let norm_err = (approx - exact).abs() / (qn * kn).max(1e-6);
+            assert!(
+                norm_err < 0.06,
+                "E8Key128 head {} LUT score mismatch: approx={} exact={} norm_err={}",
+                hk,
+                approx,
+                exact,
+                norm_err
+            );
+        }
+
+        // 3. Verify Zero-Alloc Workspace KV-Decode Parity, E8 Quantized KV Decode, K=512 Spherical Clustered Head & Decode Tok/s!
+        let mini = V74_1ModelSpec::custom(1024, 128, 64, 128, 4, 4, 4, 32, 8, 32);
+        let mini_p = mini.initialize_params(0x7450_D001);
+        let idx_k = v74_1_build_k512_lm_head_index(&mini, &mini_p, 64);
+        let mut kv_fp32 = V74_1KvInferenceState::new(&mini);
+        let mut out_last = v74_1_step_single_token_kv_ex(&mini, &mini_p, &mut kv_fp32, 7, 1.0, 0.35, true, true);
+        for &tk in &[19u16, 42u16, 99u16] {
+            out_last = v74_1_step_single_token_kv_ex(&mini, &mini_p, &mut kv_fp32, tk, 1.0, 0.35, false, true);
+        }
+        assert!(out_last.logits_s0.is_empty() && out_last.logits_s1.is_empty());
+        assert_eq!(out_last.logits_s2_moe.len(), 1024);
+
+        // Verify K-clustered lm_head recovers exact top-1 logit when evaluating top clusters
+        let mut kv_c = V74_1KvInferenceState::new(&mini);
+        let mut out_c = v74_1_step_single_token_kv_ex(&mini, &mini_p, &mut kv_c, 7, 1.0, 0.35, false, false);
+        for (si, &tk) in [19u16, 42u16, 99u16].iter().enumerate() {
+            out_c = v74_1_step_single_token_kv_clustered(
+                &mini,
+                &mini_p,
+                &mut kv_c,
+                tk,
+                1.0,
+                0.35,
+                &idx_k,
+                64,
+                si == 2,
+            );
+        }
+        let max_c_diff: f32 = out_last
+            .logits_s2_moe
+            .iter()
+            .zip(out_c.logits_s2_moe.iter())
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0_f32, f32::max);
+        assert!(max_c_diff < 1e-5, "Full-cluster eval must match exact lm_head: diff={}", max_c_diff);
+
+        // Benchmark live 51.36M-param host AVX2+FMA zero-alloc decode speed + E8Key128 KV mode!
+        let spec50 = V74_1ModelSpec::canonical_50m();
+        let p50 = spec50.initialize_params(0x7450_5000);
+        let mut kv50 = V74_1KvInferenceState::new(&spec50);
+        let mut kv50_e8 = V74_1KvInferenceState::new_e8_quantized(&spec50);
+        let out_fp = v74_1_step_single_token_kv_ex(&spec50, &p50, &mut kv50, 11, 1.0, 0.30, true, true);
+        let out_e8 = v74_1_step_single_token_kv_ex(&spec50, &p50, &mut kv50_e8, 11, 1.0, 0.30, false, true);
+        let dot_fp_e8: f64 = out_fp
+            .logits_s2_moe
+            .iter()
+            .zip(out_e8.logits_s2_moe.iter())
+            .map(|(&x, &y)| (x as f64) * (y as f64))
+            .sum();
+        let n_fp: f64 = out_fp.logits_s2_moe.iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>().sqrt();
+        let n_e8: f64 = out_e8.logits_s2_moe.iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>().sqrt();
+        let cos_e8 = dot_fp_e8 / (n_fp * n_e8).max(1e-12);
+        assert!(cos_e8 > 0.995, "E8Key128 50M KV step cosine similarity must exceed 0.995: got {}", cos_e8);
+
+        let steps_bench = 32usize;
+        let t_dec = std::time::Instant::now();
+        for s in 0..steps_bench {
+            let _ = v74_1_step_single_token_kv_ex(
+                &spec50,
+                &p50,
+                &mut kv50,
+                ((s * 7 + 3) % 512) as u16,
+                1.0,
+                0.30,
+                false,
+                true,
+            );
+        }
+        let dec_sec = t_dec.elapsed().as_secs_f64();
+        let dec_tok_s = (steps_bench as f64) / dec_sec.max(1e-6);
+        let dec_ms_tok = (dec_sec * 1000.0) / (steps_bench as f64);
+
+        let k512 = v74_1_build_k512_lm_head_index(&spec50, &p50, 512);
+        let t_cl = std::time::Instant::now();
+        for s in 0..steps_bench {
+            let _ = v74_1_step_single_token_kv_clustered(
+                &spec50,
+                &p50,
+                &mut kv50_e8,
+                ((s * 7 + 3) % 512) as u16,
+                1.0,
+                0.30,
+                &k512,
+                48,
+                true,
+            );
+        }
+        let cl_sec = t_cl.elapsed().as_secs_f64();
+        let cl_tok_s = (steps_bench as f64) / cl_sec.max(1e-6);
+        println!(
+            "WAVE_D_HOST_50M_DECODE_BENCH: exact_avx2_tok_s={:.1} ({:.2} ms/tok) | e8kv_k512_top48_tok_s={:.1} ({:.2} ms/tok) | e8kv_cos={:.5}",
+            dec_tok_s,
+            dec_ms_tok,
+            cl_tok_s,
+            (cl_sec * 1000.0) / (steps_bench as f64),
+            cos_e8
+        );
+
+        // 4. Verify Feistel 1:1 chunk bijection & KL self-distillation analytical gradient
+        use crate::v74_2_stage_b_harvester_sft_rlvr_and_eval::{
+            v74_2_feistel_permute_index, v74_2_kl_self_distill_s2_to_s1,
+        };
+        let n_ch = 997usize;
+        let mut seen0 = std::collections::HashSet::with_capacity(n_ch);
+        let mut seen1 = std::collections::HashSet::with_capacity(n_ch);
+        for i in 0..n_ch {
+            assert!(seen0.insert(v74_2_feistel_permute_index(i, n_ch, 0x7450_E90C)));
+            assert!(seen1.insert(v74_2_feistel_permute_index(i, n_ch, 0x7450_E90D)));
+        }
+        assert_eq!(seen0.len(), n_ch);
+        assert_eq!(seen1.len(), n_ch);
+
+        let v_kd = 32usize;
+        let m_kd = 4usize;
+        let lg_s2: Vec<f32> = (0..(m_kd * v_kd)).map(|i| ((i as f32 * 0.37).sin()) * 1.5).collect();
+        let mut lg_s1: Vec<f32> = (0..(m_kd * v_kd)).map(|i| ((i as f32 * 0.23).cos()) * 1.2).collect();
+        let mut d_s1 = vec![0.0_f32; m_kd * v_kd];
+        let _kl0 = v74_2_kl_self_distill_s2_to_s1(&lg_s2, &lg_s1, &mut d_s1, v_kd, m_kd, 2.0, 0.5);
+        let eps = 1e-3_f32;
+        for probe in [0usize, 7, 41, 119] {
+            let orig = lg_s1[probe];
+            let mut dummy = vec![0.0_f32; m_kd * v_kd];
+            lg_s1[probe] = orig + eps;
+            let kp = 0.5 * v74_2_kl_self_distill_s2_to_s1(&lg_s2, &lg_s1, &mut dummy, v_kd, m_kd, 2.0, 0.5);
+            lg_s1[probe] = orig - eps;
+            let km = 0.5 * v74_2_kl_self_distill_s2_to_s1(&lg_s2, &lg_s1, &mut dummy, v_kd, m_kd, 2.0, 0.5);
+            lg_s1[probe] = orig;
+            let num = (kp - km) / (2.0 * eps as f64);
+            let ana = d_s1[probe] as f64;
+            assert!(
+                (ana - num).abs() < 1e-4,
+                "KL self-distill gradcheck mismatch at {}: ana={} num={}",
+                probe,
+                ana,
+                num
+            );
+        }
     }
 }
 

@@ -140,3 +140,4 @@
 {"seq_id":143,"timestamp_ms":1796181216750,"tool_id":440,"mode":"ProposeOnly","decision":"gate1_propose_stagnation_patch","cusum_waste_q16":0,"knn_novelty_q16":11320,"stagnation_cycles":143,"active_gamma":3}
 {"seq_id":4,"timestamp_ms":1796186733413,"tool_id":440,"mode":"ProposeOnly","decision":"gate1_propose_stagnation_patch","cusum_waste_q16":0,"knn_novelty_q16":11320,"stagnation_cycles":4,"active_gamma":3}
 {"seq_id":5,"timestamp_ms":1796186733523,"tool_id":442,"mode":"ProposeOnly","decision":"gate1_propose_stagnation_patch","cusum_waste_q16":0,"knn_novelty_q16":8090,"stagnation_cycles":5,"active_gamma":3}
+{"seq_id":4,"timestamp_ms":1796249037481,"tool_id":442,"mode":"ProposeOnly","decision":"gate1_propose_stagnation_patch","cusum_waste_q16":0,"knn_novelty_q16":8090,"stagnation_cycles":4,"active_gamma":3}

@@ -809,6 +809,10 @@ fn step_dynamic_manifold(
     sym_episodic_entries: usize,
     sym_active_neurons: usize,
     sym_cluster_kops: f64,
+    fno_triple: (f64, f64, f64),
+    w5d_loq_bonus: f64,
+    w5d_p10_bonus: f64,
+    w5d_p8_bonus: f64,
 ) -> Option<(String, String, String, String)> {
     // 1. 15.965 Hz (62,637 us) Decadic Epoch (10.000s = 10 sub-epochs E0..E9) & Coherence Cycling
     // Zero synthetic sensor override: st.mag_x/y/z, st.b_norm, st.baro_hpa, st.acc_norm, st.gyro_norm,
@@ -870,11 +874,10 @@ fn step_dynamic_manifold(
     st.prox_cm = if st.light_lx < 8.0 { 2.5 } else { 5.0 };
     st.omega_lt = 0.00025 + (st.gyro_norm * 0.00018).min(0.00025);
 
-    // 7. 16-Mode AVX2 FNO L2 Error, Navier-Stokes Reynolds Number & Vorticity from live kernel
-    let fno_tel = v56_1_unified_functional_domains_and_avx2_fno::solve_16domain_avx2_fno(st.decadic_sub_epoch);
-    st.fno_l2_err = fno_tel.fno_l2_err;
-    st.navier_reynolds = fno_tel.navier_reynolds;
-    st.vorticity_norm = fno_tel.vorticity_norm;
+    // 7. 16-Mode AVX2 FNO L2 Error, Navier-Stokes Reynolds Number & Vorticity from live kernel (computed outside lock)
+    st.fno_l2_err = fno_triple.0;
+    st.navier_reynolds = fno_triple.1;
+    st.vorticity_norm = fno_triple.2;
     st.active_shard_id = 1 + (st.gen_counter % 63360);
 
     // 8. Dynamic Work-Stealing Line Split (Core Bank-0 == 2,080 | Tri-Bank Harmonic == 6,240 | .npage 64B == 126,720 | Composite == 132,960) & Measured Throughput
@@ -883,8 +886,6 @@ fn step_dynamic_manifold(
     st.webgpu_leased_kops = wg_kops;
     st.p8_shm_sync_runs += 1;
 
-    let (w5d_loq_bonus, w5d_p10_bonus, w5d_p8_bonus, _, _) =
-        act_omega_l0_core::v74_5_cached_trisilicon_kops_split();
     let clk_boost = (st.rtx_clock_mhz as f64) * 0.004;
     // Real measured 12-Thread Rayon + 256-Bit AVX2/FMA + Wave 5A-5D 6-Pool Tri-Silicon Accelerator stack
     let avx2_rayon_boost = sym_cluster_kops.max(0.0);
@@ -988,6 +989,9 @@ fn spawn_background_aggregator(state: Arc<Mutex<SwarmState>>) {
                 };
                 let (norms, hashes, kasami_raw) = compute_real_e8z_norms(bg_tick);
                 let sym = measure_live_symbiotic_state();
+                let fno_tel = v56_1_unified_functional_domains_and_avx2_fno::solve_16domain_avx2_fno((bg_tick / 2) % 10);
+                let (w5d_loq_bonus, w5d_p10_bonus, w5d_p8_bonus, _, _) =
+                    act_omega_l0_core::v74_5_cached_trisilicon_kops_split();
                 let (ssd_path, _e_mounted) = detect_ssd_tier2_path();
                 let mut deferred_io: Option<(String, String, String, String)> = None;
                 if let Ok(mut st) = state.lock() {
@@ -1023,6 +1027,10 @@ fn spawn_background_aggregator(state: Arc<Mutex<SwarmState>>) {
                         sym.episodic_entries,
                         sym.active_neurons,
                         sym.measured_cluster_kops,
+                        (fno_tel.fno_l2_err, fno_tel.navier_reynolds, fno_tel.vorticity_norm),
+                        w5d_loq_bonus,
+                        w5d_p10_bonus,
+                        w5d_p8_bonus,
                     );
                 }
                 if let Some((mono_path, mono_line, wal_line, e_wal_path)) = deferred_io {
@@ -3795,6 +3803,17 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
                 write_http_str(&mut stream, "403 Forbidden", "application/json; charset=utf-8", &deny_json);
                 continue;
             }
+            let (
+                holdout_ppl_json_val,
+                holdout_ppl_status,
+                live_ota,
+                live_ver,
+                d1_tables_synced_json,
+                live_lean_thms,
+                live_lean_ok,
+                live_lean_badge,
+                yk_configured,
+            ) = read_cached_telemetry_disk_meta();
             let st = match state.lock() {
                 Ok(g) => g,
                 Err(p) => p.into_inner(),
@@ -3806,23 +3825,6 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
             let cachelines_per_sec_ro = (cluster_total_kops_ro * 1000.0 * 132960.0) / 1013760.0;
 
             let gen_now = st.gen_counter;
-            let (holdout_ppl_json_val, holdout_ppl_status) = read_receipt_holdout_ppl_json();
-            let live_ota = v73_2_read_live_ota_metadata();
-            let live_ver = v73_2_read_live_release_version();
-            let (d1_cnt_opt, _) = v73_2_read_live_d1_user_tables();
-            let d1_tables_synced_json = match d1_cnt_opt {
-                Some(n) => n.to_string(),
-                None => String::from("null"),
-            };
-            let live_lean_thms = v73_2_count_live_lean_theorems();
-            let live_lean_ok = validate_live_lean_theorems_with_floor(live_lean_thms);
-            let live_lean_badge = if live_lean_ok {
-                format!("{}/{}", live_lean_thms, live_lean_thms)
-            } else {
-                String::from("UNMEASURED/OFFLINE")
-            };
-            let yk_configured = fs::metadata("03_vault/yubikey_fido2_allowed_signers").is_ok()
-                || fs::metadata("C:\\sovereign_manifold_v31\\03_vault\\yubikey_fido2_allowed_signers").is_ok();
             let ws_tri_loq = st.ws_loq_lines * 3;
             let ws_tri_p10 = st.ws_p10_lines * 3;
             let ws_tri_p8 = st.ws_p8_lines * 3;
@@ -4662,12 +4664,15 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
 
         // 6F. Track 32.56: Tool 27 -- Natural Language Autoregressive Decoder & Conversational Engine (/api/v1/model/converse)
         if clean_path == "/api/v1/model/converse" {
-            let mut st = match state.lock() {
-                Ok(g) => g,
-                Err(p) => p.into_inner(),
+            let converse_run_id = {
+                let mut st = match state.lock() {
+                    Ok(g) => g,
+                    Err(p) => p.into_inner(),
+                };
+                st.nl_converse_runs += 1;
+                st.nl_transduce_calls += 1;
+                st.nl_converse_runs
             };
-            st.nl_converse_runs += 1;
-            st.nl_transduce_calls += 1;
             let topic = if !post_body.trim().is_empty() {
                 let pb = extract_json_str_field(&post_body, "prompt");
                 if !pb.is_empty() {
@@ -4683,25 +4688,27 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
             let t65 = encode_and_detokenize_65k(&topic);
             let sh_xi = v72_2_converse_execute_full(&topic, None, None, &Vec::new(), false);
             let nl = sh_xi.output_text.clone();
-            st.nl_synthesis = nl.clone();
             let diag = format!(
                 "TOOL 27 NL CONVERSATIONAL DECODER + SOVEREIGN HARMONIC XI (Run #{}, 16,384 ChatML BPE / {} Mode, {} GenTokens @ Prob={:.4}, Roundtrip={}): {}",
-                st.nl_converse_runs,
+                converse_run_id,
                 sh_xi.active_mode,
                 sh_xi.generated_tokens_len,
                 sh_xi.mean_token_prob_768d,
                 t65.roundtrip_exact,
                 nl
             );
-            st.last_card_diag = diag.clone();
-            st.last_term_out = diag.clone();
+            if let Ok(mut st) = state.lock() {
+                st.nl_synthesis = nl.clone();
+                st.last_card_diag = diag.clone();
+                st.last_term_out = diag.clone();
+            }
             let json = format!(
                 "{{\"status\":\"NL_CONVERSATION_SYNTHESIZED\",\"tool_index\":27,\"tool_name\":\"tool:nl_conversational_decoder\",\"vocab_size\":16384,\"total_tokens\":{},\"detokenized_exact\":\"{}\",\"detokenized_ipa\":\"{}\",\"roundtrip_exact\":{},\"converse_runs\":{},\"sovereign_harmonic_xi_standalone\":true,\"sovereign_harmonic_ix_standalone\":true,\"sovereign_harmonic_ix_track\":\"{}\",\"sovereign_harmonic_ix_generated_tokens\":{},\"sovereign_harmonic_ix_mean_prob\":{:.4},\"sovereign_harmonic_ix_generated\":\"{}\",\"output_text\":\"{}\",\"nl_synthesis\":\"{}\",\"diag\":\"{}\"}}",
                 t65.total_tokens,
                 json_escape_clean(&t65.detokenized_exact),
                 json_escape_clean(&t65.detokenized_ipa),
                 t65.roundtrip_exact,
-                st.nl_converse_runs,
+                converse_run_id,
                 sh_xi.active_mode,
                 sh_xi.generated_tokens_len,
                 sh_xi.mean_token_prob_768d,
@@ -6876,13 +6883,32 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
                 }
                 continue;
             }
-            let mut st = match state.lock() {
-                Ok(g) => g,
-                Err(p) => p.into_inner(),
+            let (chat_gen, chat_visits, rtx_t, rtx_vu, rtx_vt, p10_t, p8_t, p10_ru, p10_rt, dec_ep, lap_f, fno_e, nav_r, vort_n, b_n) = {
+                let mut st = match state.lock() {
+                    Ok(g) => g,
+                    Err(p) => p.into_inner(),
+                };
+                st.gen_counter += 1;
+                st.agent_gateway_visits += 1;
+                (
+                    st.gen_counter,
+                    st.agent_gateway_visits,
+                    st.rtx_temp_c,
+                    st.rtx_vram_used_mb,
+                    st.rtx_vram_total_mb,
+                    st.p10_temp_c,
+                    st.p8_temp_c,
+                    st.p10_ram_used_mb,
+                    st.p10_ram_total_mb,
+                    st.decadic_sub_epoch,
+                    st.laplacian_face.clone(),
+                    st.fno_l2_err,
+                    st.navier_reynolds,
+                    st.vorticity_norm,
+                    st.b_norm,
+                )
             };
-            st.gen_counter += 1;
-            st.agent_gateway_visits += 1;
-            let _o = evaluate_openai_compat_surface(st.gen_counter);
+            let _o = evaluate_openai_compat_surface(chat_gen);
             let parsed_msgs = v72_2_parse_openai_messages_array(&post_body);
             let session_opt = v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::v72_1_extract_str_param(&post_body, "session_id")
                 .or_else(|| v72_1_sh_xi_matryoshka_384_768_cuda_pretrainer::v72_1_extract_str_param(raw_target, "session_id"));
@@ -6909,18 +6935,18 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
                     String::from("Explain the difference between a Rust Mutex and an AtomicUsize in two concise sentences.")
                 }
             };
-            let h = evaluate_metabolic_harness_5w1h(st.rtx_temp_c, st.rtx_vram_used_mb, st.rtx_vram_total_mb, st.p10_temp_c, st.p8_temp_c, st.p10_ram_used_mb, st.p10_ram_total_mb, st.decadic_sub_epoch, st.gen_counter);
+            let h = evaluate_metabolic_harness_5w1h(rtx_t, rtx_vu, rtx_vt, p10_t, p8_t, p10_ru, p10_rt, dec_ep, chat_gen);
             let gw = record_and_execute_safe_llm_gateway(
                 "OpenAI-SDK-Compatible-Agent",
                 "OpenAI-/v1/chat/completions",
                 "chat_completion_and_shard_crystallize",
                 &user_prompt,
-                st.agent_gateway_visits,
-                &st.laplacian_face,
-                st.fno_l2_err,
-                st.navier_reynolds,
-                st.vorticity_norm,
-                st.b_norm,
+                chat_visits,
+                &lap_f,
+                fno_e,
+                nav_r,
+                vort_n,
+                b_n,
                 h.metabolic_atp_drive,
                 &ssd_path,
             );
@@ -6961,9 +6987,11 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
                 "TOOL 47 DROP-IN OPENAI /v1 API SURFACE + SOVEREIGN HARMONIC XI WEEK 2 (Visit #{}, Turn #{}): Model='sovereign-harmonic-xi-3shell-moe' (Mode={}, Top2=({}/{})) | AEGIS Col #{} Neuron N{:05} (Leech24=0x{:06X}) | Agreement={:.3}",
                 gw.visit_number, ep_turn_index, sh_xi.active_mode, sh_xi.top1_expert_id, sh_xi.top2_expert_id, aegis_col, aegis_neuron, aegis_cw24, sh_xi.shell0_vs_shell1_top8_agreement
             );
-            st.nl_synthesis = nl.clone();
-            st.last_card_diag = diag.clone();
-            st.last_term_out = diag.clone();
+            if let Ok(mut st) = state.lock() {
+                st.nl_synthesis = nl.clone();
+                st.last_card_diag = diag.clone();
+                st.last_term_out = diag.clone();
+            }
             let esc_nl = json_escape_clean(&nl);
             let comp_toks = sh_xi.generated_tokens_len.max(1);
             let created_sec = unix_ms() / 1000;
@@ -6971,7 +6999,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
             let live_chat_ver = v73_2_read_live_release_version();
             let json = format!(
                 "{{\"id\":\"chatcmpl-shxi-v7321-{}\",\"object\":\"chat.completion\",\"created\":{},\"status\":\"OPENAI_V1_COMPAT_SURFACE_LOCKED\",\"version\":\"{}\",\"tool_index\":47,\"tool_name\":\"tool:openai_v1_compat_api\",\"model\":\"sovereign-harmonic-xi-3shell-moe\",\"choices\":\x5b{{\"index\":0,\"message\":{{\"role\":\"assistant\",\"content\":\"{}\"}},\"finish_reason\":\"stop\"}}\x5d,\"usage\":{{\"prompt_tokens\":{},\"completion_tokens\":{},\"total_tokens\":{}}},\"dendritic_neurons\":84480,\"synapses_total\":4055040,\"vocab_size\":16384,\"aegis_chair44_col\":{},\"aegis_target_neuron\":{},\"dominant_domain\":\"{}\",\"sovereign_harmonic_xi_mode\":\"{}\",\"sovereign_harmonic_xi_top1_expert\":\"{}\",\"session_id\":\"{}\",\"session_turn_count\":{},\"global_turn_seq\":{},\"sovereign_harmonic_xi_session_turn\":{},\"sovereign_harmonic_ix_track\":\"{}\",\"sovereign_harmonic_ix_generated\":\"{}\",\"matryoshka_shell0_vs_shell1_agreement\":{:.4},\"episodic_turn_index\":{},\"subternary_32trit_signature\":\"{}\",\"crystallized_neuron_id\":{},\"crystallized_shard_id\":{},\"holdout_ppl\":{},\"holdout_ppl_status\":\"{}\",\"completion_tokens_generated\":{},\"output_text\":\"{}\",\"nl_synthesis\":\"{}\",\"diag\":\"{}\"}}",
-                st.gen_counter, created_sec, json_escape_clean(&live_chat_ver), esc_nl, sh_xi.prompt_tokens_len, comp_toks, sh_xi.prompt_tokens_len + comp_toks, aegis_col, aegis_neuron, gw.dominant_domain, sh_xi.active_mode, sh_xi.top1_expert_name, json_escape_clean(&sh_xi.session_id), sh_xi.session_turn_count, sh_xi.global_turn_seq, sh_xi.session_turn_count, sh_xi.retrieved_track_name, esc_nl, sh_xi.shell0_vs_shell1_top8_agreement, ep_turn_index, trit_sig, gw.mapped_neuron_id, gw.crystallized_shard_id, holdout_ppl_json_val, holdout_ppl_status, comp_toks, esc_nl, esc_nl, json_escape_clean(&diag)
+                chat_gen, created_sec, json_escape_clean(&live_chat_ver), esc_nl, sh_xi.prompt_tokens_len, comp_toks, sh_xi.prompt_tokens_len + comp_toks, aegis_col, aegis_neuron, gw.dominant_domain, sh_xi.active_mode, sh_xi.top1_expert_name, json_escape_clean(&sh_xi.session_id), sh_xi.session_turn_count, sh_xi.global_turn_seq, sh_xi.session_turn_count, sh_xi.retrieved_track_name, esc_nl, sh_xi.shell0_vs_shell1_top8_agreement, ep_turn_index, trit_sig, gw.mapped_neuron_id, gw.crystallized_shard_id, holdout_ppl_json_val, holdout_ppl_status, comp_toks, esc_nl, esc_nl, json_escape_clean(&diag)
             );
             write_http_str(&mut stream, "200 OK", "application/json; charset=utf-8", &json);
             continue;
@@ -9504,16 +9532,180 @@ fn run_listener(addr: String, state: Arc<Mutex<SwarmState>>, exit_on_conflict: b
             }
         }
     };
+    let (work_tx, work_rx) = std::sync::mpsc::sync_channel::<TcpStream>(256);
+    let shared_rx = Arc::new(Mutex::new(work_rx));
+    let pool_workers = if exit_on_conflict { 24usize } else { 6usize };
+    for wid in 0..pool_workers {
+        let rx_clone = Arc::clone(&shared_rx);
+        let st_clone = Arc::clone(&state);
+        let _ = thread::Builder::new()
+            .name(format!("http_w_{}", wid))
+            .stack_size(4 * 1024 * 1024)
+            .spawn(move || loop {
+                let next_stream = {
+                    match rx_clone.lock() {
+                        Ok(g) => g.recv(),
+                        Err(p) => p.into_inner().recv(),
+                    }
+                };
+                match next_stream {
+                    Ok(stream) => handle_client(stream, Arc::clone(&st_clone)),
+                    Err(_) => break,
+                }
+            });
+    }
     for incoming in listener.incoming() {
         if let Ok(stream) = incoming {
-            let st_clone = Arc::clone(&state);
-            let _ = thread::Builder::new()
-                .stack_size(4 * 1024 * 1024)
-                .spawn(move || {
-                    handle_client(stream, st_clone);
-                });
+            if let Err(std::sync::mpsc::TrySendError::Full(overflow_stream)) = work_tx.try_send(stream) {
+                let st_clone = Arc::clone(&state);
+                let _ = thread::Builder::new()
+                    .stack_size(4 * 1024 * 1024)
+                    .spawn(move || {
+                        handle_client(overflow_stream, st_clone);
+                    });
+            }
         }
     }
+}
+
+struct CachedTelemetryDiskMeta {
+    cached_at_ms: u64,
+    stat_fingerprint: u128,
+    holdout_ppl_json_val: String,
+    holdout_ppl_status: &'static str,
+    live_ota: act_omega_l0_core::v73_2_cloudflare_vpc_mesh_and_pgwire_hyperdrive::V732LiveOtaMetadata,
+    live_ver: String,
+    d1_tables_synced_json: String,
+    live_lean_thms: usize,
+    live_lean_ok: bool,
+    live_lean_badge: String,
+    yk_configured: bool,
+}
+
+fn clone_ota_meta(
+    m: &act_omega_l0_core::v73_2_cloudflare_vpc_mesh_and_pgwire_hyperdrive::V732LiveOtaMetadata,
+) -> act_omega_l0_core::v73_2_cloudflare_vpc_mesh_and_pgwire_hyperdrive::V732LiveOtaMetadata {
+    act_omega_l0_core::v73_2_cloudflare_vpc_mesh_and_pgwire_hyperdrive::V732LiveOtaMetadata {
+        ota_version: m.ota_version.clone(),
+        tlv_schema: m.tlv_schema,
+        tools_count: m.tools_count,
+        lean4_qed: m.lean4_qed,
+        shards: m.shards,
+        expansion_shards: m.expansion_shards,
+        tier3_shards: m.tier3_shards,
+        tier4_shards: m.tier4_shards,
+        combined_shards: m.combined_shards,
+        total_synapses: m.total_synapses,
+        bijected_cachelines: m.bijected_cachelines,
+        chair44_cols: m.chair44_cols,
+    }
+}
+
+fn stat_file_fp(rel: &str, abs: &str) -> u128 {
+    let m_opt = fs::metadata(rel).or_else(|_| fs::metadata(abs)).ok();
+    match m_opt {
+        Some(m) => {
+            let modified_ns = m
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            modified_ns ^ ((m.len() as u128) << 64)
+        }
+        None => 0,
+    }
+}
+
+fn read_cached_telemetry_disk_meta() -> (
+    String,
+    &'static str,
+    act_omega_l0_core::v73_2_cloudflare_vpc_mesh_and_pgwire_hyperdrive::V732LiveOtaMetadata,
+    String,
+    String,
+    usize,
+    bool,
+    String,
+    bool,
+) {
+    static TEL_DISK_CACHE: std::sync::OnceLock<Mutex<Option<CachedTelemetryDiskMeta>>> =
+        std::sync::OnceLock::new();
+    let cache_mtx = TEL_DISK_CACHE.get_or_init(|| Mutex::new(None));
+    let now_ms = unix_ms();
+    let fp = stat_file_fp(
+        "03_vault/lean4/SovereignManifoldTheorems.lean",
+        "C:\\sovereign_manifold_v31\\03_vault\\lean4\\SovereignManifoldTheorems.lean",
+    )
+    .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        ^ stat_file_fp("CITATION.cff", "C:\\sovereign_manifold_v31\\CITATION.cff")
+        ^ stat_file_fp(
+            "03_vault/receipts/s6_cloudflare_rotation_and_gatekeeper_receipt.json",
+            "C:\\sovereign_manifold_v31\\03_vault\\receipts\\s6_cloudflare_rotation_and_gatekeeper_receipt.json",
+        );
+
+    if let Ok(guard) = cache_mtx.lock() {
+        if let Some(c) = guard.as_ref() {
+            if c.stat_fingerprint == fp && now_ms.saturating_sub(c.cached_at_ms) < 2500 {
+                return (
+                    c.holdout_ppl_json_val.clone(),
+                    c.holdout_ppl_status,
+                    clone_ota_meta(&c.live_ota),
+                    c.live_ver.clone(),
+                    c.d1_tables_synced_json.clone(),
+                    c.live_lean_thms,
+                    c.live_lean_ok,
+                    c.live_lean_badge.clone(),
+                    c.yk_configured,
+                );
+            }
+        }
+    }
+
+    let (holdout_ppl_json_val, holdout_ppl_status) = read_receipt_holdout_ppl_json();
+    let live_ota = v73_2_read_live_ota_metadata();
+    let live_ver = v73_2_read_live_release_version();
+    let (d1_cnt_opt, _) = v73_2_read_live_d1_user_tables();
+    let d1_tables_synced_json = match d1_cnt_opt {
+        Some(n) => n.to_string(),
+        None => String::from("null"),
+    };
+    let live_lean_thms = v73_2_count_live_lean_theorems();
+    let live_lean_ok = validate_live_lean_theorems_with_floor(live_lean_thms);
+    let live_lean_badge = if live_lean_ok {
+        format!("{}/{}", live_lean_thms, live_lean_thms)
+    } else {
+        String::from("UNMEASURED/OFFLINE")
+    };
+    let yk_configured = fs::metadata("03_vault/yubikey_fido2_allowed_signers").is_ok()
+        || fs::metadata("C:\\sovereign_manifold_v31\\03_vault\\yubikey_fido2_allowed_signers").is_ok();
+
+    let fresh = CachedTelemetryDiskMeta {
+        cached_at_ms: now_ms,
+        stat_fingerprint: fp,
+        holdout_ppl_json_val: holdout_ppl_json_val.clone(),
+        holdout_ppl_status,
+        live_ota: clone_ota_meta(&live_ota),
+        live_ver: live_ver.clone(),
+        d1_tables_synced_json: d1_tables_synced_json.clone(),
+        live_lean_thms,
+        live_lean_ok,
+        live_lean_badge: live_lean_badge.clone(),
+        yk_configured,
+    };
+    if let Ok(mut guard) = cache_mtx.lock() {
+        *guard = Some(fresh);
+    }
+    (
+        holdout_ppl_json_val,
+        holdout_ppl_status,
+        live_ota,
+        live_ver,
+        d1_tables_synced_json,
+        live_lean_thms,
+        live_lean_ok,
+        live_lean_badge,
+        yk_configured,
+    )
 }
 
 fn main() {

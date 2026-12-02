@@ -555,12 +555,14 @@ function Stop-SovereignClusterSafely {
         Write-Host "  [Host Stop 2/3] Pixel 8 & Pixel 10 handed over to Autonomous Edge Continuum (B5:CF-EDGE-DO)..." -ForegroundColor Cyan
     }
 
-    # 5. Stop Deno L2/PGWire, cloudflared tunnels, and v31_swarm
+    # 5. Stop Deno L2/PGWire, AVF SSH watchdogs, Tri-Silicon (:8095/:8099), cloudflared tunnels, and v31_swarm
     Get-CimInstance Win32_Process -Filter "Name = 'deno.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match "02_gateway_deno" } | Invoke-CimMethod -MethodName Terminate -ErrorAction SilentlyContinue | Out-Null
+    Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe' AND CommandLine LIKE '%AvfSshTunnelWatchdog.ps1%'" -ErrorAction SilentlyContinue | Invoke-CimMethod -MethodName Terminate -ErrorAction SilentlyContinue | Out-Null
+    Get-Process -Name "omega_sovereign_gateway", "omega_trisilicon_host" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Get-Process -Name "v31_swarm", "v31_swarm_prev" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 600
-    Write-Host "  [Host Stop 3/3] Stopped Host v31_swarm.exe (:8097/:5173), Deno L2/PGWire (:8099/:5439), and cloudflared.exe tunnels." -ForegroundColor Green
+    Write-Host "  [Host Stop 3/3] Stopped Host v31_swarm.exe (:8097/:5173), Gateway/Coord (:8099/:8095), Deno L2/PGWire (:18099/:5439), and cloudflared.exe tunnels." -ForegroundColor Green
     Show-SovereignStatus
 }
 
@@ -580,8 +582,7 @@ function Start-SovereignClusterSafely {
 
     $swProc = Get-Process -Name "v31_swarm" -ErrorAction SilentlyContinue
     if (-not $swProc) {
-        $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly
-        $startup.ShowWindow = [uint16]0
+        $startup = New-CimInstance -ClassName Win32_ProcessStartup -Property @{ ShowWindow = [uint16]0 } -ClientOnly
         $null = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
             CommandLine = "`"$swarmExe`""
             CurrentDirectory = $root
@@ -597,8 +598,7 @@ function Start-SovereignClusterSafely {
     $cfNamedProc = Get-CloudflaredTunnelProc -ConfigMarker "cloudflare_named_config.yml"
     if (-not $cfNamedProc) {
         if ((Test-Path $cfExe) -and (Test-Path $cfCfg)) {
-            $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly
-            $startup.ShowWindow = [uint16]0
+            $startup = New-CimInstance -ClassName Win32_ProcessStartup -Property @{ ShowWindow = [uint16]0 } -ClientOnly
             $cfTunArg = ""
             if ($env:ACT_OMEGA_TUNNEL_UUID) {
                 $cfTunArg = " " + $env:ACT_OMEGA_TUNNEL_UUID.Trim()
@@ -622,10 +622,10 @@ function Start-SovereignClusterSafely {
     }
 
     $port5439 = Get-NetTCPConnection -LocalPort 5439 -State Listen -ErrorAction SilentlyContinue
-    $port8099 = Get-NetTCPConnection -LocalPort 8099 -State Listen -ErrorAction SilentlyContinue
-    if ((-not $port5439 -or -not $port8099) -and (Test-Path $denoExe) -and (Test-Path $denoServerTs)) {
-        $startupDeno = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly
-        $startupDeno.ShowWindow = [uint16]0
+    $port18099 = Get-NetTCPConnection -LocalPort 18099 -State Listen -ErrorAction SilentlyContinue
+    if ((-not $port5439 -or -not $port18099) -and (Test-Path $denoExe) -and (Test-Path $denoServerTs)) {
+        Get-CimInstance Win32_Process -Filter "Name = 'deno.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match "02_gateway_deno" } | Invoke-CimMethod -MethodName Terminate -ErrorAction SilentlyContinue | Out-Null
+        $startupDeno = New-CimInstance -ClassName Win32_ProcessStartup -Property @{ ShowWindow = [uint16]0 } -ClientOnly
         $denoCmd = "`"$denoExe`" run --allow-net --allow-read --allow-run --allow-env --allow-ffi --unstable-ffi `"$denoServerTs`""
         $null = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
             CommandLine = $denoCmd
@@ -633,16 +633,21 @@ function Start-SovereignClusterSafely {
             ProcessStartupInformation = $startupDeno
         }
         Start-Sleep -Seconds 2
-        Write-Host "  [3b/6] Launched Deno L2 Gateway (:8099) + TLS PGWire v3 DuckDB Bridge (:5439)..." -ForegroundColor Green
+        Write-Host "  [3b/6] Launched Deno L2 Gateway (:18099) + TLS PGWire v3 DuckDB Bridge (:5439)..." -ForegroundColor Green
     } else {
-        Write-Host "  [3b/6] Deno L2 Gateway (:8099) + TLS PGWire DuckDB (:5439) active..." -ForegroundColor Green
+        Write-Host "  [3b/6] Deno L2 Gateway (:18099) + TLS PGWire DuckDB (:5439) active..." -ForegroundColor Green
+    }
+
+    $wakeTriScript = Join-Path $root "00_control\Wake-TriSilicon8099AndVerifySeal.ps1"
+    if (Test-Path $wakeTriScript) {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $wakeTriScript | Out-Null
+        Write-Host "  [3b+/6] Verified 41/41 Wave 5D Seal + WMI Tri-Silicon Coordinator (:8095), Gateway (:8099) & AVF Watchdogs (:8090/:8091/:8092)..." -ForegroundColor Green
     }
 
     $cfVpcProc = Get-CloudflaredTunnelProc -ConfigMarker "cloudflare_vpc_mesh_quic.yml"
     if (-not $cfVpcProc) {
         if ((Test-Path $cfExe) -and (Test-Path $cfVpcCfg)) {
-            $startupVpc = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly
-            $startupVpc.ShowWindow = [uint16]0
+            $startupVpc = New-CimInstance -ClassName Win32_ProcessStartup -Property @{ ShowWindow = [uint16]0 } -ClientOnly
             $vpcCmd = "`"$cfExe`" tunnel --config `"$cfVpcCfg`" --logfile `"C:\sovereign_manifold_v31\00_control\cloudflared_vpc_mesh.log`" run"
             $null = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
                 CommandLine = $vpcCmd

@@ -2,6 +2,7 @@ name = "sovereign-loq15-vpc-shadow"
 main = "worker_vpc_shadow_v3700.js"
 compatibility_date = "2026-07-28"
 account_id = "<EXTERNAL_CF_ACCOUNT_ID>"
+workers_dev = false
 
 routes = [
   { pattern = "act-omega-net.dev/*", zone_name = "act-omega-net.dev" },

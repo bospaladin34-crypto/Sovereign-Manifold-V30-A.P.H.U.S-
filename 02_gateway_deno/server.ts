@@ -2,7 +2,7 @@ import { VOCAB_240, FREE_WORD_SET, SVO_SLOT_SETS, tokenizeSubwords240, detokeniz
 import { getPgWireStatus, startPgWireDuckdbServer } from "./pgwire_duckdb_server.ts";
 
 const PORT_TCP = Number(Deno.env.get("DENO_TCP_PORT") || "18098");
-const PORT_HTTP = 8099;
+const PORT_HTTP = Number(Deno.env.get("DENO_HTTP_PORT") || "18099");
 const MODEL_PATH = "C:\\sovereign_manifold_v31\\03_vault\\models\\model_harmonic_iii_240.e8q";
 
 const TOKEN_PROMPT = 237;

@@ -1,7 +1,7 @@
 {
     "schema":  "ACT_OMEGA_V73_FETCH_LIST_AND_NEGATIVE_TEST_AUDIT_V1",
     "version":  "v74.1.0",
-    "generated_at_utc":  "2026-12-02T21:34:01Z",
+    "generated_at_utc":  "2026-12-02T22:04:12Z",
     "author":  "Donevin Frownfelter (@bospaladin34-crypto)",
     "disposition":  "v73.2.5 Certified FULL ALL CLEAR -\u003e v74.0.0 Stage A -\u003e v74.1.0 Stage B (SH-XI-v7400-50M 51,356,432-Param CUDA + Dual-AVF GRPO RLVR; Organic Gate 5 MEASURED ifeval_lite_64_passed=58 + gauntlet_8turn_passed=8 + unseen_stage_b_holdouts_passed_of_5=5 + Monotonic 3-Shell 2.842434 -\u003e 2.842246 -\u003e 2.831791 BPB; 1,060/1,060 Lean 4 QED)",
     "sh_xi_turn_counter_receipt_parity":  {
@@ -161,9 +161,9 @@
                                                           },
                                                           {
                                                               "path":  "00_control/Sovereign-Lifecycle.ps1",
-                                                              "lines":  714,
-                                                              "bytes":  41004,
-                                                              "sha256":  "b6b6501fb7b572bdda9f09842e01d57b397e991ceb677669645bd2875cba836a",
+                                                              "lines":  719,
+                                                              "bytes":  42082,
+                                                              "sha256":  "c996b868d193d140514c3a92b1eed7b9ccdd728be74261a35d04435e2da8b18d",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Sovereign-Lifecycle.ps1 -Action verify",
                                                               "exit_code":  0,
                                                               "summary":  "Passed 6/6 Sovereign Lifecycle verification layers."
@@ -419,12 +419,12 @@
                                                                             },
                                                                             {
                                                                                 "name":  "sh_xi_v744_6pool_worksteal_throughput_receipt.json",
-                                                                                "bytes":  1474,
-                                                                                "sha256":  "59220ca6b378835804b717c6efbe58941c4268b0b08a91ff87beee8e085d4657",
-                                                                                "git_blob_sha1":  "03141695c61ccec9114278b89571cfa2ddb3b389",
+                                                                                "bytes":  1477,
+                                                                                "sha256":  "de26ad5d3a8a0327a2c7b5c825201b95ad16f322308aad3c96a05300e214909c",
+                                                                                "git_blob_sha1":  "98265474c3da49233eba3ae221ab101102fabf39",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-02T04:45:26Z",
+                                                                                "last_write_utc":  "2026-12-02T22:01:08Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Tool 440 (/api/v1/sh_xi/trisilicon_worksteal_accelerate) records live 6-pool Tri-Silicon + 4.543 TOPS Edge TPU GOPS, E8Key128 KV scoring, and clustered lm_head speedup_x."
                                                                             },
@@ -871,11 +871,11 @@
                                                                             {
                                                                                 "name":  "v73_2_4_sh_xi_turn_counter_receipt.json",
                                                                                 "bytes":  11850,
-                                                                                "sha256":  "86ea06306a0b27ad3dddde576c9974328fbb1ff6d17597b70bf7f05a60a71d12",
-                                                                                "git_blob_sha1":  "53e3a0f54f76e1509287b227e4b90d7d8f698ea8",
+                                                                                "sha256":  "662df0ac1e04dc08e08480dba65b0f23359e0134252c930634fdf03481f7a106",
+                                                                                "git_blob_sha1":  "ec22d2df340aaddeb96e86149c6a474798b59509",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-02T21:33:54Z",
+                                                                                "last_write_utc":  "2026-12-02T22:04:03Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Verify-ShXiTurnCountersReceipt.ps1 updates ledger_sha256, final_global_turn_seq, session_count, and generated_at_utc LAST after all /converse \u0026 /v1/chat/completions suites."
                                                                             },
@@ -1068,12 +1068,12 @@
                                                                             },
                                                                             {
                                                                                 "name":  "v74_4_chain442_master_certification_receipt.json",
-                                                                                "bytes":  716,
-                                                                                "sha256":  "54f1da593450fd73d02495b3a7fe1319e7aa7ff95d98ac33be2403bdbd84af73",
-                                                                                "git_blob_sha1":  "38bbde229773a685c4b1dba1bd30d6ca862021a7",
+                                                                                "bytes":  717,
+                                                                                "sha256":  "3dc2e92efbc5a162a82973f66684563fb47a022417d3d671df738aa141602ffb",
+                                                                                "git_blob_sha1":  "ec3da713715ef2d27b3f5d0cf84bc1f3a31bf2fe",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-02T04:45:26Z",
+                                                                                "last_write_utc":  "2026-12-02T22:03:56Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Tool 442 (/api/v1/chain442/master_certification) records live CHAIN 442 verification latency, 6-pool GOPS, bus sequence, and E: writeback SHA-256."
                                                                             },

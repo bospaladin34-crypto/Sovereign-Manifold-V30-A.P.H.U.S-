@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import {
   Activity,
   AudioLines,
@@ -7393,6 +7393,17 @@ export function VesperSettingsView({
   );
 }
 
+const MemoVesperArachneHudShimeji = React.memo(VesperArachneHudShimeji);
+const MemoVesperClsMeterBar = React.memo(VesperClsMeterBar);
+const MemoVesperHeaderBar = React.memo(VesperHeaderBar);
+const MemoVesperNavRail = React.memo(VesperNavRail);
+const MemoVesperCalmView = React.memo(VesperCalmView);
+const MemoVesperProofView = React.memo(VesperProofView);
+const MemoVesperVaultView = React.memo(VesperVaultView);
+const MemoVesperToolsView = React.memo(VesperToolsView);
+const MemoVesperOmegaLabsView = React.memo(VesperOmegaLabsView);
+const MemoVesperSettingsView = React.memo(VesperSettingsView);
+
 export function App() {
   // v73.2.5 Vesper Multi-Mode Mica Shell Persistent State, SH-XI Multi-Turn Session & CLS 0.00 Layout State
   const [vesperMode, setVesperModeState] = useState<VesperShellMode>(() => {
@@ -10189,7 +10200,7 @@ export function App() {
     }
   };
 
-  const cards15 = [
+  const cards15 = useMemo(() => [
     {
       title: "15.965 Hz DECADIC EPOCH CLOCK",
       primary: `${tel.p10_sensor_hz.toFixed(3)} Hz / ${tel.coherence_mult.toFixed(2)}x COHERENCE`,
@@ -10299,7 +10310,7 @@ export function App() {
       sector: 15,
       endpoint: "/api/v1/card/execute?card_id=14"
     }
-  ];
+  ], [tel, cfGovernor, sh9State.post_train_perplexity, sh9State.post_holdout_perplexity, vesperTelemetrySource]);
 
   const OFFICIAL_ARTWORKS = [
     {
@@ -10929,8 +10940,8 @@ export function App() {
     runSh9Compositional();
   }, []);
 
-  const sectorNormsArr = tel.sector_norms_csv.split(",").map(Number);
-  const sectorHashesArr = tel.sector_hashes_csv.split(",");
+  const sectorNormsArr = useMemo(() => tel.sector_norms_csv.split(",").map(Number), [tel.sector_norms_csv]);
+  const sectorHashesArr = useMemo(() => tel.sector_hashes_csv.split(","), [tel.sector_hashes_csv]);
   const pulseCol = tel.generation % 130;
   const cellColor = (r: number, c: number) => {
     const bankOffset = (heatmapBank * 37) % 2080;
@@ -10955,7 +10966,7 @@ export function App() {
     return "#131922";
   };
 
-  const vesperLiveReceiptLines: string[] =
+  const vesperLiveReceiptLines: string[] = useMemo(() =>
     vesperTelemetrySource === "UNMEASURED/OFFLINE"
       ? [
           "STATUS · UNMEASURED/OFFLINE (:8097 L0 daemon unreachable — zero synthetic values emitted)",
@@ -10973,7 +10984,9 @@ export function App() {
           `7,777D Coprime CRT · 3333 / 2828 / 1617 · Stiefel Err ${tel.stiefel_ortho_err.toExponential(2)}`,
           `5-Pool Tri-Silicon · ${tel.cluster_total_kops.toFixed(1)}k ops/s · RTX ${tel.rtx_temp_c.toFixed(0)}°C / P10 ${tel.p10_temp_c.toFixed(1)}°C / P8 ${tel.p8_temp_c.toFixed(1)}°C`,
           `Write-Back Ledger · Seq #${writebackStatus.seq} · SHA-256 ${writebackStatus.sha256}`
-        ];
+        ],
+    [vesperTelemetrySource, tel.generation, tel.decadic_sub_epoch, tel.lean4_theorems_qed, tel.lean4_qed, tel.lean4_verify_ms, tel.stiefel_ortho_err, tel.cluster_total_kops, tel.rtx_temp_c, tel.p10_temp_c, tel.p8_temp_c, writebackStatus.seq, writebackStatus.sha256]
+  );
 
   return (
     <div
@@ -11045,7 +11058,7 @@ export function App() {
         }
       >
         {vesperMode !== "classic" && (
-          <VesperHeaderBar
+          <MemoVesperHeaderBar
             mode={vesperMode}
             onSelectMode={selectVesperMode}
             isFluid={isVesperFluid}
@@ -11087,7 +11100,7 @@ export function App() {
           }
         >
           {vesperMode !== "classic" && (
-            <VesperNavRail
+            <MemoVesperNavRail
               activeRail={vesperActiveRail}
               onSelectMode={selectVesperMode}
               onVesperPing={() => {
@@ -11115,7 +11128,7 @@ export function App() {
           >
             {vesperMode !== "classic" && (vesperMode === "calm" || vesperMode === "settings") && (
               <div style={{ maxWidth: 820, margin: "0 auto" }}>
-                <VesperClsMeterBar
+                <MemoVesperClsMeterBar
                   isOpen={vesperClsBarOpen}
                   onToggleOpen={() => setVesperClsBarOpen(!vesperClsBarOpen)}
                   showSkeleton={vesperShowSkeleton}
@@ -11139,7 +11152,7 @@ export function App() {
             )}
 
             {vesperMode === "calm" && (
-              <VesperCalmView
+              <MemoVesperCalmView
                 showSkeleton={vesperShowSkeleton}
                 telemetrySource={vesperTelemetrySource}
                 input={vesperCalmInput}
@@ -11187,7 +11200,7 @@ export function App() {
             )}
 
             {vesperMode === "proof" && (
-              <VesperProofView
+              <MemoVesperProofView
                 showSkeleton={vesperShowSkeleton}
                 telemetrySource={vesperTelemetrySource}
                 openRow={vesperProofOpenRow}
@@ -11211,7 +11224,7 @@ export function App() {
             )}
 
             {vesperMode === "vault" && (
-              <VesperVaultView
+              <MemoVesperVaultView
                 showSkeleton={vesperShowSkeleton}
                 telemetrySource={vesperTelemetrySource}
                 ssdActivePath={tel.ssd_tier2_active_path}
@@ -11226,7 +11239,7 @@ export function App() {
             )}
 
             {vesperMode === "tools" && (
-              <VesperToolsView
+              <MemoVesperToolsView
                 telemetrySource={vesperTelemetrySource}
                 termOut={termOut}
                 writebackStatus={writebackStatus}
@@ -11244,7 +11257,7 @@ export function App() {
             )}
 
             {vesperMode === "labs" && (
-              <VesperOmegaLabsView
+              <MemoVesperOmegaLabsView
                 telemetrySource={vesperTelemetrySource}
                 operatorPasskey={operatorPasskey}
                 onPasskeyChange={setOperatorPasskey}
@@ -11261,7 +11274,7 @@ export function App() {
             )}
 
             {vesperMode === "settings" && (
-              <VesperSettingsView
+              <MemoVesperSettingsView
                 operatorPasskey={operatorPasskey}
                 onPasskeyChange={setOperatorPasskey}
                 operatorUnlocked={operatorUnlocked}
@@ -15308,7 +15321,7 @@ export function App() {
       </div>
 
       {/* Vesper-Arachne E8 Inverse-Kinematic HUD Shimeji Companion (60 FPS WebGPU/HTML5 Canvas) */}
-      <VesperArachneHudShimeji
+      <MemoVesperArachneHudShimeji
         isDocked={vesperDocked}
         onToggleDock={() => setVesperDocked(!vesperDocked)}
         selectedCardIndex={selectedCard}

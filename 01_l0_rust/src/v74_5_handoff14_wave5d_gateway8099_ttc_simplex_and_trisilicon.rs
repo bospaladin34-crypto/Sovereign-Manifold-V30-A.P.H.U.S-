@@ -351,7 +351,14 @@ pub fn v74_5_probe_live_6pool_trisilicon_stack(force_refresh: bool) -> V74_5Live
 
     if let Some((200, body)) = v74_5_http_loopback_req(8095, "GET", "/v1/cluster/status", "", 450) {
         snap.coord_8095_online = true;
-        snap.host_hetero_gops = v74_5_extract_f64(&body, "hetero_host_gops_eq").unwrap_or(0.0);
+        let raw_hetero = v74_5_extract_f64(&body, "hetero_host_gops_eq").unwrap_or(0.0);
+        let avx2_gemm = v74_5_extract_f64(&body, "avx2_gemm_gops").unwrap_or(0.0);
+        let vk_smem_gemm = v74_5_extract_f64(&body, "vk_smem_gemm_gops").unwrap_or(0.0);
+        snap.host_hetero_gops = if raw_hetero > 0.0 {
+            raw_hetero
+        } else {
+            avx2_gemm + vk_smem_gemm
+        };
         snap.host_subternary_gops =
             v74_5_extract_f64(&body, "subternary_vpshufb_gops_eq").unwrap_or(0.0);
         snap.p10_buenos_tpu_gops = v74_5_extract_f64(&body, "tpu_peak_gops")
@@ -365,10 +372,10 @@ pub fn v74_5_probe_live_6pool_trisilicon_stack(force_refresh: bool) -> V74_5Live
         snap.cluster_ttc_gops_eq = v74_5_extract_f64(&body, "cluster_ttc_gops_eq").unwrap_or(0.0);
         if body.contains("\"mali_ready\":true") {
             snap.p8_mali_8092_online = true;
-            // Derive P8 Mali-G715 + 9c SMMLA contribution from measured 3-GPU fanout minus host & P10 PVR
-            let derived_p8 = (snap.trisilicon_3gpu_gops_eq
-                - snap.host_hetero_gops.min(snap.trisilicon_3gpu_gops_eq) * 0.4)
-                .max(0.0);
+            // Derive P8 Mali-G715 + 9c SMMLA contribution from measured 3-GPU fanout minus host & P10 PVR shares
+            let host_gpu_share = vk_smem_gemm.min(snap.trisilicon_3gpu_gops_eq * 0.45);
+            let p10_gpu_share = snap.p10_pvr_gops.min(snap.trisilicon_3gpu_gops_eq * 0.30);
+            let derived_p8 = (snap.trisilicon_3gpu_gops_eq - host_gpu_share - p10_gpu_share).max(0.0);
             snap.p8_mali_smmla_gops = if derived_p8 > 0.0 { derived_p8 } else { 0.0 };
         }
         snap.sheaf_6arch_h1_zero = body.contains("\"chain_verified\":true");

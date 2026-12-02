@@ -67,11 +67,66 @@ id = "<EXTERNAL_KV_ID>" # act_omega_kv_vault
 binding = "ACT_OMEGA_ANALYTICS"
 dataset = "act_omega_edge_telemetry"
 
+[limits]
+cpu_ms = 30000
+
+# --- Cloudflare Workers Paid: Queues Telemetry WAL & DLQ ---
+[[queues.producers]]
+binding = "ACT_OMEGA_WAL_QUEUE"
+queue = "act-omega-telemetry-wal-queue"
+
+[[queues.consumers]]
+queue = "act-omega-telemetry-wal-queue"
+max_batch_size = 25
+max_batch_timeout = 5
+max_retries = 3
+dead_letter_queue = "act-omega-dlq"
+
+[[queues.consumers]]
+queue = "act-omega-dlq"
+max_batch_size = 10
+max_batch_timeout = 10
+max_retries = 2
+
 # --- Cloudflare Flagship (Beta): Runtime Feature Flags ---
 [[flagship]]
 binding = "ACT_OMEGA_FLAGS"
 app_id = "<EXTERNAL_FLAGSHIP_APP_ID>"
 
-# --- Cloudflare Cron Triggers (15-Minute Sync Pulse) ---
+# --- Cloudflare Workers Paid: Cross-Script Workflow Binding ---
+[[workflows]]
+name = "act-omega-audit-sync-workflow"
+binding = "ACT_OMEGA_WORKFLOW"
+class_name = "SovereignAuditSyncWorkflow"
+script_name = "sovereign-paid-workflow"
+
+# --- Cloudflare Cron Triggers (5-Minute Paid Sync Pulse) ---
 [triggers]
-crons = ["*/15 * * * *"]
+crons = ["*/5 * * * *"]
+
+# --- Cloudflare Workers Paid: Hyperdrive -> Local TLS PGWire DuckDB (:5439) ---
+[[hyperdrive]]
+binding = "ACT_OMEGA_HYPERDRIVE"
+id = "<EXTERNAL_HYPERDRIVE_ID>"
+
+# --- Cloudflare Workers VPC Services (sovereign-vpc-mesh QUIC) ---
+[[vpc_services]]
+binding = "ANCHOR_L0_VPC"
+service_id = "<EXTERNAL_VPC_ANCHOR_ID>"
+
+[[vpc_services]]
+binding = "DENO_L2_VPC"
+service_id = "<EXTERNAL_VPC_DENO_ID>"
+
+[[vpc_services]]
+binding = "PIXEL10_EDGE_VPC"
+service_id = "<EXTERNAL_VPC_P10_ID>"
+
+[[vpc_services]]
+binding = "PIXEL8_APEX_VPC"
+service_id = "<EXTERNAL_VPC_P8_ID>"
+
+# --- Service Binding to Isolated Paid Workflow/Sockets Worker ---
+[[services]]
+binding = "ACT_OMEGA_WORKFLOW_SVC"
+service = "sovereign-paid-workflow"

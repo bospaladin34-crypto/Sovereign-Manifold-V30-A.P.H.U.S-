@@ -455,6 +455,9 @@ namespace SovereignManifoldDesktop
         [DllImport("user32.dll")]
         public static extern bool SetForegroundWindow(IntPtr hWnd);
 
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool DestroyIcon(IntPtr hIcon);
+
         private NotifyIcon _trayIcon;
         private SovereignWidgetForm _widgetForm;
         private System.Windows.Forms.Timer _pollTimer;
@@ -557,7 +560,7 @@ namespace SovereignManifoldDesktop
                     "\u2022 Shards / Neurons: 84,480 (Core 21,120 + Exp 21,120 + Tier-3 21,120 + Tier-4 21,120)\n" +
                     "\u2022 Bijected 64B Cachelines: 262,144 (168,960 .npage + 84,480 .spage + 8,704 .e8z = 16.00 MiB)\n" +
                     "\u2022 Synapses: 4,055,040 Synapses (1.35M .npage + 2.70M .spage Auxiliary Bank)\n" +
-                    "\u2022 Sovereign Harmonic XI (SH4Z v7400): 51.36M Params, 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU Work-Steal (E8Key128 KV LUT + 30.36x Clustered lm_head)\n" +
+                    "\u2022 Sovereign Harmonic XI (SH4Z v7400): 51.36M Params, 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU Work-Steal (E8Key128 KV LUT + K=512 Clustered lm_head)\n" +
                     "\u2022 15-Station Omega Labs & Cloud VPC: Dynamic Live Suite Bridge (T405..T418, OMC6/OSP4/OTRI Seqlock Buses), 5-Service QUIC Mesh & TLS PGWire :5439 -> DuckDB + Hyperdrive\n" +
                     "\u2022 Native Gemma 4 Vaults: E4B-it (2.12 GB) + 12B-it (3.17 GB) = 5.30 GB .sh4z\n" +
                     "\u2022 Columns: 1,920 Chair-44 Columns | Sub-Domains: 192 (48 x 4)\n" +
@@ -613,6 +616,7 @@ namespace SovereignManifoldDesktop
                     try
                     {
                         HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:8097/api/v1/vesper_arachne/ik_swarm_companion");
+                        AttachLocalOperatorHeader(req);
                         req.Timeout = 1500;
                         using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
                         {
@@ -699,7 +703,17 @@ namespace SovereignManifoldDesktop
                     g.DrawString("\u03A974", f, br, 3, 9);
                 }
                 IntPtr hIcon = bmp.GetHicon();
-                return Icon.FromHandle(hIcon);
+                try
+                {
+                    using (Icon tmp = Icon.FromHandle(hIcon))
+                    {
+                        return (Icon)tmp.Clone();
+                    }
+                }
+                finally
+                {
+                    DestroyIcon(hIcon);
+                }
             }
         }
 
@@ -785,7 +799,7 @@ namespace SovereignManifoldDesktop
                 {
                     HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:8097" + endpointOrCmd);
                     AttachLocalOperatorHeader(req);
-                    req.Timeout = 2000;
+                    req.Timeout = 30000;
                     using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
                     using (StreamReader sr = new StreamReader(resp.GetResponseStream()))
                     {

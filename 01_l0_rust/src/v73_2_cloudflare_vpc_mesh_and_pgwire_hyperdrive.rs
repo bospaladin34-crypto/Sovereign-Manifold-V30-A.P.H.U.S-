@@ -176,7 +176,7 @@ pub fn v73_2_dispatch_tool_400_vpc_registry_probe(_payload: &str) -> String {
     let has_hyperdrive = wrangler_txt.contains("ACT_OMEGA_HYPERDRIVE") && wf_txt.contains("ACT_OMEGA_HYPERDRIVE");
 
     let p_anchor = v73_0_probe_station_live_json(8097, "/api/v1/status", 250);
-    let p_deno = v73_0_probe_station_live_json(8099, "/api/v1/pgwire/status", 250);
+    let p_deno = v73_0_probe_station_live_json(18099, "/api/v1/pgwire/status", 250);
     let p_p10 = v73_0_probe_station_live_json(19788, "/api/health", 350);
     let p_p8 = v73_0_probe_station_live_json(19792, "/api/health", 350);
 
@@ -202,7 +202,7 @@ pub fn v73_2_dispatch_tool_400_vpc_registry_probe(_payload: &str) -> String {
     let targets_json = format!(
         "\x5b{},{},{},{}\x5d",
         fmt_probe("act-omega-anchor-l0-vpc", "ANCHOR_L0_VPC", 8097, &p_anchor),
-        fmt_probe("act-omega-deno-l2-vpc", "DENO_L2_VPC", 8099, &p_deno),
+        fmt_probe("act-omega-deno-l2-vpc", "DENO_L2_VPC", 18099, &p_deno),
         fmt_probe("act-omega-pixel10-edge-vpc", "PIXEL10_EDGE_VPC", 19788, &p_p10),
         fmt_probe("act-omega-pixel8-apex-vpc", "PIXEL8_APEX_VPC", 19792, &p_p8),
     );
@@ -238,7 +238,7 @@ pub fn v73_2_dispatch_tool_401_mesh_device_roster(_payload: &str) -> String {
     let reg_conns = log_txt.matches("Registered tunnel connection").count();
 
     let rtt_anchor = v73_2_tcp_connect_ms(8097, 200, false);
-    let rtt_deno = v73_2_tcp_connect_ms(8099, 200, false);
+    let rtt_deno = v73_2_tcp_connect_ms(18099, 200, false);
     let rtt_pgwire = v73_2_tcp_connect_ms(5439, 200, true);
     let rtt_p10 = v73_2_tcp_connect_ms(19788, 250, false);
     let rtt_p8_http = v73_2_tcp_connect_ms(19792, 250, false);
@@ -268,7 +268,7 @@ pub fn v73_2_dispatch_tool_401_mesh_device_roster(_payload: &str) -> String {
     let nodes_json = format!(
         "\x5b{},{},{},{},{},{}\x5d",
         fmt_sock("anchor-1-lenovo-loq15-wifi", "lan-wifi/32", 8097, &rtt_anchor),
-        fmt_sock("anchor-1-host-hotspot", "lan-hotspot/32", 8099, &rtt_deno),
+        fmt_sock("anchor-1-host-hotspot", "lan-hotspot/32", 18099, &rtt_deno),
         fmt_sock("anchor-1-duckdb-pgwire-tls", "127.0.0.1/32", 5439, &rtt_pgwire),
         fmt_sock("edge-1-pixel10-npu", "edge-1-lan/32", 19788, &rtt_p10),
         fmt_sock("edge-2-pixel8-pocket-http", "edge-2-lan/32", 19792, &rtt_p8_http),
@@ -297,7 +297,7 @@ pub fn v73_2_dispatch_tool_402_pgwire_duckdb_audit(_payload: &str) -> String {
     let cert_present = fs::metadata(V73_2_PGWIRE_CERT_PATH).is_ok() && fs::metadata(V73_2_PGWIRE_CA_PATH).is_ok();
     let duckdb_bin_present = fs::metadata(V73_2_DUCKDB_EXE_PATH).is_ok();
 
-    let status_res = v73_0_probe_station_live_json(8099, "/api/v1/pgwire/status", 300);
+    let status_res = v73_0_probe_station_live_json(18099, "/api/v1/pgwire/status", 300);
     let pgwire_http_online = status_res.is_ok();
     let pgwire_preview = match &status_res {
         Ok((body, _)) => body.clone(),

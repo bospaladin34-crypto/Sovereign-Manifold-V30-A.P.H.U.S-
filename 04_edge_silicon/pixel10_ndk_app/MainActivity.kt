@@ -1894,34 +1894,34 @@ val VESPER_DOMAINS_CATALOG: List<VesperDomainDef> = listOf(
 )
 
 object VesperMobileBackendClient {
+    @Volatile var lastGoodBearer: String = ""
+
     val bearerCandidates = listOf(
         "http://127.0.0.1:8097",
-        "http://garlock00:8097",
-        "http://192.168.137.1:8097",
-        "http://192.168.44.1:8097",
         "https://api.act-omega-net.dev",
-        "https://act-omega-net.dev",
-        "https://sovereign-loq15-vpc-shadow.bospaladin34.workers.dev"
+        "https://act-omega-net.dev"
     )
 
     fun buildBearerCandidates(context: Context?): List<String> {
         val customTs = context?.let { VesperShellPrefs.loadTailscaleUrl(it) }.orEmpty()
-        val ordered = mutableListOf(
-            "http://127.0.0.1:8097",
-            "http://garlock00:8097"
-        )
+        val cached = lastGoodBearer
+        val ordered = mutableListOf<String>()
+        if (cached.isNotBlank()) {
+            ordered.add(cached)
+        }
+        ordered.add("http://127.0.0.1:8097")
         if (customTs.isNotBlank() && !ordered.contains(customTs)) {
             ordered.add(customTs)
         }
         ordered.addAll(
             listOf(
-                "http://192.168.137.1:8097",
-                "http://192.168.44.1:8097",
                 "https://api.act-omega-net.dev",
-                "https://act-omega-net.dev",
-                "https://sovereign-loq15-vpc-shadow.bospaladin34.workers.dev"
+                "https://act-omega-net.dev"
             )
         )
+        // Loopback fast-fails (<5ms ECONNREFUSED) when unplugged; dead LAN/workers.dev
+        // bearers omitted so unplugged mobile resolves cached/Tailscale/Cloudflare WAN
+        // immediately without 4.4s-13.2s socket timeout cascades.
         return ordered.distinct()
     }
 
@@ -1975,6 +1975,7 @@ object VesperMobileBackendClient {
                     lastCode = code
                     val measuredRtt = (SystemClock.elapsedRealtime() - t0).toDouble()
                     if (code in 200..299) {
+                        lastGoodBearer = base
                         val body = conn.inputStream.bufferedReader().use { it.readText() }
                         val parsed = try {
                             JSONObject(body)

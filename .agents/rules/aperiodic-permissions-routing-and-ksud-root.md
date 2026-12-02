@@ -3,7 +3,7 @@ trigger: glob
 globs: "01_l0_rust/src/v54_5*.rs, 01_l0_rust/src/v55*.rs, 01_l0_rust/src/v56*.rs, 04_edge_silicon/**/*, pixel8_shiba_ksu/**/*, 00_control/pixel8_shiba_ksu/**/*"
 description: "Aperiodic Permissions Routing (APR) 4-Ring Capability Stratifier (Rings A0..A3, OWNED_SILICON_ONLY) and Pixel 8 (<DYNAMIC_ADB_SERIAL>) KernelSU-Next ksud 3.4.2 root governance with untouched factory stock slot _b rollback invariance."
 ---
-# Aperiodic Permissions Routing & Pixel 8 Root Governance Rules (ACT-Omega Net v70.0.0 | CHAIN 316 | 840/840 QED)
+# Aperiodic Permissions Routing & Pixel 8 Root Governance Rules (ACT-Omega Net v74.4.0 | CHAIN 442 | 1,060 / 1,060 QED)
 
 1. **APR 4-Ring Capability Stratifier (`OWNED_SILICON_ONLY`)**:
    - **Ring A0 — Bare-Metal Root & Hardware Accelerators (`OWNED_SILICON_ONLY`)**:

@@ -942,8 +942,19 @@ pub fn v57_execute_aegis_7stage_harness(input: &str, sub_epoch: u64) -> String {
     // Stage 7: Dendritic STDP Synaptic Update on synapses_v5700_2027520.spage (Hemisphere-0 .npage untouched)
     let t_s7 = Instant::now();
     let mut stdp_updated = false;
+    let e_spage_only = v57_parse_field(input, "e_vault_spage_only") == "true"
+        && std::path::Path::new("E:/Sovereign_Manifold_SSD_Vault/weights").exists();
+    let active_spage_path = if e_spage_only {
+        let ep = "E:/Sovereign_Manifold_SSD_Vault/weights/synapses_v5700_2027520.spage";
+        if !std::path::Path::new(ep).exists() && std::path::Path::new(V57_SPAGE_PATH).exists() {
+            let _ = fs::copy(V57_SPAGE_PATH, ep);
+        }
+        ep
+    } else {
+        V57_SPAGE_PATH
+    };
     if triple_oracle_passed {
-        if let Ok(mut spage_file) = fs::OpenOptions::new().read(true).write(true).open(V57_SPAGE_PATH) {
+        if let Ok(mut spage_file) = fs::OpenOptions::new().read(true).write(true).open(active_spage_path) {
             let neuron_spage_off = (target_neuron * 64) as u64;
             if spage_file.seek(SeekFrom::Start(neuron_spage_off)).is_ok() {
                 let mut syn_bytes = Vec::with_capacity(4);
@@ -1099,9 +1110,15 @@ pub fn v57_run_single_autonomous_cron_tick(trigger_source: &str) -> String {
     let domain_id = (tick_num - 1) % 8;
     let (domain_slug, domain_goal) = v57_domain_goal_for_tick(tick_num - 1);
 
+    let is_bg_cron = trigger_source == "DAEMON_BOOT_TICK"
+        || trigger_source == "AUTONOMOUS_SCHEDULED_CRON";
+    let e_vault_mounted = std::path::Path::new("E:/Sovereign_Manifold_SSD_Vault/coordinator_bus").exists();
     let harness_input = format!(
-        "{{\"goal\":\"{} (Tick {} SubEpoch {})\",\"ring_level\":\"RingA0\",\"model\":\"HYBRID_E4B_12B_SH4Z\"}}",
-        domain_goal, tick_num, sub_epoch
+        "{{\"goal\":\"{} (Tick {} SubEpoch {})\",\"ring_level\":\"RingA0\",\"model\":\"HYBRID_E4B_12B_SH4Z\",\"e_vault_spage_only\":\"{}\"}}",
+        domain_goal,
+        tick_num,
+        sub_epoch,
+        if is_bg_cron && e_vault_mounted { "true" } else { "false" }
     );
     let harness_json = v57_execute_aegis_7stage_harness(&harness_input, sub_epoch);
     let harness_status = v57_parse_field(&harness_json, "status");
@@ -1144,8 +1161,10 @@ pub fn v57_run_single_autonomous_cron_tick(trigger_source: &str) -> String {
     if let Ok(mut f_e) = fs::OpenOptions::new().create(true).append(true).open(V57_CRON_LEDGER_E_PATH) {
         let _ = f_e.write_all(record_line.as_bytes());
     }
-    if let Ok(mut f_loc) = fs::OpenOptions::new().create(true).append(true).open(V57_CRON_LEDGER_LOCAL_PATH) {
-        let _ = f_loc.write_all(record_line.as_bytes());
+    if !is_bg_cron || !e_vault_mounted {
+        if let Ok(mut f_loc) = fs::OpenOptions::new().create(true).append(true).open(V57_CRON_LEDGER_LOCAL_PATH) {
+            let _ = f_loc.write_all(record_line.as_bytes());
+        }
     }
 
     // Also write the latest autonomous delta snapshot to E:/Sovereign_Manifold_SSD_Vault/autopoietic_codegen/npage_shard_deltas/

@@ -1591,6 +1591,21 @@ function Run-StaticGatekeeperChecks {
         $failures.Add("WAVE5D_SEAL_MANIFEST_MISSING: SHA256SUMS_T433_WAVE5D.txt not found")
     }
 
+    # 13. L0 v31_swarm.rs Binary/Library Mirror & Vesper ESP Lean 4 Mirror Lockstep
+    $swBin = Join-Path $RepoRoot "01_l0_rust\src\bin\v31_swarm.rs"
+    $swLib = Join-Path $RepoRoot "01_l0_rust\src\v31_swarm.rs"
+    if ((Test-Path -LiteralPath $swBin -PathType Leaf) -and (Test-Path -LiteralPath $swLib -PathType Leaf)) {
+        if ((Get-FileHash -LiteralPath $swBin -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $swLib -Algorithm SHA256).Hash) {
+            $failures.Add("SWARM_MIRROR_DRIFT: 01_l0_rust/src/bin/v31_swarm.rs != 01_l0_rust/src/v31_swarm.rs")
+        }
+    }
+    $leanEsp = Join-Path $RepoRoot "07_vesper_os_ssd\ESP\ACT_OMEGA\SovereignManifoldTheorems.lean"
+    if (-not $LeanOverridePath -and (Test-Path -LiteralPath $leanVault -PathType Leaf) -and (Test-Path -LiteralPath $leanEsp -PathType Leaf)) {
+        if ((Get-FileHash -LiteralPath $leanVault -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $leanEsp -Algorithm SHA256).Hash) {
+            $failures.Add("LEAN4_ESP_MIRROR_DRIFT: 03_vault/lean4/SovereignManifoldTheorems.lean != 07_vesper_os_ssd/ESP/ACT_OMEGA/SovereignManifoldTheorems.lean")
+        }
+    }
+
     return ,$failures
 }
 

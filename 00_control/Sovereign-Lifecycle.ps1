@@ -192,11 +192,16 @@ function Invoke-SovereignContinuumHandover {
     Write-Host "   EDGE CONTINUUM & UNPLUGGED SHM HANDOVER ($HandoverMode)" -ForegroundColor Cyan
     Write-Host "==========================================================================" -ForegroundColor Cyan
 
-    $prof = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/diagnostics/v44_self_profiler" -TimeoutSec 2
-    $harn = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/harness/metabolic_5w1h" -TimeoutSec 2
-    $atp = if ($harn -and $harn.metabolic_atp_score) { $harn.metabolic_atp_score } else { 0.8920 }
-    $kops = if ($prof -and $prof.cluster_kops) { $prof.cluster_kops } else { 4520.0 }
-    $rtxT = if ($prof -and $prof.rtx3050_temp_c) { $prof.rtx3050_temp_c } else { 49.0 }
+    $prof = $null
+    $harn = $null
+    try { $prof = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/diagnostics/v44_self_profiler" -TimeoutSec 2 } catch {}
+    try { $harn = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/harness/metabolic_5w1h" -TimeoutSec 2 } catch {}
+    $liveMeasured = ($null -ne $prof) -and ($null -ne $harn)
+    $atp = if ($harn -and $null -ne $harn.metabolic_atp_score) { $harn.metabolic_atp_score } else { $null }
+    $kops = if ($prof -and $null -ne $prof.cluster_kops) { $prof.cluster_kops } else { $null }
+    $rtxT = if ($prof -and $null -ne $prof.rtx3050_temp_c) { $prof.rtx3050_temp_c } else { $null }
+    $v6900Path = "C:\sovereign_manifold_v31\00_control\weights\neurons_v6900_84480.npage"
+    $v6900Bytes = if (Test-Path $v6900Path) { (Get-Item $v6900Path).Length } else { 0 }
     $shmSha = (Get-FileHash -Path $shmPath -Algorithm SHA256).Hash.ToLower()
     $leanSha = (Get-FileHash -Path "C:\sovereign_manifold_v31\01_l0_rust\lean4\SovereignManifoldTheorems.lean" -Algorithm SHA256).Hash.ToLower()
     $liveLeanCnt = ([regex]::Matches([System.IO.File]::ReadAllText("C:\sovereign_manifold_v31\03_vault\lean4\SovereignManifoldTheorems.lean"), '(?m)^\s*theorem\s+')).Count
@@ -204,13 +209,15 @@ function Invoke-SovereignContinuumHandover {
 
     $relVer = Get-SovereignCitationVersion
     $capsuleObj = [ordered]@{
-        status = "CONTINUUM_HANDOVER_CAPSULE_READY"
+        status = if ($liveMeasured) { "CONTINUUM_HANDOVER_CAPSULE_READY" } else { "UNMEASURED/OFFLINE" }
         version = "ACT-Omega Net $relVer (SH4Z v7400 TLV | CHAIN 442 | $liveLeanCnt/$liveLeanCnt Lean 4 QED)"
         handover_mode = $HandoverMode
         timestamp_utc = $tsUtc
-        shm_npage_bytes = 8110080
-        shm_neurons_total = 63360
-        shm_chair44_cols = 1440
+        tier4_npage_bytes = $v6900Bytes
+        tier4_neurons_total = if ($v6900Bytes -gt 0) { [int]($v6900Bytes / 128) } else { 0 }
+        shm_npage_bytes = (Get-Item $shmPath).Length
+        shm_neurons_total = [int]((Get-Item $shmPath).Length / 128)
+        shm_chair44_cols = 1920
         shm_sha256 = $shmSha
         lean4_sha256 = $leanSha
         lean4_theorems_qed = $liveLeanCnt
@@ -220,9 +227,7 @@ function Invoke-SovereignContinuumHandover {
         last_rtx_temp_c = $rtxT
         unplugged_roam_bearers = @(
             "http://127.0.0.1:8097",
-            "http://10.0.24.243:8097",
-            "https://api.act-omega-net.dev",
-            "https://sovereign-loq15-vpc-shadow.bospaladin34.workers.dev"
+            "https://api.act-omega-net.dev"
         )
     }
     $capsuleJson = $capsuleObj | ConvertTo-Json -Depth 4
@@ -369,9 +374,9 @@ function Invoke-SovereignSixLayerVerify {
     } catch {}
     $l1Pass = ($brackets -eq 0) -and ($null -ne $qat) -and ([double]$qat.holdout_ppl -gt 1.0001)
     if (-not $l1Pass) { $failCount++ }
-    Write-Host ("  [LAYER 1 - L0 RUST]     [{0}] Brackets(v33..v68+)={1} (Req:0) | QAT PPL={2} (Req:>1.0001) | Latency={3}ms" -f ($(if($l1Pass){"PASS"}else{"FAIL"}), $brackets, $(if($qat){$qat.holdout_ppl}else{"UNREACHABLE"}), $(if($qat){$qat.dag_latency_ms}else{"N/A"}))) -ForegroundColor $(if($l1Pass){"Green"}else{"Red"})
+    Write-Host ("  [LAYER 1 - L0 RUST]     [{0}] Brackets(v33..v74+)={1} (Req:0) | QAT PPL={2} (Req:>1.0001) | Latency={3}ms" -f ($(if($l1Pass){"PASS"}else{"FAIL"}), $brackets, $(if($qat){$qat.holdout_ppl}else{"UNREACHABLE"}), $(if($qat){$qat.dag_latency_ms}else{"N/A"}))) -ForegroundColor $(if($l1Pass){"Green"}else{"Red"})
 
-    # Layer 2: Lean 4 Formal Proofs (Dynamic Live Count >= 1027)
+    # Layer 2: Lean 4 Formal Proofs (Dynamic Live Count >= 1060)
     $leanVaultPath = "C:\sovereign_manifold_v31\03_vault\lean4\SovereignManifoldTheorems.lean"
     $leanL0Path = "C:\sovereign_manifold_v31\01_l0_rust\lean4\SovereignManifoldTheorems.lean"
     $leanRaw = [System.IO.File]::ReadAllText($leanL0Path)
@@ -379,19 +384,21 @@ function Invoke-SovereignSixLayerVerify {
     $thmCnt = ([regex]::Matches($leanRaw, '(?m)^\s*theorem\s+')).Count
     $trivCnt = ([regex]::Matches($leanRaw, '\((\d+) = \1\)')).Count
     $leanSha = (Get-FileHash $leanL0Path -Algorithm SHA256).Hash.ToLower().Substring(0, 16)
-    $l2Pass = ($liveLeanVaultCnt -ge 1027) -and ($thmCnt -ge 1027) -and ($thmCnt -eq $liveLeanVaultCnt) -and ($trivCnt -eq 0)
+    $l2Pass = ($liveLeanVaultCnt -ge 1060) -and ($thmCnt -ge 1060) -and ($thmCnt -eq $liveLeanVaultCnt) -and ($trivCnt -eq 0)
     if (-not $l2Pass) { $failCount++ }
-    Write-Host ("  [LAYER 2 - LEAN 4 QED]  [{0}] Theorems={1}/{2} (Req:>=1027 & ==Live) | Trivial(N=N)={3} (Req:0) | SHA256={4}..." -f ($(if($l2Pass){"PASS"}else{"FAIL"}), $thmCnt, $liveLeanVaultCnt, $trivCnt, $leanSha)) -ForegroundColor $(if($l2Pass){"Green"}else{"Red"})
+    Write-Host ("  [LAYER 2 - LEAN 4 QED]  [{0}] Theorems={1}/{2} (Req:>=1060 & ==Live) | Trivial(N=N)={3} (Req:0) | SHA256={4}..." -f ($(if($l2Pass){"PASS"}else{"FAIL"}), $thmCnt, $liveLeanVaultCnt, $trivCnt, $leanSha)) -ForegroundColor $(if($l2Pass){"Green"}else{"Red"})
 
-    # Layer 3: 5W1H & 63,360-Neuron Shared Memory (.npage)
+    # Layer 3: 5W1H & 84,480-Neuron Tier-4 + 63,360-Neuron Edge Shared Memory (.npage)
     $prof = $null
     try {
         $prof = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/diagnostics/v44_self_profiler" -TimeoutSec 10
     } catch {}
     $shmBytes = if (Test-Path $shmPath) { (Get-Item $shmPath).Length } else { 0 }
-    $l3Pass = ($null -ne $prof) -and ($prof.core_neurons -eq 21120) -and ($prof.exp_neurons -eq $prof.expansion_shards_on_disk) -and ($shmBytes -eq 8110080)
+    $tier4Path = "C:\sovereign_manifold_v31\00_control\weights\neurons_v6900_84480.npage"
+    $tier4Bytes = if (Test-Path $tier4Path) { (Get-Item $tier4Path).Length } else { 0 }
+    $l3Pass = ($null -ne $prof) -and ($prof.core_neurons -eq 21120) -and ($prof.exp_neurons -eq $prof.expansion_shards_on_disk) -and ($shmBytes -eq 8110080) -and ($tier4Bytes -eq 10813440)
     if (-not $l3Pass) { $failCount++ }
-    Write-Host ("  [LAYER 3 - CONNECTOME]  [{0}] Core={1}/21120 + Exp/Tier3={2} ({3} shards = 63,360 Total) | SHM={4}B (Req:8110080B) | Grade={5} ({6})" -f ($(if($l3Pass){"PASS"}else{"FAIL"}), $(if($prof){$prof.core_neurons}else{0}), $(if($prof){$prof.exp_neurons}else{0}), $(if($prof){$prof.expansion_shards_on_disk}else{0}), $shmBytes, $(if($prof){$prof.health_grade}else{"N/A"}), $(if($prof){$prof.health_score}else{0}))) -ForegroundColor $(if($l3Pass){"Green"}else{"Red"})
+    Write-Host ("  [LAYER 3 - CONNECTOME]  [{0}] Tier4=84,480N ({1}B) | EdgeSHM=63,360N ({2}B) | Grade={3} ({4})" -f ($(if($l3Pass){"PASS"}else{"FAIL"}), $tier4Bytes, $shmBytes, $(if($prof){$prof.health_grade}else{"N/A"}), $(if($prof){$prof.health_score}else{0}))) -ForegroundColor $(if($l3Pass){"Green"}else{"Red"})
 
     # Layer 4: Host WebGPU HUD (checking src and dist bundles, zero leaked passkeys, and GSC certificate invariant)
     $hudDist = Test-Path "C:\sovereign_manifold_v31\05_hud_cockpit\dist\index.html"
@@ -592,7 +599,14 @@ function Start-SovereignClusterSafely {
         if ((Test-Path $cfExe) -and (Test-Path $cfCfg)) {
             $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly
             $startup.ShowWindow = [uint16]0
-            $cfCmd = "`"$cfExe`" tunnel --config `"$cfCfg`" --logfile `"C:\sovereign_manifold_v31\00_control\cloudflared_named.log`" run 9cdea4c4-831d-4ccc-983d-5f7587a98206"
+            $cfTunArg = ""
+            if ($env:ACT_OMEGA_TUNNEL_UUID) {
+                $cfTunArg = " " + $env:ACT_OMEGA_TUNNEL_UUID.Trim()
+            } else {
+                $tunMatch = Select-String -Path $cfCfg -Pattern '^\s*tunnel:\s*(\S+)' -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($tunMatch) { $cfTunArg = " " + $tunMatch.Matches[0].Groups[1].Value.Trim() }
+            }
+            $cfCmd = "`"$cfExe`" tunnel --config `"$cfCfg`" --logfile `"C:\sovereign_manifold_v31\00_control\cloudflared_named.log`" run$cfTunArg"
             $null = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
                 CommandLine = $cfCmd
                 CurrentDirectory = $root

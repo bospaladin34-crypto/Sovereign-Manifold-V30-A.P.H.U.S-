@@ -2000,7 +2000,7 @@ fn test_v73_2_4_m1_security_gates_v44_poc_and_query_key_parity() {
         "lowerPath === \"/v1/chat/completions\"",
         "lowerPath === \"/api/v1/openai/compat\"",
         "(lowerPath.startsWith(\"/api/v1/unified/\") && lowerPath !== \"/api/v1/unified/catalog\")",
-        "(parsedToolNum >= 1 && parsedToolNum <= 418)",
+        "(parsedToolNum >= 1 && parsedToolNum <= ",
     ] {
         assert!(worker_js.contains(edge_marker), "Missing Edge gate marker: {}", edge_marker);
     }

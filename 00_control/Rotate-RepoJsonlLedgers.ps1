@@ -60,12 +60,17 @@ $ledgerSpecs = @(
     @{
         RelPath   = "03_vault/connectome/aegis_autonomous_cron_ledger_v5700.jsonl"
         KeepLines = 800
-        PrimaryE  = Join-Path $EVaultRoot "connectome\aegis_autonomous_cron_ledger_v5700.jsonl"
+        PrimaryE  = Join-Path $EVaultRoot "coordinator_bus\aegis_autonomous_cron_ledger_v5700.jsonl"
     },
     @{
         RelPath   = "03_vault/connectome/codegen_integration_manifest_v4800.jsonl"
         KeepLines = 800
         PrimaryE  = Join-Path $EVaultRoot "coordinator_bus\codegen_integration_manifest_v4800.jsonl"
+    },
+    @{
+        RelPath   = "03_vault/connectome/readback_proposals_v7440.jsonl"
+        KeepLines = 800
+        PrimaryE  = Join-Path $EVaultRoot "coordinator_bus\readback_proposals_v7440.jsonl"
     }
 )
 

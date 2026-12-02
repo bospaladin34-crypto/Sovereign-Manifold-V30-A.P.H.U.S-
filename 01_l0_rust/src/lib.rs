@@ -510,6 +510,8 @@ pub use v74_4_handoff13_e8kv_subternary_vesper_os_polymorph_bochner::*;
 pub mod v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon;
 pub use v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon::*;
 
+pub use omega_braid_re_core;
+
 
 
 

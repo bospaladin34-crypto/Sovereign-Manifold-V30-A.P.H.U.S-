@@ -3,6 +3,22 @@ $stageExe = "C:\sovereign_manifold_v31\01_l0_rust\target_stage\release\v31_swarm
 $prodExe  = "C:\sovereign_manifold_v31\01_l0_rust\target\release\v31_swarm.exe"
 $prevExe  = "C:\sovereign_manifold_v31\01_l0_rust\target\release\v31_swarm_prev.exe"
 
+$binSwarmRs = "C:\sovereign_manifold_v31\01_l0_rust\src\bin\v31_swarm.rs"
+$srcSwarmRs = "C:\sovereign_manifold_v31\01_l0_rust\src\v31_swarm.rs"
+if ((Test-Path $binSwarmRs) -and (Test-Path $srcSwarmRs)) {
+    if ((Get-FileHash $binSwarmRs -Algorithm SHA256).Hash -ne (Get-FileHash $srcSwarmRs -Algorithm SHA256).Hash) {
+        Copy-Item -LiteralPath $binSwarmRs -Destination $srcSwarmRs -Force
+        Write-Host "Synchronized 01_l0_rust\src\v31_swarm.rs 1:1 from src\bin\v31_swarm.rs."
+    }
+}
+foreach ($sibExe in @("stage_b_train_v7410.exe", "v31_bench.exe", "v31_harvester.exe", "v31_trainer.exe", "omegalang_tlv_compiler.exe")) {
+    $sFrom = "C:\sovereign_manifold_v31\01_l0_rust\target_stage\release\$sibExe"
+    $sTo   = "C:\sovereign_manifold_v31\01_l0_rust\target\release\$sibExe"
+    if (Test-Path $sFrom) {
+        Copy-Item -LiteralPath $sFrom -Destination $sTo -Force -ErrorAction SilentlyContinue
+    }
+}
+
 if (-not (Test-Path $stageExe)) {
     Write-Error "Stage exe not found at $stageExe"
     exit 1
@@ -51,7 +67,7 @@ try {
         $headers["X-Sovereign-Operator-Key"] = $opKey
     }
     $c442 = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/tools/t442" -Headers $headers -TimeoutSec 45
-    Write-Host "Hot-Swap Verification: Status=$($c442.status) | Tools=$($c442.tools_total) | Theorems=$($c442.lean4_theorems_qed)"
+    Write-Host "Hot-Swap Verification: Status=$($c442.status) | Tools=$($c442.total_tools) | Theorems=$($c442.lean4_mainline_theorems_qed)"
 } catch {
     Write-Host "Hot-Swap Warning: :8097 responded with error: $($_.Exception.Message)"
 }

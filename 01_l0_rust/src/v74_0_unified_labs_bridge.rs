@@ -2027,6 +2027,83 @@ pub fn v74_0_dispatch_lab_agent(payload: &str, allow_auto_wake: bool) -> String 
     )
 }
 
+/// Live zero-bracket `omega_braid_re_core` PE32+ `.pdata` + ECMA-335 `.NET` CLR `#~` + `2*E8` root inspector.
+pub fn v74_0_audit_live_binaries_with_omega_braid_re_core(pe_target: &Path) -> String {
+    let native_cand = if pe_target.exists() {
+        pe_target.to_path_buf()
+    } else if Path::new("01_l0_rust/target/release/v31_swarm.exe").exists() {
+        Path::new("01_l0_rust/target/release/v31_swarm.exe").to_path_buf()
+    } else {
+        Path::new("C:/sovereign_manifold_v31/01_l0_rust/target/release/v31_swarm.exe").to_path_buf()
+    };
+    let (pe_valid, pe_secs, pdata_cnt, e8_norm2x, e8_ok) = match fs::read(&native_cand) {
+        Ok(pe_bytes) => {
+            let hdr = omega_braid_re_core::inspect_binary_header(pe_bytes.as_slice());
+            let mut fns_buf = Vec::with_capacity(omega_braid_re_core::MAX_PDATA);
+            let mut k = 0usize;
+            while k < omega_braid_re_core::MAX_PDATA {
+                fns_buf.push(omega_braid_re_core::PdataRuntimeFunction {
+                    begin_rva: 0,
+                    end_rva: 0,
+                    unwind_info_rva: 0,
+                    prolog_size: 0,
+                    unwind_flags: 0,
+                });
+                k += 1;
+            }
+            let pd_n = omega_braid_re_core::parse_pe_pdata_functions(
+                pe_bytes.as_slice(),
+                &hdr,
+                fns_buf.as_mut_slice(),
+            );
+            let (n2x, valid_e8) = omega_braid_re_core::snap_header_signature_to_e8(&hdr, pd_n);
+            (hdr.valid, hdr.section_count, pd_n, n2x, valid_e8)
+        }
+        Err(_) => (false, 0, 0, 0, false),
+    };
+
+    let clr_cand = if Path::new("SovereignCockpitHUD.exe").exists() {
+        Path::new("SovereignCockpitHUD.exe")
+    } else {
+        Path::new("C:/sovereign_manifold_v31/SovereignCockpitHUD.exe")
+    };
+    let (clr_valid, clr_typedefs, clr_fields, clr_methods) = match fs::read(clr_cand) {
+        Ok(clr_bytes) => {
+            let chdr = omega_braid_re_core::inspect_binary_header(clr_bytes.as_slice());
+            let mut m_buf = Vec::with_capacity(16);
+            let mut m = 0usize;
+            while m < 16 {
+                m_buf.push(omega_braid_re_core::TildeMethodDefRow {
+                    token: 0,
+                    rva: 0,
+                    impl_flags: 0,
+                    flags: 0,
+                    name_str_idx: 0,
+                    owner_typedef_row: 0,
+                });
+                m += 1;
+            }
+            let (tsum, _) = omega_braid_re_core::inspect_clr_tilde_from_pe(
+                clr_bytes.as_slice(),
+                &chdr,
+                m_buf.as_mut_slice(),
+            );
+            (
+                tsum.valid,
+                tsum.typedef_count,
+                tsum.fielddef_count,
+                tsum.methoddef_count,
+            )
+        }
+        Err(_) => (false, 0, 0, 0),
+    };
+
+    format!(
+        "{{\"crate\":\"omega_braid_re_core\",\"pe32p_valid\":{},\"pe32p_sections\":{},\"pdata_unwind_entries_sampled\":{},\"e8_2x_norm_sq\":{},\"e8_240root_verified\":{},\"ecma335_clr_tilde_valid\":{},\"clr_typedefs\":{},\"clr_fields\":{},\"clr_methoddefs\":{}}}",
+        pe_valid, pe_secs, pdata_cnt, e8_norm2x, e8_ok, clr_valid, clr_typedefs, clr_fields, clr_methods
+    )
+}
+
 /// T416: Station 14 `OmegaBraidRE` (`:19794`) PE32+ COFF, CLR `#~` CIL & `.pdata` Unwind Binary Analysis Workbench Bridge.
 pub fn v74_0_dispatch_tool_416_braid_re_workbench(payload: &str, allow_auto_wake: bool) -> String {
     let t0 = Instant::now();
@@ -2038,6 +2115,7 @@ pub fn v74_0_dispatch_tool_416_braid_re_workbench(payload: &str, allow_auto_wake
         Err(reason) => format!("{{\"status\":\"UNMEASURED/OFFLINE\",\"reason\":\"{}\"}}", reason),
     };
     let pe_verified = pe_json.contains("\"pe32_plus\":true");
+    let braid_core_json = v74_0_audit_live_binaries_with_omega_braid_re_core(&exe_path);
 
     let req_wake = serde_json::from_str::<Value>(payload)
         .ok()
@@ -2061,10 +2139,11 @@ pub fn v74_0_dispatch_tool_416_braid_re_workbench(payload: &str, allow_auto_wake
     };
 
     format!(
-        "{{\"ok\":{},\"status\":\"{}\",\"tool_id\":416,\"tool_name\":\"omega_lab_braid_re_workbench\",\"station\":\"14_omega_braid_re\",\"port\":19794,\"role\":\"PE/CLR #~ CIL, .pdata & binary analysis workbench\",\"pe64_header_audit\":{},\"live_station_probe\":{},\"elapsed_ms\":{:.3}}}",
+        "{{\"ok\":{},\"status\":\"{}\",\"tool_id\":416,\"tool_name\":\"omega_lab_braid_re_workbench\",\"station\":\"14_omega_braid_re\",\"port\":19794,\"role\":\"PE/CLR #~ CIL, .pdata & binary analysis workbench\",\"pe64_header_audit\":{},\"omega_braid_re_core_audit\":{},\"live_station_probe\":{},\"elapsed_ms\":{:.3}}}",
         pe_verified || http_online,
         status,
         pe_json,
+        braid_core_json,
         live_http,
         t0.elapsed().as_secs_f64() * 1000.0
     )

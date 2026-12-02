@@ -1,9 +1,9 @@
 ---
 trigger: glob
 globs: "01_l0_rust/**/*.rs, 01_l0_rust/**/*.lean, 03_vault/lean4/*.lean, 06_algebraic_haskell/**/*.hs"
-description: "L0 Rust Swarm Daemon (v31_swarm.exe), OmegaLang v16.0 Primary 9-Target TLV Compiler (omegalang_tlv_compiler.exe), Heterogeneous CPU+RTX 3050 CUDA Co-Execution, Zero-Square-Bracket v33..v70+ verifier, Layer 1.5 Haskell, and 840/840 Substantive Lean 4 QED rules."
+description: "L0 Rust Swarm Daemon (v31_swarm.exe), OmegaLang v16.0 Primary 9-Target TLV Compiler (omegalang_tlv_compiler.exe), Heterogeneous CPU+RTX 3050 CUDA Co-Execution, Zero-Square-Bracket v33..v70+ verifier, Layer 1.5 Haskell, and 1,060 / 1,060 Substantive Lean 4 QED rules."
 ---
-# L0 Rust, OmegaLang v16.0 TLV, Substantive Lean 4 & Layer 1.5 Haskell Rules (ACT-Omega v70.0.0 | CHAIN 316 | 840/840 QED)
+# L0 Rust, OmegaLang v16.0 TLV, Substantive Lean 4 & Layer 1.5 Haskell Rules (ACT-Omega v74.4.0 | CHAIN 442 | 1,060 / 1,060 QED)
 
 1. **Zero-Square-Bracket Invariant (`v33..v70+`) & Zero Python**:
    - Strictly `0` `[` or `]` characters are permitted in any `01_l0_rust/src/v33*.rs .. v70*.rs` (and all future modules). Use `.get(idx)`, `.chars().nth(idx)`, `vec!()`, and `serde_json::Value::Array(vec!())`. Never run `python` or create `.py` scripts.
@@ -16,7 +16,7 @@ description: "L0 Rust Swarm Daemon (v31_swarm.exe), OmegaLang v16.0 Primary 9-Ta
      `cargo build --release --bin v31_swarm --target-dir target_stage`
    - Then atomically hot-swap via `powershell -ExecutionPolicy Bypass -File "C:\sovereign_manifold_v31\00_control\HotSwap-v50.ps1"`.
 
-3. **Substantive Lean 4 Formal Proofs (`840/840` Theorems, Zero Trivial Padding)**:
+3. **Substantive Lean 4 Formal Proofs (`1,060 / 1,060` Theorems, Zero Trivial Padding)**:
    - Every theorem in `03_vault/lean4/SovereignManifoldTheorems.lean` MUST operate over an explicitly defined domain `structure` or `def` (e.g., `weylReflect1D`, `encodeChair44Neuron`, `plucker6D`, `GaloisFieldTower256`, `CernLhcbHlt1Sieve`, `OmegaLangV16TlvManifest`, `CpuGpuHeteroSplit`, `BijectedManifold262144`, `TriSiliconConservationSimplex`, `chebyshevP4Scaled`, `leapfrogStep`).
    - Bare arithmetic identities (`a + b = b + a`, `n + 0 = n`, `N = N`) proved by `omega`/`rfl` to pad theorem counts are strictly forbidden.
    - Always verify with `C:\Users\Nbell\.elan\bin\lean.exe "C:\sovereign_manifold_v31\03_vault\lean4\SovereignManifoldTheorems.lean"` (`EXIT: 0`, `0` warnings, `0` `sorry`) and copy 1:1 to `01_l0_rust/lean4/SovereignManifoldTheorems.lean`.

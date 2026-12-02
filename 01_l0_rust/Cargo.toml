@@ -8,6 +8,7 @@ description = "ACT-Omega v30.0 Deterministic Topological Compute Core"
 [dependencies]
 bytemuck = { version = "1.18", features = ["derive"] }
 cpu_arc_ssa_vm = { path = "../crates/cpu_arc_ssa_vm" }
+omega_braid_re_core = { path = "../crates/omega_braid_re_core" }
 omega_rnd_core_audit = { path = "../crates/omega_rnd_core_audit" }
 omega_roofline_aba_bench = { path = "../crates/omega_roofline_aba_bench" }
 omega_sec_manifold = { path = "../crates/omega_sec_manifold", features = ["std"] }
@@ -23,8 +24,12 @@ vesper_os_hybrid_kernel = { path = "../crates/vesper_os_hybrid_kernel" }
 
 
 [lib]
-crate-type = ["cdylib", "rlib"]
+crate-type = ["rlib"]
 path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
 
 [[bin]]
 name = "v31_swarm"

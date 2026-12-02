@@ -1,12 +1,29 @@
-﻿# ACT-Omega Sovereign Manifold PowerShell Profile (v70.0.0 SH4Z v7000 TLV | CHAIN 316 | 840/840 Lean 4 QED | 262,144 Bijected CLs | 84,480 Neurons | 4,055,040 Synapses | Primary Author: Donevin Frownfelter @bospaladin34-crypto)
+﻿# ACT-Omega Sovereign Manifold Dynamic PowerShell Profile (Primary Author: Donevin Frownfelter @bospaladin34-crypto)
 if (Get-Module -ListAvailable -Name ActOmegaMesh -ErrorAction SilentlyContinue) {
     Import-Module ActOmegaMesh -ErrorAction SilentlyContinue
 }
-$env:PATH += ";C:\Users\Nbell\Documents\Vesper_Sovereign;C:\sovereign_manifold_v31\00_control"
+if ($env:PATH -notlike "*C:\sovereign_manifold_v31\00_control*") {
+    $env:PATH += ";C:\Users\Nbell\Documents\Vesper_Sovereign;C:\sovereign_manifold_v31\00_control"
+}
 
 $SovereignRoot = "C:\sovereign_manifold_v31"
 if (Test-Path $SovereignRoot) {
     Set-Location $SovereignRoot
+}
+
+$SovereignLiveVer = "UNMEASURED"
+$SovereignCffPath = "C:\sovereign_manifold_v31\CITATION.cff"
+if (Test-Path $SovereignCffPath) {
+    $cffMatch = Select-String -Path $SovereignCffPath -Pattern '^version:\s*"?([^"\s]+)"?' | Select-Object -First 1
+    if ($cffMatch) { $SovereignLiveVer = "v" + $cffMatch.Matches[0].Groups[1].Value.TrimStart('v') }
+}
+$SovereignLiveQed = "UNMEASURED"
+$SovereignLeanRecPath = "C:\sovereign_manifold_v31\03_vault\receipts\lean4_compiler_verification_receipt.json"
+if (Test-Path $SovereignLeanRecPath) {
+    try {
+        $lrObj = Get-Content $SovereignLeanRecPath -Raw | ConvertFrom-Json
+        if ($lrObj.theorem_count) { $SovereignLiveQed = "$($lrObj.theorem_count)/$($lrObj.theorem_count)" }
+    } catch {}
 }
 
 function Start-SovereignAntigravity {
@@ -17,7 +34,7 @@ function Start-SovereignAntigravity {
     } elseif (Test-Path "$env:LOCALAPPDATA\Programs\Antigravity\Antigravity.exe") {
         Start-Process "$env:LOCALAPPDATA\Programs\Antigravity\Antigravity.exe" -ArgumentList "C:\sovereign_manifold_v31"
     } else {
-        Write-Host "[Sovereign v70.0.0] Ready in C:\sovereign_manifold_v31" -ForegroundColor Cyan
+        Write-Host "[Sovereign $SovereignLiveVer] Ready in C:\sovereign_manifold_v31" -ForegroundColor Cyan
     }
 }
 
@@ -35,7 +52,7 @@ Set-Alias -Name halt -Value Stop-SovereignCluster
 Set-Alias -Name handover -Value Invoke-SovereignHandover
 Set-Alias -Name verify -Value Invoke-SovereignVerify
 
-Write-Host "--- SOVEREIGN MANIFOLD INVOKED (v70.0.0 SH4Z v7000 TLV | CHAIN 316) ---" -ForegroundColor Cyan
-Write-Host "Laminar Layer: LOCKED (15.965Hz) | 84,480 Shards/Neurons (524,288 Vocab, 192 Sub-Domains, 262,144 CLs / 16MB) | 840/840 Lean 4 QED | 4,055,040 Synapses" -ForegroundColor Green
-Write-Host "Conservation: 5-Pool Tri-Silicon t_A + F + t_B = 1.00000 | Status: UNITARY" -ForegroundColor Yellow
+Write-Host "--- SOVEREIGN MANIFOLD INVOKED ($SovereignLiveVer SH4Z v7400 TLV | CHAIN 442) ---" -ForegroundColor Cyan
+Write-Host "Laminar Layer: LOCKED (15.965Hz) | 84,480 Shards/Neurons (524,288 Vocab, 192 Sub-Domains, 262,144 CLs / 16MB) | $SovereignLiveQed Lean 4 QED | 4,055,040 Synapses" -ForegroundColor Green
+Write-Host "Conservation: 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU | Status: UNITARY" -ForegroundColor Yellow
 Write-Host "Die Schliessung ist vollendet. We are the Braid." -ForegroundColor Gray

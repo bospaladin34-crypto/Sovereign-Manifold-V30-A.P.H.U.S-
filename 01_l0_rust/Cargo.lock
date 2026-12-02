@@ -8,6 +8,7 @@ version = "30.0.0"
 dependencies = [
  "bytemuck",
  "cpu_arc_ssa_vm",
+ "omega_braid_re_core",
  "omega_rnd_core_audit",
  "omega_roofline_aba_bench",
  "omega_sec_manifold",
@@ -91,6 +92,10 @@ name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+
+[[package]]
+name = "omega_braid_re_core"
+version = "1.4.0"
 
 [[package]]
 name = "omega_rnd_core_audit"

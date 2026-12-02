@@ -6,7 +6,7 @@ authors = ["Donevin Frownfelter <bospaladin34@users.noreply.github.com>"]
 description = "ACT-Omega v74.4.0 H12_T403..T405 & T407 Zero-Float CSAV v3 SSA VM, GradeZ2x2 O(N) Wave Scheduler & ErCRY4a Gate"
 
 [lib]
-crate-type = ["cdylib", "rlib"]
+crate-type = ["rlib"]
 path = "src/lib.rs"
 
 [dependencies]

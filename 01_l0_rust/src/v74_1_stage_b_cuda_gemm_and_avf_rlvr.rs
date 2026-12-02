@@ -10,17 +10,17 @@
 
 use rayon::prelude::*;
 use crate::ffi::{
-    stage_b_cuda_causal_gqa_bwd, stage_b_cuda_causal_gqa_fwd, stage_b_cuda_colsum_bias_bwd,
-    stage_b_cuda_concat_s0_d1, stage_b_cuda_download_buf, stage_b_cuda_download_grads,
-    stage_b_cuda_download_param_range, stage_b_cuda_download_params, stage_b_cuda_embed_bwd,
-    stage_b_cuda_embed_fwd, stage_b_cuda_gemm_nn_bwd_dx, stage_b_cuda_gemm_nt,
-    stage_b_cuda_gemm_tn_bwd_dw, stage_b_cuda_grad_norm_and_adamw_step, stage_b_cuda_mamba3_bwd,
-    stage_b_cuda_mamba3_fwd, stage_b_cuda_masked_ce_fwd_bwd_ls, stage_b_cuda_memcpy_dtod,
-    stage_b_cuda_moe_top2_bwd, stage_b_cuda_moe_top2_fwd, stage_b_cuda_rmsnorm_bwd,
-    stage_b_cuda_rmsnorm_fwd, stage_b_cuda_rope_inplace, stage_b_cuda_split_dh_s0_d1,
-    stage_b_cuda_swiglu_bwd_ex, stage_b_cuda_swiglu_fwd_ex,
-    stage_b_cuda_upload_param_range, stage_b_cuda_upload_params, stage_b_cuda_zero_buf,
-    stage_b_cuda_zero_grads,
+    stage_b_cuda_causal_gqa_bwd, stage_b_cuda_causal_gqa_fwd, stage_b_cuda_collect_step_metrics,
+    stage_b_cuda_colsum_bias_bwd, stage_b_cuda_concat_s0_d1, stage_b_cuda_download_buf,
+    stage_b_cuda_download_grads, stage_b_cuda_download_param_range, stage_b_cuda_download_params,
+    stage_b_cuda_embed_bwd_staged, stage_b_cuda_embed_fwd_staged, stage_b_cuda_gemm_nn_bwd_dx,
+    stage_b_cuda_gemm_nt, stage_b_cuda_gemm_tn_bwd_dw, stage_b_cuda_grad_norm_and_adamw_step,
+    stage_b_cuda_mamba3_bwd, stage_b_cuda_mamba3_fwd, stage_b_cuda_masked_ce_fwd_bwd_staged_slot,
+    stage_b_cuda_memcpy_dtod, stage_b_cuda_moe_top2_bwd, stage_b_cuda_moe_top2_fwd_async,
+    stage_b_cuda_rmsnorm_bwd, stage_b_cuda_rmsnorm_fwd, stage_b_cuda_rope_inplace,
+    stage_b_cuda_split_dh_s0_d1, stage_b_cuda_stage_step_inputs, stage_b_cuda_swiglu_bwd_ex,
+    stage_b_cuda_swiglu_fwd_ex, stage_b_cuda_upload_param_range, stage_b_cuda_upload_params,
+    stage_b_cuda_zero_buf, stage_b_cuda_zero_grads,
 };
 use std::fs;
 use std::io::Write;
@@ -706,9 +706,10 @@ pub fn v74_1_gpu_forward_and_backward_step_ls(
         stage_b_cuda_upload_params(host_params)?;
     }
     stage_b_cuda_zero_grads()?;
+    stage_b_cuda_stage_step_inputs(tok_ids, targets, mask, m)?;
 
     // 1. Token Embedding Gather on RTX 3050 -> Buf 0 -> DtoD into layer 0 x_in (saved_acts offset 0)
-    stage_b_cuda_embed_fwd(tok_ids, spec.tok_emb_off, 0, m, d, v)?;
+    stage_b_cuda_embed_fwd_staged(spec.tok_emb_off, 0, m, d, v)?;
     stage_b_cuda_memcpy_dtod(200, 0, 0, 0, m * d)?;
 
     // 2. 100% GPU-Resident Forward Pass Across All 7 Hybrid Backbone Layers (ZERO PCIe Roundtrips!)
@@ -829,7 +830,7 @@ pub fn v74_1_gpu_forward_and_backward_step_ls(
     stage_b_cuda_concat_s0_d1(200, tail_hs0_off, 1, 0, 200, tail_hs1_off, m, d0, d)?;
 
     let experts_base_off = spec.experts.first().map(|e| e.w_gate_off).unwrap_or(spec.lm_head_off);
-    let expert_counts = stage_b_cuda_moe_top2_fwd(
+    stage_b_cuda_moe_top2_fwd_async(
         200,
         tail_hs1_off,
         spec.w_router_off,
@@ -858,10 +859,7 @@ pub fn v74_1_gpu_forward_and_backward_step_ls(
     }
     let inv_active = 1.0_f32 / active_denom.max(1.0);
 
-    // 4. Multi-Shell GPU Output Head GEMMs + Masked Softmax-CE Forward & Backward (0 MB activation DtoH!)
-    let mut loss_s0: f64 = 0.0;
-    let mut loss_s1: f64 = 0.0;
-    let mut loss_s2: f64 = 0.0;
+    // 4. Multi-Shell GPU Output Head GEMMs + Masked Softmax-CE Forward & Backward (0 MB mid-step PCIe stalls!)
     let mut prompt_grad_sq: f64 = 0.0;
 
     if w_s0 > 0.0 {
@@ -881,8 +879,7 @@ pub fn v74_1_gpu_forward_and_backward_step_ls(
             1.0,
             0.0,
         )?;
-        let l0_sum = stage_b_cuda_masked_ce_fwd_bwd_ls(100, targets, mask, 101, v, w_s0 * inv_active, label_smooth)?;
-        loss_s0 = l0_sum / (active_denom.max(1.0) as f64);
+        stage_b_cuda_masked_ce_fwd_bwd_staged_slot(100, 101, m, v, w_s0 * inv_active, label_smooth, 0)?;
 
         stage_b_cuda_colsum_bias_bwd(101, spec.lm_bias_off, m, v, v, 1.0, 1.0)?;
         stage_b_cuda_gemm_tn_bwd_dw(101, 0, 200, tail_hs0_off, spec.lm_head_off, m, v, d0, v, d0, d, 1.0, 1.0)?;
@@ -906,8 +903,7 @@ pub fn v74_1_gpu_forward_and_backward_step_ls(
             1.0,
             0.0,
         )?;
-        let l1_sum = stage_b_cuda_masked_ce_fwd_bwd_ls(100, targets, mask, 101, v, w_s1 * inv_active, label_smooth)?;
-        loss_s1 = l1_sum / (active_denom.max(1.0) as f64);
+        stage_b_cuda_masked_ce_fwd_bwd_staged_slot(100, 101, m, v, w_s1 * inv_active, label_smooth, 1)?;
 
         stage_b_cuda_colsum_bias_bwd(101, spec.lm_bias_off, m, v, v, 1.0, 1.0)?;
         stage_b_cuda_gemm_tn_bwd_dw(101, 0, 200, tail_hs1_off, spec.lm_head_off, m, v, d, v, d, d, 1.0, 1.0)?;
@@ -933,8 +929,7 @@ pub fn v74_1_gpu_forward_and_backward_step_ls(
             1.0,
             0.0,
         )?;
-        let l2_sum = stage_b_cuda_masked_ce_fwd_bwd_ls(100, targets, mask, 101, v, w_s2 * inv_active, label_smooth)?;
-        loss_s2 = l2_sum / (active_denom.max(1.0) as f64);
+        stage_b_cuda_masked_ce_fwd_bwd_staged_slot(100, 101, m, v, w_s2 * inv_active, label_smooth, 2)?;
 
         stage_b_cuda_colsum_bias_bwd(101, spec.lm_bias_off, m, v, v, 1.0, 1.0)?;
         stage_b_cuda_gemm_tn_bwd_dw(101, 0, 200, tail_hs2_off, spec.lm_head_off, m, v, d, v, d, d, 1.0, 1.0)?;
@@ -1169,12 +1164,18 @@ pub fn v74_1_gpu_forward_and_backward_step_ls(
     }
 
     // 6. Token Embedding Scatter-Add on RTX 3050 directly from Buf 5!
-    stage_b_cuda_embed_bwd(tok_ids, 5, spec.tok_emb_off, m, d, v)?;
+    stage_b_cuda_embed_bwd_staged(5, spec.tok_emb_off, m, d, v)?;
 
     if let Some(out_g) = out_grads_opt {
         *out_g = v72_1_vec_f32(spec.total_params, 0.0);
         stage_b_cuda_download_grads(out_g)?;
     }
+
+    let (l0_sum, l1_sum, l2_sum, expert_counts) = stage_b_cuda_collect_step_metrics(spec.moe_experts)?;
+    let denom_f64 = active_denom.max(1.0) as f64;
+    let loss_s0 = if w_s0 > 0.0 { l0_sum / denom_f64 } else { 0.0 };
+    let loss_s1 = if w_s1 > 0.0 { l1_sum / denom_f64 } else { 0.0 };
+    let loss_s2 = if w_s2 > 0.0 { l2_sum / denom_f64 } else { 0.0 };
 
     let mut global_gnorm: f32 = 0.0;
     if run_adamw {

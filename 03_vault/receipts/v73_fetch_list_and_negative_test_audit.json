@@ -1,7 +1,7 @@
 {
     "schema":  "ACT_OMEGA_V73_FETCH_LIST_AND_NEGATIVE_TEST_AUDIT_V1",
     "version":  "v74.1.0",
-    "generated_at_utc":  "2026-12-01T21:34:48Z",
+    "generated_at_utc":  "2026-12-02T05:19:32Z",
     "author":  "Donevin Frownfelter (@bospaladin34-crypto)",
     "disposition":  "v73.2.5 Certified FULL ALL CLEAR -\u003e v74.0.0 Stage A -\u003e v74.1.0 Stage B (SH-XI-v7400-50M 51,356,432-Param CUDA + Dual-AVF GRPO RLVR; Organic Gate 5 MEASURED ifeval_lite_64_passed=58 + gauntlet_8turn_passed=8 + unseen_stage_b_holdouts_passed_of_5=5 + Monotonic 3-Shell 2.842434 -\u003e 2.842246 -\u003e 2.831791 BPB; 1,060/1,060 Lean 4 QED)",
     "sh_xi_turn_counter_receipt_parity":  {
@@ -419,12 +419,12 @@
                                                                             },
                                                                             {
                                                                                 "name":  "sh_xi_v744_6pool_worksteal_throughput_receipt.json",
-                                                                                "bytes":  1469,
-                                                                                "sha256":  "f204580a4d97fff5950005983f0c7f2da024ca34f6d45227fa0c93813142d89e",
-                                                                                "git_blob_sha1":  "f5163d6984b683fec148de2b456ddb257bc4ce12",
+                                                                                "bytes":  1474,
+                                                                                "sha256":  "59220ca6b378835804b717c6efbe58941c4268b0b08a91ff87beee8e085d4657",
+                                                                                "git_blob_sha1":  "03141695c61ccec9114278b89571cfa2ddb3b389",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-01T21:34:42Z",
+                                                                                "last_write_utc":  "2026-12-02T04:45:26Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Tool 440 (/api/v1/sh_xi/trisilicon_worksteal_accelerate) records live 6-pool Tri-Silicon + 4.543 TOPS Edge TPU GOPS, E8Key128 KV scoring, and clustered lm_head speedup_x."
                                                                             },
@@ -699,7 +699,7 @@
                                                                                 "git_blob_sha1":  "b6d56a3ca914de55da24900d21469aeae6aa08ae",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-11-29T02:16:16Z",
+                                                                                "last_write_utc":  "2026-12-02T05:06:14Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Tool 339 (v71_2_sovereign_harmonic_week2_chinchilla_16k_bpe_leech.rs:2955) overwrites elapsed_ms and wireless_p8_rtt_ms on execution."
                                                                             },
@@ -1069,11 +1069,11 @@
                                                                             {
                                                                                 "name":  "v74_4_chain442_master_certification_receipt.json",
                                                                                 "bytes":  716,
-                                                                                "sha256":  "0970052385cd35be1909dc67d7f52a39d1e83e9f43af62b8189f6e0660c5a29a",
-                                                                                "git_blob_sha1":  "089fa0159c2ee74c1ddac0ea975e73d7d601e619",
+                                                                                "sha256":  "54f1da593450fd73d02495b3a7fe1319e7aa7ff95d98ac33be2403bdbd84af73",
+                                                                                "git_blob_sha1":  "38bbde229773a685c4b1dba1bd30d6ca862021a7",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-01T21:34:43Z",
+                                                                                "last_write_utc":  "2026-12-02T04:45:26Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Tool 442 (/api/v1/chain442/master_certification) records live CHAIN 442 verification latency, 6-pool GOPS, bus sequence, and E: writeback SHA-256."
                                                                             },
@@ -1755,7 +1755,7 @@
                        "muse_v73_remediation_tests":  {
                                                           "command":  "cargo test --manifest-path 01_l0_rust\\Cargo.toml --release --target-dir 01_l0_rust\\target_stage --test muse_v73_remediation_tests",
                                                           "exit_code":  0,
-                                                          "summary":  "28 passed; 0 failed; receipt saved to 03_vault/receipts/v73_2_5_rust_tests_pass.txt"
+                                                          "summary":  "29 #[test] functions counted from shipped file 01_l0_rust/tests/muse_v73_remediation_tests.rs at generation time (file-count basis; sha256=bdb45062b86dfe8b70d9334a124496e0a2b56a94b065d6c243abfa44b1ce1146; indexed in 03_vault/receipts/v73_fetch_list_and_negative_test_audit.json)"
                                                       },
                        "verify_lean4_independent_receipt":  {
                                                                 "command":  ".\\00_control\\Verify-Lean4IndependentReceipt.ps1 (+ -TestNegative + -VerifyOnly)",

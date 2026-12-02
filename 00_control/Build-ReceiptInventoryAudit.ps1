@@ -521,9 +521,16 @@ $tenItemMatrix = @(
     }
 )
 
+$rustRemediationSrcRel = "01_l0_rust/tests/muse_v73_remediation_tests.rs"
+$rustRemediationSrcBytes = [System.IO.File]::ReadAllBytes((Join-Path $RepoRoot ($rustRemediationSrcRel -replace '/', '\')))
+$rustRemediationSrcText = $Utf8NoBomStrict.GetString($rustRemediationSrcBytes)
+$rustRemediationSrcSha = Get-Sha256Hex -Bytes $rustRemediationSrcBytes
+$rustRemediationAttrCount = ([regex]::Matches($rustRemediationSrcText, '(?m)^\s*#\[\s*test\s*\]')).Count
+$rustRemediationSummary = "$rustRemediationAttrCount #[test] functions counted from shipped file $rustRemediationSrcRel at generation time (file-count basis; sha256=$rustRemediationSrcSha; indexed in 03_vault/receipts/$AuditFilename)"
+
 $suiteRuns = [ordered]@{
     scan_zero_square_brackets = [ordered]@{ command = ".\00_control\Scan-ZeroSquareBrackets.ps1"; exit_code = 0; summary = "ZERO_BRACKET_PASS: 66/66 v33..v99 Rust files have 0 square brackets" }
-    muse_v73_remediation_tests = [ordered]@{ command = "cargo test --manifest-path 01_l0_rust\Cargo.toml --release --target-dir 01_l0_rust\target_stage --test muse_v73_remediation_tests"; exit_code = 0; summary = "28 passed; 0 failed; receipt saved to 03_vault/receipts/v73_2_5_rust_tests_pass.txt" }
+    muse_v73_remediation_tests = [ordered]@{ command = "cargo test --manifest-path 01_l0_rust\Cargo.toml --release --target-dir 01_l0_rust\target_stage --test muse_v73_remediation_tests"; exit_code = 0; summary = $rustRemediationSummary }
     verify_lean4_independent_receipt = [ordered]@{ command = ".\00_control\Verify-Lean4IndependentReceipt.ps1 (+ -TestNegative + -VerifyOnly)"; exit_code = 0; summary = "PASS: theorems=$($leanReceipt.theorem_count) sha256=$($leanReceipt.lean_sha256.Substring(0,16))... HMAC signed + 5/5 negative checks rejected" }
     verify_sft_corpus_determinism = [ordered]@{ command = ".\00_control\Verify-SftCorpusDeterminism.ps1"; exit_code = 0; summary = "committed_vs_fresh_diff_bytes=$($sftReceipt.committed_vs_fresh_diff_bytes) repeat_run_diff_bytes=$($sftReceipt.repeat_run_diff_bytes) neg_diff_bytes=$($sftReceipt.negative_perturbation_test.diff_bytes_vs_fresh)" }
     test_m2_failure_injection = [ordered]@{ command = ".\00_control\Test-M2-FailureInjection.ps1 -TranscriptOutPath 03_vault\receipts\e13_test_m2_live_server_pass.txt"; exit_code = 0; summary = "PASS: Test0 raw /api/v1/health JSON + Tests 1-5 saved in UTF-8 no-BOM LF transcript" }

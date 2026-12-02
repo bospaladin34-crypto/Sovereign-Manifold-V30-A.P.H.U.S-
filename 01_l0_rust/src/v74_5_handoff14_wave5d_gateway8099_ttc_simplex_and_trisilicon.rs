@@ -1031,7 +1031,10 @@ pub fn v74_5_dispatch_tool_440_sh_xi_6pool_worksteal_accelerate(_payload: &str) 
     let live_sheaf_h1_zero = fanout_body.contains("\"sheaf_6arch_h1_zero\":true")
         || snap.sheaf_6arch_h1_zero;
 
-    let status = if snap.coord_8095_online && sh_bytes.len() >= 65_536 {
+    let is_measured = snap.coord_8095_online
+        && snap.total_6pool_gops_eq > f64::default()
+        && sh_bytes.len() >= 65_536;
+    let status = if is_measured {
         "MEASURED"
     } else {
         "UNMEASURED/OFFLINE"
@@ -1074,13 +1077,43 @@ pub fn v74_5_dispatch_tool_440_sh_xi_6pool_worksteal_accelerate(_payload: &str) 
         live_sheaf_h1_zero
     );
 
-    let _ = fs::create_dir_all("03_vault/receipts");
-    let _ = fs::write(C_SH_XI_WORKSTEAL_RECEIPT_PATH, receipt_json.as_bytes());
+    let _ = v74_5_write_receipt_fail_closed(
+        C_SH_XI_WORKSTEAL_RECEIPT_PATH,
+        &receipt_json,
+        is_measured,
+    );
     if Path::new("E:\\").exists() {
-        let _ = fs::create_dir_all("E:\\Sovereign_Manifold_SSD_Vault\\receipts");
-        let _ = fs::write(E_SH_XI_WORKSTEAL_RECEIPT_PATH, receipt_json.as_bytes());
+        let _ = v74_5_write_receipt_fail_closed(
+            E_SH_XI_WORKSTEAL_RECEIPT_PATH,
+            &receipt_json,
+            is_measured,
+        );
     }
     receipt_json
+}
+
+/// Fail-closed receipt persistence (NF-1): refuses to overwrite an existing `"MEASURED"`
+/// receipt with an `"UNMEASURED/OFFLINE"` or partial record.
+pub fn v74_5_write_receipt_fail_closed(path: &str, json_body: &str, is_measured: bool) -> bool {
+    if !is_measured {
+        if let Ok(existing) = fs::read_to_string(path) {
+            if existing.contains("\"status\":\"MEASURED\"")
+                || existing.contains("\"status\": \"MEASURED\"")
+            {
+                return false;
+            }
+        }
+    }
+    if let Some(parent) = Path::new(path).parent() {
+        if !parent.as_os_str().is_empty() {
+            let _ = fs::create_dir_all(parent);
+        }
+    }
+    let mut out = json_body.to_owned();
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    fs::write(path, out.as_bytes()).is_ok()
 }
 
 // -----------------------------------------------------------------------------
@@ -1151,7 +1184,13 @@ pub fn v74_5_dispatch_tool_442_chain442_master_certification(_payload: &str) -> 
         .map(|s| s.contains("\"status\": \"PASS\"") || s.contains("\"status\":\"PASS\""))
         .unwrap_or(false);
 
-    let status = if seal_41_ok && post.subsystems_passed == 6 && lean_ok && nanoda_c421_ok {
+    let is_measured = seal_41_ok
+        && post.subsystems_passed == 6
+        && lean_ok
+        && nanoda_c421_ok
+        && snap.coord_8095_online
+        && snap.total_6pool_gops_eq > f64::default();
+    let status = if is_measured {
         "MEASURED"
     } else {
         "UNMEASURED/OFFLINE"
@@ -1173,8 +1212,11 @@ pub fn v74_5_dispatch_tool_442_chain442_master_certification(_payload: &str) -> 
         snap.total_6pool_gops_eq
     );
 
-    let _ = fs::create_dir_all("03_vault/receipts");
-    let _ = fs::write(C_CHAIN442_CERT_RECEIPT_PATH, cert_json.as_bytes());
+    let _ = v74_5_write_receipt_fail_closed(
+        C_CHAIN442_CERT_RECEIPT_PATH,
+        &cert_json,
+        is_measured,
+    );
     cert_json
 }
 

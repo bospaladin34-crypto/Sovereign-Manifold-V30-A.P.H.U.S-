@@ -1,7 +1,39 @@
 use act_omega_l0_core::{
     v74_4_verify_wave5d_41_sealed_files, v74_5_dispatch_v744_tool,
-    v74_5_probe_live_6pool_trisilicon_stack,
+    v74_5_probe_live_6pool_trisilicon_stack, v74_5_write_receipt_fail_closed,
 };
+
+#[test]
+fn test_nf1_offline_regeneration_refuses_to_overwrite_measured_receipt() {
+    let mut tmp = std::env::temp_dir();
+    tmp.push(format!(
+        "nf1_fail_closed_receipt_guard_{}.json",
+        std::process::id()
+    ));
+    let tmp_str = tmp.to_string_lossy().into_owned();
+    let _ = std::fs::remove_file(&tmp);
+
+    let measured_payload = "{\"status\":\"MEASURED\",\"probe\":\"live_trisilicon_online\"}";
+    let offline_payload =
+        "{\"status\":\"UNMEASURED/OFFLINE\",\"probe\":\"offline_regen_attempt\"}";
+
+    assert!(v74_5_write_receipt_fail_closed(
+        &tmp_str,
+        measured_payload,
+        true
+    ));
+    let bytes_before = std::fs::read(&tmp).expect("measured receipt written");
+
+    assert!(!v74_5_write_receipt_fail_closed(
+        &tmp_str,
+        offline_payload,
+        false
+    ));
+    let bytes_after = std::fs::read(&tmp).expect("measured receipt preserved");
+    assert_eq!(bytes_before, bytes_after);
+
+    let _ = std::fs::remove_file(&tmp);
+}
 
 #[test]
 fn test_v74_4_tools_419_to_442_and_sh_xi_6pool_worksteal() {

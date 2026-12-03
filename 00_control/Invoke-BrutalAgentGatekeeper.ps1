@@ -1119,12 +1119,14 @@ function Run-StaticGatekeeperChecks {
     }
     $ktRoot = "$RepoRoot\04_edge_silicon\pixel10_ndk_app\MainActivity.kt"
     $kt1 = "$RepoRoot\04_edge_silicon\pixel10_ndk_app\app\src\main\java\com\actomega\manifold\MainActivity.kt"
-    $kt2 = "$RepoRoot\04_edge_silicon\pixel10_ndk_app\src\main\java\com\actomega\manifold\MainActivity.kt"
+    $retiredDupAndroid = "$RepoRoot\04_edge_silicon\pixel10_ndk_app\src\main"
+    if (Test-Path $retiredDupAndroid) {
+        $failures.Add("RETIRED_ANDROID_DUP_PRESENT: 04_edge_silicon/pixel10_ndk_app/src/main must remain retired (NF-W4)")
+    }
     $hKt1 = (Get-FileHash $kt1 -Algorithm SHA256).Hash
-    $hKt2 = (Get-FileHash $kt2 -Algorithm SHA256).Hash
     $hKtR = if (Test-Path $ktRoot) { (Get-FileHash $ktRoot -Algorithm SHA256).Hash } else { "" }
-    if (($hKt1 -ne $hKt2) -or ($hKtR -and ($hKt1 -ne $hKtR))) {
-        $failures.Add("MOBILE_MIRROR_DRIFT: 3-way MainActivity.kt SHA-256 mismatch")
+    if ((-not $hKtR) -or ($hKt1 -ne $hKtR)) {
+        $failures.Add("MOBILE_MIRROR_DRIFT: 2-way MainActivity.kt SHA-256 mismatch (root vs :app)")
     }
     $stagingKt = "$RepoRoot\03_vault\config\MainActivity.kt.staging"
     $stagingTracked = @(git -C $RepoRoot ls-files "03_vault/config/MainActivity.kt.staging" 2>$null)
@@ -1133,9 +1135,7 @@ function Run-StaticGatekeeperChecks {
     }
     $androidXmls = @(
         "$RepoRoot\04_edge_silicon\pixel10_ndk_app\app\src\main\res\values\strings.xml",
-        "$RepoRoot\04_edge_silicon\pixel10_ndk_app\src\main\res\values\strings.xml",
-        "$RepoRoot\04_edge_silicon\pixel10_ndk_app\app\src\main\AndroidManifest.xml",
-        "$RepoRoot\04_edge_silicon\pixel10_ndk_app\src\main\AndroidManifest.xml"
+        "$RepoRoot\04_edge_silicon\pixel10_ndk_app\app\src\main\AndroidManifest.xml"
     )
     foreach ($ax in $androidXmls) {
         if (Test-Path $ax) {
@@ -1148,7 +1148,7 @@ function Run-StaticGatekeeperChecks {
     $staleDisplayPattern = '\b(?:\d{1,4}|\d{1,3},\d{3})\s*/\s*1,?010\b|(?<!\d)/1,?010\b|\b1,?010\s+(?:Lean\s+4\s+|Formal\s+)?(?:QED|Theorems)\b|CHAIN\s+368'
     $staleD1TablePattern = '(?i)(?:\b10[- ]tables?\b|\b10/10\s+D1\s+Tables?\b|\b10\s+D1\s+Tables?\b|\\?"?(?:tables_count|d1_tables_synced|cloudflare_d1_tables)\\?"?\s*:\s*10\b|v44_operationalized_research_shards|v44_multiturn_discourse_memory|(?<!\w)act_omega_d1_vault(?!_v7322(?!\w)))'
 
-    foreach ($ktPath in @($ktRoot, $kt1, $kt2)) {
+    foreach ($ktPath in @($ktRoot, $kt1)) {
         if ($ktPath -and (Test-Path $ktPath -PathType Leaf)) {
             $ktTxt = [System.IO.File]::ReadAllText($ktPath)
             $ktCode = [regex]::Replace($ktTxt, '(?m)^\s*//.*$', '')

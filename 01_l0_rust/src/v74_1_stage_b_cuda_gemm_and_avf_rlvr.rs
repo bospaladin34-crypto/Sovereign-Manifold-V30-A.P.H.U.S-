@@ -1326,6 +1326,32 @@ impl V74_1KvInferenceState {
             ws_moe_delta: v72_1_vec_f32(d, 0.0),
         }
     }
+
+    pub fn per_layer_workspace_ptrs_and_caps(&self) -> Vec<(usize, usize)> {
+        let mut snap = Vec::with_capacity(20);
+        snap.push((self.ws_x.as_ptr() as usize, self.ws_x.capacity()));
+        snap.push((self.ws_norm.as_ptr() as usize, self.ws_norm.capacity()));
+        snap.push((self.ws_q.as_ptr() as usize, self.ws_q.capacity()));
+        snap.push((self.ws_k.as_ptr() as usize, self.ws_k.capacity()));
+        snap.push((self.ws_v.as_ptr() as usize, self.ws_v.capacity()));
+        snap.push((self.ws_attn.as_ptr() as usize, self.ws_attn.capacity()));
+        snap.push((self.ws_sub1.as_ptr() as usize, self.ws_sub1.capacity()));
+        snap.push((self.ws_gate.as_ptr() as usize, self.ws_gate.capacity()));
+        snap.push((self.ws_up.as_ptr() as usize, self.ws_up.capacity()));
+        snap.push((self.ws_swi.as_ptr() as usize, self.ws_swi.capacity()));
+        snap.push((self.ws_hs0.as_ptr() as usize, self.ws_hs0.capacity()));
+        snap.push((self.ws_hd1.as_ptr() as usize, self.ws_hd1.capacity()));
+        snap.push((self.ws_hs1.as_ptr() as usize, self.ws_hs1.capacity()));
+        snap.push((self.ws_hs2.as_ptr() as usize, self.ws_hs2.capacity()));
+        snap.push((self.ws_moe_logits.as_ptr() as usize, self.ws_moe_logits.capacity()));
+        snap.push((self.ws_moe_g.as_ptr() as usize, self.ws_moe_g.capacity()));
+        snap.push((self.ws_moe_u.as_ptr() as usize, self.ws_moe_u.capacity()));
+        snap.push((self.ws_moe_swi.as_ptr() as usize, self.ws_moe_swi.capacity()));
+        snap.push((self.ws_moe_y1.as_ptr() as usize, self.ws_moe_y1.capacity()));
+        snap.push((self.ws_moe_y2.as_ptr() as usize, self.ws_moe_y2.capacity()));
+        snap.push((self.ws_moe_delta.as_ptr() as usize, self.ws_moe_delta.capacity()));
+        snap
+    }
 }
 
 pub struct V74_1StepOut {

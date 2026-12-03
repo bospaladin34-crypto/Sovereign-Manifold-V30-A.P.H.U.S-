@@ -4963,17 +4963,78 @@ mod stage_b_ptx_tests {
         let tok_s_fp32_3sh = ((2 * m50) as f64) / sec_fp32;
         let tok_s_tc_3sh = ((4 * m50) as f64) / sec_tc;
         let tok_s_tc_1sh = ((4 * m50) as f64) / sec_tc_s2;
+        let speedup_3sh_x = tok_s_tc_3sh / tok_s_fp32_3sh.max(1e-9);
         println!(
             "RTX3050_50M_WAVE_C_BENCH: fp32_3shell_tok_s={:.1} -> tc_bf16_3shell_tok_s={:.1} ({:.2}x speedup!) | tc_bf16_s2only_tok_s={:.1} | loss {:.4} -> {:.4} -> {:.4}",
             tok_s_fp32_3sh,
             tok_s_tc_3sh,
-            tok_s_tc_3sh / tok_s_fp32_3sh.max(1.0),
+            speedup_3sh_x,
             tok_s_tc_1sh,
             s1.loss_s2,
             s2.loss_s2,
             s3.loss_s2
         );
         assert!(s3.loss_s2 < s1.loss_s2, "50M Tensor Core AdamW steps on RTX 3050 must reduce loss");
+
+        // NF-W2 Row 1: Persist fail-closed MEASURED receipt & verify offline non-overwrite guard
+        let live_ver = crate::v73_2_cloudflare_vpc_mesh_and_pgwire_hyperdrive::v73_2_read_live_release_version();
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let is_measured = info50.cuda_cores > 0
+            && tok_s_fp32_3sh > 0.0
+            && tok_s_tc_3sh > 0.0
+            && tok_s_tc_1sh > 0.0
+            && s3.loss_s2 < s1.loss_s2;
+        let row1_json = format!(
+            "{{\"status\":\"{}\",\"version\":\"{}\",\"benchmark_id\":\"PRE_STAGE_C_WAVE_C_RTX3050_50M_TRAIN_STEP\",\"measured_at_unix_ms\":{},\"cuda_cores\":{},\"total_params\":{},\"allocated_arena_bytes\":{},\"batch_b\":{},\"seq_t\":{},\"tokens_per_step\":{},\"fp32_3shell_tok_s\":{:.2},\"tc_bf16_3shell_tok_s\":{:.2},\"speedup_3shell_x\":{:.3},\"tc_bf16_s2only_tok_s\":{:.2},\"loss_s2_step1\":{:.6},\"loss_s2_step5\":{:.6},\"loss_s2_step8\":{:.6},\"kv_vs_gpu_ptx_max_abs_diff\":{:.9e},\"hybrid_gradcheck_max_rel_err\":{:.6e}}}",
+            if is_measured { "MEASURED" } else { "UNMEASURED/OFFLINE" },
+            live_ver,
+            now_ms,
+            info50.cuda_cores,
+            info50.total_params,
+            info50.allocated_arena_bytes,
+            b50,
+            t50,
+            m50,
+            tok_s_fp32_3sh,
+            tok_s_tc_3sh,
+            speedup_3sh_x,
+            tok_s_tc_1sh,
+            s1.loss_s2,
+            s2.loss_s2,
+            s3.loss_s2,
+            max_kv_gpu_diff,
+            max_rel
+        );
+        let rcpt_rel = if std::path::Path::new("../03_vault/receipts").exists() {
+            "../03_vault/receipts/pre_stage_c_wave_c_rtx3050_train_step_bench_receipt.json"
+        } else {
+            "03_vault/receipts/pre_stage_c_wave_c_rtx3050_train_step_bench_receipt.json"
+        };
+        assert!(
+            crate::v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon::v74_5_write_receipt_fail_closed(
+                rcpt_rel,
+                &row1_json,
+                is_measured,
+            )
+        );
+        assert!(
+            !crate::v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon::v74_5_write_receipt_fail_closed(
+                rcpt_rel,
+                "{\"status\":\"UNMEASURED/OFFLINE\"}",
+                false,
+            ),
+            "Fail-closed writer must refuse to overwrite MEASURED train-step receipt"
+        );
+        if std::path::Path::new("E:\\Sovereign_Manifold_SSD_Vault\\receipts").exists() {
+            let _ = crate::v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon::v74_5_write_receipt_fail_closed(
+                "E:\\Sovereign_Manifold_SSD_Vault\\receipts\\pre_stage_c_wave_c_rtx3050_train_step_bench_receipt.json",
+                &row1_json,
+                is_measured,
+            );
+        }
     }
 
     #[test]
@@ -5075,6 +5136,7 @@ mod stage_b_ptx_tests {
         assert!(cos_e8 > 0.995, "E8Key128 50M KV step cosine similarity must exceed 0.995: got {}", cos_e8);
 
         let steps_bench = 32usize;
+        let ws_snap_before = kv50.per_layer_workspace_ptrs_and_caps();
         let t_dec = std::time::Instant::now();
         for s in 0..steps_bench {
             let _ = v74_1_step_single_token_kv_ex(
@@ -5089,6 +5151,13 @@ mod stage_b_ptx_tests {
             );
         }
         let dec_sec = t_dec.elapsed().as_secs_f64();
+        let ws_snap_after = kv50.per_layer_workspace_ptrs_and_caps();
+        let ws_realloc_count: usize = ws_snap_before
+            .iter()
+            .zip(ws_snap_after.iter())
+            .filter(|(a, b)| a != b)
+            .count();
+        assert_eq!(ws_realloc_count, 0, "Per-layer KV workspace buffers must not reallocate during decode");
         let dec_tok_s = (steps_bench as f64) / dec_sec.max(1e-6);
         let dec_ms_tok = (dec_sec * 1000.0) / (steps_bench as f64);
 
@@ -5109,14 +5178,100 @@ mod stage_b_ptx_tests {
         }
         let cl_sec = t_cl.elapsed().as_secs_f64();
         let cl_tok_s = (steps_bench as f64) / cl_sec.max(1e-6);
+        let cl_ms_tok = (cl_sec * 1000.0) / (steps_bench as f64);
+
+        // Measure KV-cache CPU vs RTX 3050 GPU PTX forward max_abs_diff directly for the decode receipt!
+        let ptx_path = if std::path::Path::new("../03_vault/codegen/rtx3050_sh_xi_v7400_gemm_bwd.ptx").exists() {
+            "../03_vault/codegen/rtx3050_sh_xi_v7400_gemm_bwd.ptx"
+        } else {
+            "03_vault/codegen/rtx3050_sh_xi_v7400_gemm_bwd.ptx"
+        };
+        let ptx_src = std::fs::read_to_string(ptx_path).expect("read stage B PTX");
+        let prev_tc = stage_b_cuda_set_tensor_core_mode(false);
+        let _ = stage_b_cuda_init_or_reset(&ptx_src, mini.total_params, 4, mini.vocab, mini.d_ff.max(mini.d_model)).unwrap();
+        let mut mini_p_mut = mini_p.clone();
+        let m_toks: Vec<u32> = vec![7, 19, 42, 99];
+        let m_tgts: Vec<u32> = vec![19, 42, 99, 5];
+        let m_msk: Vec<f32> = vec![1.0; 4];
+        let _ = v74_1_gpu_forward_and_backward_step(
+            &mini, &mut mini_p_mut, &m_toks, &m_tgts, &m_msk, 1, 4, 1.0, 0.35, 0.0, 0.0, 1.0, false, 0.0, 1, 0.0, None,
+        ).unwrap();
+        stage_b_cuda_set_tensor_core_mode(prev_tc);
+        let mut gpu_mini_logits = vec![0.0_f32; 4 * mini.vocab];
+        stage_b_cuda_download_buf(100, &mut gpu_mini_logits).unwrap();
+        let row3_off = 3 * mini.vocab;
+        let kv_vs_gpu_diff: f32 = out_last
+            .logits_s2_moe
+            .iter()
+            .enumerate()
+            .map(|(vi, &lv)| (lv - gpu_mini_logits[row3_off + vi]).abs())
+            .fold(0.0_f32, f32::max);
+        assert!(kv_vs_gpu_diff < 1e-4, "KV vs GPU PTX diff must stay < 1e-4: {}", kv_vs_gpu_diff);
+
         println!(
-            "WAVE_D_HOST_50M_DECODE_BENCH: exact_avx2_tok_s={:.1} ({:.2} ms/tok) | e8kv_k512_top48_tok_s={:.1} ({:.2} ms/tok) | e8kv_cos={:.5}",
+            "WAVE_D_HOST_50M_DECODE_BENCH: exact_avx2_tok_s={:.1} ({:.2} ms/tok) | e8kv_k512_top48_tok_s={:.1} ({:.2} ms/tok) | e8kv_cos={:.5} | ws_reallocs={} | kv_vs_gpu_diff={:.3e}",
             dec_tok_s,
             dec_ms_tok,
             cl_tok_s,
-            (cl_sec * 1000.0) / (steps_bench as f64),
-            cos_e8
+            cl_ms_tok,
+            cos_e8,
+            ws_realloc_count,
+            kv_vs_gpu_diff
         );
+
+        let live_ver = crate::v73_2_cloudflare_vpc_mesh_and_pgwire_hyperdrive::v73_2_read_live_release_version();
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let is_measured = dec_tok_s > 0.0
+            && cl_tok_s > 0.0
+            && cos_e8 > 0.99
+            && ws_realloc_count == 0
+            && kv_vs_gpu_diff.is_finite();
+        let row2_json = format!(
+            "{{\"status\":\"{}\",\"version\":\"{}\",\"benchmark_id\":\"PRE_STAGE_C_WAVE_D_HOST_50M_DECODE\",\"measured_at_unix_ms\":{},\"total_params\":{},\"decode_steps\":{},\"exact_avx2_fma_tok_s\":{:.2},\"exact_avx2_fma_ms_per_tok\":{:.3},\"e8kv_k512_top48_tok_s\":{:.2},\"e8kv_k512_top48_ms_per_tok\":{:.3},\"e8kv_logits_cosine_sim\":{:.6},\"per_layer_workspace_buffers_tracked\":{},\"per_layer_workspace_reallocations\":{},\"kv_vs_gpu_ptx_max_abs_diff\":{:.9e}}}",
+            if is_measured { "MEASURED" } else { "UNMEASURED/OFFLINE" },
+            live_ver,
+            now_ms,
+            spec50.total_params,
+            steps_bench,
+            dec_tok_s,
+            dec_ms_tok,
+            cl_tok_s,
+            cl_ms_tok,
+            cos_e8,
+            ws_snap_before.len(),
+            ws_realloc_count,
+            kv_vs_gpu_diff
+        );
+        let rcpt2_rel = if std::path::Path::new("../03_vault/receipts").exists() {
+            "../03_vault/receipts/pre_stage_c_wave_d_host_decode_bench_receipt.json"
+        } else {
+            "03_vault/receipts/pre_stage_c_wave_d_host_decode_bench_receipt.json"
+        };
+        assert!(
+            crate::v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon::v74_5_write_receipt_fail_closed(
+                rcpt2_rel,
+                &row2_json,
+                is_measured,
+            )
+        );
+        assert!(
+            !crate::v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon::v74_5_write_receipt_fail_closed(
+                rcpt2_rel,
+                "{\"status\":\"UNMEASURED/OFFLINE\"}",
+                false,
+            ),
+            "Fail-closed writer must refuse to overwrite MEASURED host-decode receipt"
+        );
+        if std::path::Path::new("E:\\Sovereign_Manifold_SSD_Vault\\receipts").exists() {
+            let _ = crate::v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon::v74_5_write_receipt_fail_closed(
+                "E:\\Sovereign_Manifold_SSD_Vault\\receipts\\pre_stage_c_wave_d_host_decode_bench_receipt.json",
+                &row2_json,
+                is_measured,
+            );
+        }
 
         // 4. Verify Feistel 1:1 chunk bijection & KL self-distillation analytical gradient
         use crate::v74_2_stage_b_harvester_sft_rlvr_and_eval::{

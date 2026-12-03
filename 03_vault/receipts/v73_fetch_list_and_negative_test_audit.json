@@ -1,12 +1,12 @@
 {
     "schema":  "ACT_OMEGA_V73_FETCH_LIST_AND_NEGATIVE_TEST_AUDIT_V1",
     "version":  "v74.1.0",
-    "generated_at_utc":  "2026-12-02T23:27:28Z",
+    "generated_at_utc":  "2026-12-03T01:20:26Z",
     "author":  "Donevin Frownfelter (@bospaladin34-crypto)",
     "disposition":  "v73.2.5 Certified FULL ALL CLEAR -\u003e v74.0.0 Stage A -\u003e v74.1.0 Stage B (SH-XI-v7400-50M 51,356,432-Param CUDA + Dual-AVF GRPO RLVR; Organic Gate 5 MEASURED ifeval_lite_64_passed=58 + gauntlet_8turn_passed=8 + unseen_stage_b_holdouts_passed_of_5=5 + Monotonic 3-Shell 2.842434 -\u003e 2.842246 -\u003e 2.831791 BPB; 1,060/1,060 Lean 4 QED)",
     "sh_xi_turn_counter_receipt_parity":  {
-                                              "final_global_turn_seq":  7198,
-                                              "ledger_sha256":  "f0d9f09aeeedcedab9974de1fc39b6c7eb345ce1b5ec1505a6beb9ed21dcb277",
+                                              "final_global_turn_seq":  7200,
+                                              "ledger_sha256":  "09d254c80b2f9b046c3ffee6171258f0e211efe37a95e4c183a2084c1f72c6c2",
                                               "ledger_c_e_sha256_match":  true
                                           },
     "cloudflare_edge_worker_deployment_receipt_present":  true,
@@ -35,9 +35,9 @@
                                                           },
                                                           {
                                                               "path":  "01_l0_rust/tests/muse_v73_remediation_tests.rs",
-                                                              "lines":  2831,
-                                                              "bytes":  131926,
-                                                              "sha256":  "d1c098835aadc27d725f0436e8cfe27991e732526f9d435d3dacdeba264e9bbf",
+                                                              "lines":  2827,
+                                                              "bytes":  131566,
+                                                              "sha256":  "43dc4a2b2026a020df65ffa49db0cf50a0b6ffcddefab6035da935c2677c91ea",
                                                               "run_command":  "cargo test --manifest-path 01_l0_rust\\Cargo.toml --release --target-dir target_stage --test muse_v73_remediation_tests",
                                                               "exit_code":  0,
                                                               "summary":  "Rust integration \u0026 negative tests covering R1-R8, sh_xi pretrainer live \u0026cand_model, MoE footing, telemetry ingest, 11 handler groups, Timing-Allow-Origin, real .e8z PoC on acquire+release, live AXML version_code, D1 11-table parsing, monotonic SH-XI turn counter, and C:/E: invariance."
@@ -54,8 +54,8 @@
                                                           {
                                                               "path":  "00_control/Invoke-BrutalAgentGatekeeper.ps1",
                                                               "lines":  2383,
-                                                              "bytes":  120961,
-                                                              "sha256":  "23235d54f948ad53f529b383586547be57e422bd8b5c9a950da7c64b2afeebd7",
+                                                              "bytes":  120870,
+                                                              "sha256":  "c43a2469526da325b27ab472c21c001537c53ffef9cc684bcbd1b5dc122a2f56",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Invoke-BrutalAgentGatekeeper.ps1 -FullAudit (+ 3 negative injection flags)",
                                                               "exit_code":  0,
                                                               "summary":  "Passed Brutal Gatekeeper -FullAudit plus CF/Lean-1009 (5/5), Pixel ADB serial (4/4), and in-memory telemetry key (5/5) negative injections; string-literal-aware Rust lexer; MainActivity.kt D1 scan; 0 live secrets in CLI args or %TEMP%."
@@ -148,7 +148,7 @@
                                                               "sha256":  "2eb2b8735bcfbf29b3764d4d6f52927b2dc8253143bdadcd4f9eb0019c96c1c2",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Verify-ShXiTurnCountersReceipt.ps1 -AuditOnly",
                                                               "exit_code":  0,
-                                                              "summary":  "Read-only verification of C:==E: sh_xi_session_turn_counters.json SHA-256 (f0d9f09aeeed...) and global_turn_seq=7198 parity with v73_2_4_sh_xi_turn_counter_receipt.json."
+                                                              "summary":  "Read-only verification of C:==E: sh_xi_session_turn_counters.json SHA-256 (09d254c80b2f...) and global_turn_seq=7200 parity with v73_2_4_sh_xi_turn_counter_receipt.json."
                                                           },
                                                           {
                                                               "path":  "tests/e2e/test_m3_gatekeeper_negative.ps1",
@@ -170,11 +170,11 @@
                                                           },
                                                           {
                                                               "path":  "03_vault/receipts/",
-                                                              "existing_files_count":  86,
+                                                              "existing_files_count":  89,
                                                               "self_excluded":  "v73_fetch_list_and_negative_test_audit.json",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Build-ReceiptInventoryAudit.ps1",
                                                               "exit_code":  0,
-                                                              "summary":  "Full UTF-8 no-BOM LF SHA-256 + git hash-object inventory of all 86 receipts in 03_vault/receipts/ (excluding self), generated LAST after all verification suites completed; every volatile receipt carries an explicit volatility_reason.",
+                                                              "summary":  "Full UTF-8 no-BOM LF SHA-256 + git hash-object inventory of all 89 receipts in 03_vault/receipts/ (excluding self), generated LAST after all verification suites completed; every volatile receipt carries an explicit volatility_reason.",
                                                               "files":  [
                                                                             {
                                                                                 "name":  "c1_chain399_404_pass_and_corrupt_fail.json",
@@ -341,6 +341,39 @@
                                                                                 "line_ending":  "LF",
                                                                                 "last_write_utc":  "2026-11-23T06:53:04Z",
                                                                                 "volatile_on_suite_rerun":  false
+                                                                            },
+                                                                            {
+                                                                                "name":  "pre_stage_c_wave_bd_converse_latency_receipt.json",
+                                                                                "bytes":  502,
+                                                                                "sha256":  "f5df5c098a17e8d4fcedbc18c52dc3778044e3293fcaaa3f1f76272c6d37e130",
+                                                                                "git_blob_sha1":  "9f452f1fbc04f5ccb5b66c2dd9ac880eed5336a8",
+                                                                                "encoding":  "utf-8-no-bom",
+                                                                                "line_ending":  "LF",
+                                                                                "last_write_utc":  "2026-12-03T01:09:36Z",
+                                                                                "volatile_on_suite_rerun":  true,
+                                                                                "volatility_reason":  "Measure-PreStageCWavesConverseLatencyReceipt.ps1 records live loopback :8097 /converse end-to-end wall-clock latency, server latency, entropy fields, and measured_at_utc."
+                                                                            },
+                                                                            {
+                                                                                "name":  "pre_stage_c_wave_c_rtx3050_train_step_bench_receipt.json",
+                                                                                "bytes":  540,
+                                                                                "sha256":  "781a61cc36c46808f9ef66fe56fe7dfb7c61c1a8c9857828e1dc25acbdadb1a2",
+                                                                                "git_blob_sha1":  "cc1b0bc736a0e771e527f0aaeacd6f23a975e384",
+                                                                                "encoding":  "utf-8-no-bom",
+                                                                                "line_ending":  "LF",
+                                                                                "last_write_utc":  "2026-12-03T01:02:25Z",
+                                                                                "volatile_on_suite_rerun":  true,
+                                                                                "volatility_reason":  "stage_b_ptx_tests (test_stage_b_full_hybrid_model_gradcheck_and_50m_bench) records live RTX 3050 FP32 vs BF16 Tensor Core + 16-bin grouped MoE 50M step tok/s, loss trajectory, and measured_at_unix_ms."
+                                                                            },
+                                                                            {
+                                                                                "name":  "pre_stage_c_wave_d_host_decode_bench_receipt.json",
+                                                                                "bytes":  459,
+                                                                                "sha256":  "155adb3b835d7bb528bfe3c3711a87781bc8a634b489ab58fee23bd7d392518e",
+                                                                                "git_blob_sha1":  "d2b61bcfb56648b86b28b210b5e463de0b6cdd33",
+                                                                                "encoding":  "utf-8-no-bom",
+                                                                                "line_ending":  "LF",
+                                                                                "last_write_utc":  "2026-12-03T01:02:27Z",
+                                                                                "volatile_on_suite_rerun":  true,
+                                                                                "volatility_reason":  "stage_b_ptx_tests (test_wave_d_avx2_fma_e8kv_clustered_head_and_decode_speedup) records live 50M host AVX2+FMA and E8Key128+K=512 decode tok/s, workspace reallocation delta, and KV-vs-GPU max abs diff."
                                                                             },
                                                                             {
                                                                                 "name":  "receipt_mainline_v744_1060qed_nanoda_3axiom.json",
@@ -699,7 +732,7 @@
                                                                                 "git_blob_sha1":  "b6d56a3ca914de55da24900d21469aeae6aa08ae",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-02T23:18:05Z",
+                                                                                "last_write_utc":  "2026-12-03T01:14:46Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Tool 339 (v71_2_sovereign_harmonic_week2_chinchilla_16k_bpe_leech.rs:2955) overwrites elapsed_ms and wireless_p8_rtt_ms on execution."
                                                                             },
@@ -871,11 +904,11 @@
                                                                             {
                                                                                 "name":  "v73_2_4_sh_xi_turn_counter_receipt.json",
                                                                                 "bytes":  11850,
-                                                                                "sha256":  "4be5201147fd8154bd04272e6a70ddfa55b37129079745aaba8924d3a578fc74",
-                                                                                "git_blob_sha1":  "9cef718b7d491973f9516455e9cb5bee1ed03c22",
+                                                                                "sha256":  "d621cb82cf2b2dcdef682255da00cc905f54b32d39a6c18d3a4323e413dc90c2",
+                                                                                "git_blob_sha1":  "8c01628518bf91d46dff517b4643da9c66bc3701",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-02T23:27:22Z",
+                                                                                "last_write_utc":  "2026-12-03T01:20:12Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Verify-ShXiTurnCountersReceipt.ps1 updates ledger_sha256, final_global_turn_seq, session_count, and generated_at_utc LAST after all /converse \u0026 /v1/chat/completions suites."
                                                                             },
@@ -1297,9 +1330,9 @@
                                                   "status":  "FIXED",
                                                   "positive_test":  {
                                                                         "file":  "00_control/Build-ReceiptInventoryAudit.ps1",
-                                                                        "test_name":  "-VerifyOnly \u0026 -VerifyAgainstGitHead across 86 receipts",
+                                                                        "test_name":  "-VerifyOnly \u0026 -VerifyAgainstGitHead across 89 receipts",
                                                                         "exit_code":  0,
-                                                                        "observed":  "All 86/86 receipts UTF-8 no-BOM LF with 0 HEAD blob mismatches and explicit volatility_reason on volatile receipts."
+                                                                        "observed":  "All 89/89 receipts UTF-8 no-BOM LF with 0 HEAD blob mismatches and explicit volatility_reason on volatile receipts."
                                                                     },
                                                   "negative_test":  {
                                                                         "file":  "00_control/Invoke-BrutalAgentGatekeeper.ps1",
@@ -1409,7 +1442,7 @@
                                                                "file":  "00_control/Build-ReceiptInventoryAudit.ps1",
                                                                "test_name":  "-VerifyOnly \u0026 -VerifyAgainstGitHead",
                                                                "exit_code":  0,
-                                                               "observed":  "All 86 non-self receipts and audit JSON verified UTF-8 no-BOM LF (0 BOM, 0 CR, 0 NUL) with 100% git hash-object / HEAD blob parity and explicit volatility_reason on all volatile entries."
+                                                               "observed":  "All 89 non-self receipts and audit JSON verified UTF-8 no-BOM LF (0 BOM, 0 CR, 0 NUL) with 100% git hash-object / HEAD blob parity and explicit volatility_reason on all volatile entries."
                                                            },
                                          "negative_test":  {
                                                                "file":  "00_control/Build-ReceiptInventoryAudit.ps1",
@@ -1735,7 +1768,7 @@
                                                                        "file":  "01_l0_rust/tests/muse_v73_remediation_tests.rs",
                                                                        "test_name":  "test_v73_2_4_m3_item10_persistent_monotonic_sh_xi_turn_counters",
                                                                        "exit_code":  0,
-                                                                       "observed":  "15 sequential turns cross #8 monotonically (M3 baseline turn_15 seq=649, v73.2.4 versionCode=77; current v73.2.5 live ledger final_global_turn_seq=7198, Pixel 8/10 versionCode=80) and persist across hot-swap."
+                                                                       "observed":  "15 sequential turns cross #8 monotonically (M3 baseline turn_15 seq=649, v73.2.4 versionCode=77; current v73.2.5 live ledger final_global_turn_seq=7200, Pixel 8/10 versionCode=80) and persist across hot-swap."
                                                                    },
                                                  "negative_test":  {
                                                                        "file":  "00_control/Test-V73_2_3-SecurityNegativeProbes.ps1",
@@ -1755,7 +1788,7 @@
                        "muse_v73_remediation_tests":  {
                                                           "command":  "cargo test --manifest-path 01_l0_rust\\Cargo.toml --release --target-dir 01_l0_rust\\target_stage --test muse_v73_remediation_tests",
                                                           "exit_code":  0,
-                                                          "summary":  "29 #[test] functions counted from shipped file 01_l0_rust/tests/muse_v73_remediation_tests.rs at generation time (file-count basis; sha256=d1c098835aadc27d725f0436e8cfe27991e732526f9d435d3dacdeba264e9bbf; indexed in 03_vault/receipts/v73_fetch_list_and_negative_test_audit.json)"
+                                                          "summary":  "29 #[test] functions counted from shipped file 01_l0_rust/tests/muse_v73_remediation_tests.rs at generation time (file-count basis; sha256=43dc4a2b2026a020df65ffa49db0cf50a0b6ffcddefab6035da935c2677c91ea; indexed in 03_vault/receipts/v73_fetch_list_and_negative_test_audit.json)"
                                                       },
                        "verify_lean4_independent_receipt":  {
                                                                 "command":  ".\\00_control\\Verify-Lean4IndependentReceipt.ps1 (+ -TestNegative + -VerifyOnly)",
@@ -1835,7 +1868,7 @@
                        "verify_sh_xi_turn_counters_receipt":  {
                                                                   "command":  ".\\00_control\\Verify-ShXiTurnCountersReceipt.ps1 -AuditOnly",
                                                                   "exit_code":  0,
-                                                                  "summary":  "PASS: global_turn_seq=7198 sha256=f0d9f09aeeed... C:==E:=True"
+                                                                  "summary":  "PASS: global_turn_seq=7200 sha256=09d254c80b2f... C:==E:=True"
                                                               },
                        "android_apk_clean_build":  {
                                                        "command":  ".\\gradlew.bat clean assembleDebug --console=plain",
@@ -1850,7 +1883,7 @@
                        "receipt_inventory_audit":  {
                                                        "command":  ".\\00_control\\Build-ReceiptInventoryAudit.ps1 (-VerifyOnly / -VerifyAgainstGitHead)",
                                                        "exit_code":  0,
-                                                       "summary":  "PASS: 86/86 UTF-8 no-BOM LF receipts + SH-XI turn-counter parity + 100% git hash-object / HEAD blob parity"
+                                                       "summary":  "PASS: 89/89 UTF-8 no-BOM LF receipts + SH-XI turn-counter parity + 100% git hash-object / HEAD blob parity"
                                                    }
                    }
 }

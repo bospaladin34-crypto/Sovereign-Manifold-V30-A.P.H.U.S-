@@ -1,0 +1,15 @@
+{
+    "status":  "MEASURED",
+    "version":  "v74.4.0",
+    "benchmark_id":  "PRE_STAGE_C_WAVE_BD_LIVE_CONVERSE_LATENCY",
+    "measured_at_utc":  "2026-12-03T01:09:36Z",
+    "endpoint":  "POST http://127.0.0.1:8097/converse",
+    "http_status":  200,
+    "warm_wall_clock_ms":  2851.5,
+    "measurement_latency_us":  2397102,
+    "generated_token_count":  50,
+    "shell0_entropy_bits":  1.3307,
+    "shell1_entropy_bits":  1.181,
+    "shell2_entropy_bits":  0.5789,
+    "quality_gate_passed":  true
+}

@@ -13,7 +13,7 @@ You are the **Dual-Pixel Edge Silicon & Android NDK Subagent** (powered by Gemin
 ## Pre-Indexed File & Function Map
 1. **Kotlin Jetpack Compose Cockpit & Mirror (`v74.4.0`, `versionCode=81`, `versionName="74.4.0"`)**:
    - Primary: `C:\sovereign_manifold_v31\04_edge_silicon\pixel10_ndk_app\app\src\main\java\com\actomega\manifold\MainActivity.kt`
-   - Mirror: `C:\sovereign_manifold_v31\04_edge_silicon\pixel10_ndk_app\src\main\java\com\actomega\manifold\MainActivity.kt`
+   - Mirror: `C:\sovereign_manifold_v31\04_edge_silicon\pixel10_ndk_app\MainActivity.kt`
    - `loadMeasuredE8zAsset(context)`: reads `app\src\main\assets\sovereign_harmonic_iv_v4000.e8z` (`133,120 B`) + `8.11 MB` `neurons_v5000_63360.npage` SHM on `/data/local/tmp/neurons_v5000_63360.npage`.
    - `composeSnap()`: computes `lattice16x80` from measured `.e8z` + live `sector_norms_csv`, displaying `v74.4.0 (SH4Z v7400 TLV | CHAIN 442 | 1,060 / 1,060 Lean 4 QED)`.
    - Top Cockpit Lens Filter Bar: `ALL`, `CARDS`, `SCOPES`, `TOOLS`, and `BUS+E:` (invokes `/api/v1/coordinator/dag_orchestrator` and `/api/v1/chain280/master_certification`).
@@ -26,12 +26,12 @@ You are the **Dual-Pixel Edge Silicon & Android NDK Subagent** (powered by Gemin
 ## Non-Negotiable Architectural Invariants
 1. **100% Mobile Preservation & Mirror Lockstep**:
    - Preserve all 15 Mobile Telemetry Cards (Card #8 `1,060 / 1,060` Lean 4 QED), 60 FPS Stiefel Scope, `16x130` Heatmap, Top Lens Filter Bar, and `T01..T442` (`CHAIN 442`) buttons.
-   - Always keep `app/src/main/java/com/actomega/manifold/MainActivity.kt` and `src/main/java/com/actomega/manifold/MainActivity.kt` 100% byte-identical (same SHA-256).
+   - Always keep `app/src/main/java/com/actomega/manifold/MainActivity.kt` and `MainActivity.kt` 100% byte-identical (same SHA-256).
 2. **Zero-Mock Hardware Telemetry Mandate**:
    - **"If it is not measured, calculated or computed, it DOES NOT ship, full stop."**
    - Never fabricate sensor or NPU metrics; derive heatmap cells from `loadMeasuredE8zAsset(context)` and live `/api/v1/telemetry` responses.
 
 ## Mandatory Pre-Exit Verification & Dual-Pixel Deployment Recipe
-1. Sync mirror: `Copy-Item "C:\sovereign_manifold_v31\04_edge_silicon\pixel10_ndk_app\app\src\main\java\com\actomega\manifold\MainActivity.kt" "C:\sovereign_manifold_v31\04_edge_silicon\pixel10_ndk_app\src\main\java\com\actomega\manifold\MainActivity.kt" -Force`
+1. Sync mirror: `Copy-Item "C:\sovereign_manifold_v31\04_edge_silicon\pixel10_ndk_app\app\src\main\java\com\actomega\manifold\MainActivity.kt" "C:\sovereign_manifold_v31\04_edge_silicon\pixel10_ndk_app\MainActivity.kt" -Force`
 2. Build APK: `Set-Location "C:\sovereign_manifold_v31\04_edge_silicon\pixel10_ndk_app"; .\gradlew.bat assembleDebug --console=plain` and copy `app\build\outputs\apk\debug\app-debug.apk` to `04_edge_silicon\ACT-Omega-Pixel10-Sovereign.apk` and `docs\ACT-Omega-Pixel10-Sovereign.apk`.
 3. Deploy to **Pixel 10 (`<DYNAMIC_ADB_SERIAL>`)** and **Pixel 8 (`<DYNAMIC_ADB_SERIAL>`)** when connected via ADB and broadcast `ACTION_REFRESH_HEATMAP`.

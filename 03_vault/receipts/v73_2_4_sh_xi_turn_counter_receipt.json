@@ -5,12 +5,12 @@
     "primary_session_id":  "m3_iter2_verify_1795480129",
     "isolated_reset_session_id":  "m3_iter2_iso_reset_1795480129",
     "historical_seeded_total":  280,
-    "final_global_turn_seq":  7198,
+    "final_global_turn_seq":  7200,
     "session_count":  24,
     "c_ledger_path":  "03_vault/connectome/sh_xi_session_turn_counters.json",
     "e_ledger_path":  "E:\\Sovereign_Manifold_SSD_Vault\\connectome\\sh_xi_session_turn_counters.json",
     "ledger_c_e_sha256_match":  true,
-    "ledger_sha256":  "f0d9f09aeeedcedab9974de1fc39b6c7eb345ce1b5ec1505a6beb9ed21dcb277",
+    "ledger_sha256":  "09d254c80b2f9b046c3ffee6171258f0e211efe37a95e4c183a2084c1f72c6c2",
     "openai_compat_operator_gate_probes":  [
                                                {
                                                    "target":  "host",
@@ -193,5 +193,5 @@
                                           "mobile_p10_sh_xi":  9,
                                           "ps_w2_refactor_test":  6
                                       },
-    "generated_at_utc":  "2026-12-02T23:27:22Z"
+    "generated_at_utc":  "2026-12-03T01:20:12Z"
 }

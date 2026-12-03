@@ -1335,7 +1335,7 @@ function Run-TrackBTier1 {
         # T1.F09.3
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $kt1 = "$RepoRoot\04_edge_silicon\pixel10_ndk_app\app\src\main\java\com\actomega\manifold\MainActivity.kt"
-        $kt2 = "$RepoRoot\04_edge_silicon\pixel10_ndk_app\src\main\java\com\actomega\manifold\MainActivity.kt"
+        $kt2 = "$RepoRoot\04_edge_silicon\pixel10_ndk_app\MainActivity.kt"
         $ktMatch = $false
         if ((Test-Path $kt1) -and (Test-Path $kt2)) {
             $ktMatch = ((Get-FileHash $kt1 -Algorithm SHA256).Hash -eq (Get-FileHash $kt2 -Algorithm SHA256).Hash)
@@ -3328,7 +3328,7 @@ function Run-TrackBTier3 {
         $vesperOk = (Test-Path $vesperCs) -and ([System.IO.File]::ReadAllText($vesperCs) -match "CHAIN 292")
 
         $kt1 = "$RepoRoot\04_edge_silicon\pixel10_ndk_app\app\src\main\java\com\actomega\manifold\MainActivity.kt"
-        $kt2 = "$RepoRoot\04_edge_silicon\pixel10_ndk_app\src\main\java\com\actomega\manifold\MainActivity.kt"
+        $kt2 = "$RepoRoot\04_edge_silicon\pixel10_ndk_app\MainActivity.kt"
         $ktParity = ((Test-Path $kt1) -and (Test-Path $kt2) -and ((Get-FileHash $kt1 -Algorithm SHA256).Hash -eq (Get-FileHash $kt2 -Algorithm SHA256).Hash))
 
         $periphGscParity = ($allTargetsPass -and $checkedTargets -ge 7 -and $httpCertOk -and $trayOk -and $vesperOk -and $ktParity)

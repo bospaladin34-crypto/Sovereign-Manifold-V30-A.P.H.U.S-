@@ -226,6 +226,9 @@ $VolatilityMap = [ordered]@{
     "v74_4_0_security_negative_tests_receipt.json" = "Test-V73_2_3-SecurityNegativeProbes.ps1 records v74.4.0 generated_at_utc, baseline Anchor-1 kops, and live Host+Edge probe timings across T01..T442."
     "v74_4_0_gatekeeper_lifecycle_pass.txt" = "Invoke-BrutalAgentGatekeeper.ps1 -FullAudit and Sovereign-Lifecycle.ps1 -Action verify record live v74.4.0 cluster throughput, bus sequences, and probe timings."
     "v74_4_0_sh_xi_turn_counter_receipt.json" = "Verify-ShXiTurnCountersReceipt.ps1 updates ledger_sha256, final_global_turn_seq, session_count, and generated_at_utc LAST after all suites."
+    "pre_stage_c_wave_c_rtx3050_train_step_bench_receipt.json" = "stage_b_ptx_tests (test_stage_b_full_hybrid_model_gradcheck_and_50m_bench) records live RTX 3050 FP32 vs BF16 Tensor Core + 16-bin grouped MoE 50M step tok/s, loss trajectory, and measured_at_unix_ms."
+    "pre_stage_c_wave_d_host_decode_bench_receipt.json" = "stage_b_ptx_tests (test_wave_d_avx2_fma_e8kv_clustered_head_and_decode_speedup) records live 50M host AVX2+FMA and E8Key128+K=512 decode tok/s, workspace reallocation delta, and KV-vs-GPU max abs diff."
+    "pre_stage_c_wave_bd_converse_latency_receipt.json" = "Measure-PreStageCWavesConverseLatencyReceipt.ps1 records live loopback :8097 /converse end-to-end wall-clock latency, server latency, entropy fields, and measured_at_utc."
     "week3_12test_torture_and_ablation_receipt.json" = "Tool 345 (v71_3_...:3328) overwrites elapsed_ms, speedup_factor, and active_bearer on execution."
 }
 

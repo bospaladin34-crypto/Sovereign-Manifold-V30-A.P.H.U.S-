@@ -1933,7 +1933,7 @@ L_ROPE_EXIT:
 // =============================================================================
 // 18. sh_xi_v7400_causal_gqa_fwd_f32
 //     Ampere sm_86 Warp-Shuffle Online-Softmax FlashAttention-2 Causal GQA Forward!
-//     Grid: (ceil(B * T * q_heads / 4), 1, 1), Block: (128, 1, 1) -> 4 warps/CTA, 0 bar.sync!
+//     Grid: (ceil(B * T * q_heads / 4), 1, 1), Block: (128, 1, 1) -> 4 warps/CTA, zero CTA barriers!
 // =============================================================================
 .visible .entry sh_xi_v7400_causal_gqa_fwd_f32(
     .param .u64 param_q,
@@ -2097,7 +2097,7 @@ L_GQAF_EXIT:
 
 // =============================================================================
 // 19. sh_xi_v7400_causal_gqa_bwd_dq_f32
-//     Ampere sm_86 Warp-Shuffle Causal GQA dQ Backward (4 warps/CTA, 0 bar.sync!)
+//     Ampere sm_86 Warp-Shuffle Causal GQA dQ Backward (4 warps/CTA, zero CTA barriers!)
 // =============================================================================
 .visible .entry sh_xi_v7400_causal_gqa_bwd_dq_f32(
     .param .u64 param_dout,
@@ -2268,7 +2268,7 @@ L_GQADQ_EXIT:
 
 // =============================================================================
 // 20. sh_xi_v7400_causal_gqa_bwd_dkv_f32
-//     Ampere sm_86 Warp-Shuffle Causal GQA dK/dV Backward (4 warps/CTA, 0 bar.sync, 0 Atomics!)
+//     Ampere sm_86 Warp-Shuffle Causal GQA dK/dV Backward (4 warps/CTA, zero CTA barriers, 0 Atomics!)
 // =============================================================================
 .visible .entry sh_xi_v7400_causal_gqa_bwd_dkv_f32(
     .param .u64 param_dout,

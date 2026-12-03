@@ -341,7 +341,7 @@ function Run-Tier1 {
         $hud1 = "$RepoRoot\05_hud_cockpit\src\App.tsx"
         $hud2 = "$RepoRoot\02_l2_orchestration\hud\src\App.tsx"
         $kt1 = "$RepoRoot\04_edge_silicon\pixel10_ndk_app\app\src\main\java\com\actomega\manifold\MainActivity.kt"
-        $kt2 = "$RepoRoot\04_edge_silicon\pixel10_ndk_app\src\main\java\com\actomega\manifold\MainActivity.kt"
+        $kt2 = "$RepoRoot\04_edge_silicon\pixel10_ndk_app\MainActivity.kt"
 
         $hudMatch = $false
         $ktMatch = $false

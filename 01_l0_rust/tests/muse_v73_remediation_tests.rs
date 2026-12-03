@@ -1248,31 +1248,27 @@ fn test_m4_item10_dynamic_version_no_pixel_serials_and_android_parity() {
         );
     }
 
-    // 3. Android NDK parity + stale literal purge + removed staging/stale JS bundle
+    // 3. Android NDK parity (2-way root + canonical :app; retired pixel10_ndk_app/src/main absent per NF-W4)
     assert!(!std::path::Path::new("03_vault/config/MainActivity.kt.staging").exists());
     assert!(!std::path::Path::new("assets/index-5e7bpBRL.js").exists());
+    assert!(!std::path::Path::new("04_edge_silicon/pixel10_ndk_app/src/main").exists());
 
     let ma_paths = [
         "04_edge_silicon/pixel10_ndk_app/MainActivity.kt",
         "04_edge_silicon/pixel10_ndk_app/app/src/main/java/com/actomega/manifold/MainActivity.kt",
-        "04_edge_silicon/pixel10_ndk_app/src/main/java/com/actomega/manifold/MainActivity.kt",
     ];
     let ma0 = std::fs::read_to_string(ma_paths[0]).expect("read MainActivity.kt");
     for p in ma_paths.iter().skip(1) {
-        assert_eq!(ma0, std::fs::read_to_string(p).expect("read mirror MainActivity.kt"), "3x MainActivity.kt parity failed for {}", p);
+        assert_eq!(ma0, std::fs::read_to_string(p).expect("read mirror MainActivity.kt"), "2x MainActivity.kt parity failed for {}", p);
     }
     for forbidden in ["/1010", "1,010/1,010", "v72.2.0", "CHAIN 368", "995/995", "965 LEAN 4"] {
         assert!(!ma0.contains(forbidden), "MainActivity.kt still contains stale literal: {}", forbidden);
     }
 
-    let str0 = std::fs::read_to_string("04_edge_silicon/pixel10_ndk_app/app/src/main/res/values/strings.xml").expect("strings.xml 1");
-    let str1 = std::fs::read_to_string("04_edge_silicon/pixel10_ndk_app/src/main/res/values/strings.xml").expect("strings.xml 2");
-    assert_eq!(str0, str1, "2x strings.xml parity failed");
+    let str0 = std::fs::read_to_string("04_edge_silicon/pixel10_ndk_app/app/src/main/res/values/strings.xml").expect("canonical strings.xml");
     assert!(!str0.contains("v72.2.0") && !str0.contains("CHAIN 368") && !str0.contains("995/995"));
 
-    let man0 = std::fs::read_to_string("04_edge_silicon/pixel10_ndk_app/app/src/main/AndroidManifest.xml").expect("AndroidManifest.xml 1");
-    let man1 = std::fs::read_to_string("04_edge_silicon/pixel10_ndk_app/src/main/AndroidManifest.xml").expect("AndroidManifest.xml 2");
-    assert_eq!(man0, man1, "2x AndroidManifest.xml parity failed");
+    let man0 = std::fs::read_to_string("04_edge_silicon/pixel10_ndk_app/app/src/main/AndroidManifest.xml").expect("canonical AndroidManifest.xml");
     assert!(man0.contains("@string/app_name") && man0.contains("@string/sovereign_widget_label"));
 }
 

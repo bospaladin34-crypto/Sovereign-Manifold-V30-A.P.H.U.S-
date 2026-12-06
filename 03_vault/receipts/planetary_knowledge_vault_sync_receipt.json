@@ -1,0 +1,90 @@
+{
+    "status":  "MEASURED",
+    "version":  "v74.4.0",
+    "measured_at_utc":  "2026-12-06T03:58:58Z",
+    "e_free_gib":  584.27,
+    "f_free_gib":  2292.65,
+    "track_a1_all_verified":  true,
+    "track_a1_total_bytes":  3593928143,
+    "track_a1_archives":  [
+                              {
+                                  "archive":  "devdocs_en_rust_2026-10.zim",
+                                  "state":  "VERIFIED_READY",
+                                  "bytes":  6229825,
+                                  "zim_v4_magic_ok":  true,
+                                  "sha256":  "90350f0cf55b26190b7fdc3b52f06fb263d835d4458f7c870be15a0a6a856023"
+                              },
+                              {
+                                  "archive":  "devdocs_en_c_2026-10.zim",
+                                  "state":  "VERIFIED_READY",
+                                  "bytes":  1356873,
+                                  "zim_v4_magic_ok":  true,
+                                  "sha256":  "5b5c00cd83c0cbfc7e89220721afbbc15ce82210d62229ac3639a169a3352431"
+                              },
+                              {
+                                  "archive":  "devdocs_en_cpp_2026-10.zim",
+                                  "state":  "VERIFIED_READY",
+                                  "bytes":  8048596,
+                                  "zim_v4_magic_ok":  true,
+                                  "sha256":  "ee485e3551b3b8fcd7690126ddfd8d96a63b8c85b7bd81c6cb34a89a1a0a0179"
+                              },
+                              {
+                                  "archive":  "devdocs_en_sqlite_2026-10.zim",
+                                  "state":  "VERIFIED_READY",
+                                  "bytes":  3487091,
+                                  "zim_v4_magic_ok":  true,
+                                  "sha256":  "d83fda4ba97a83a68d8c369cf1b2f3185a1d2683e5acdeca79be365df690f538"
+                              },
+                              {
+                                  "archive":  "devdocs_en_http_2026-10.zim",
+                                  "state":  "VERIFIED_READY",
+                                  "bytes":  1949240,
+                                  "zim_v4_magic_ok":  true,
+                                  "sha256":  "738f2c9992d20b90757320a81d3cb9df67cc716f13f99074d3d181b1977d6551"
+                              },
+                              {
+                                  "archive":  "devdocs_en_git_2026-10.zim",
+                                  "state":  "VERIFIED_READY",
+                                  "bytes":  1588644,
+                                  "zim_v4_magic_ok":  true,
+                                  "sha256":  "9f458df135af723d54279b0a55cffe8428b4f6453adeeef830635a01f63f5a6a"
+                              },
+                              {
+                                  "archive":  "devdocs_en_bash_2026-10.zim",
+                                  "state":  "VERIFIED_READY",
+                                  "bytes":  572117,
+                                  "zim_v4_magic_ok":  true,
+                                  "sha256":  "ea4afb04ddf90f31363829ef9fa2485405dc05bd1fc62b4626245fe70c24735d"
+                              },
+                              {
+                                  "archive":  "ifixit_en_all_2025-12.zim",
+                                  "state":  "VERIFIED_READY",
+                                  "bytes":  3570695757,
+                                  "zim_v4_magic_ok":  true,
+                                  "sha256":  "9bb5f3408707fd0300c6ef47a425c3217187f144cd9154a928183816aa72eead"
+                              }
+                          ],
+    "track_a2_streams":  [
+                             {
+                                 "archive":  "wikipedia_en_all_maxi_2026-08.zim",
+                                 "drive":  "E:",
+                                 "state":  "PARTIAL_PAUSED",
+                                 "bytes_on_disk":  3842699264,
+                                 "active_curl_worker":  false
+                             },
+                             {
+                                 "archive":  "gutenberg_en_all_2025-11.zim",
+                                 "drive":  "F:",
+                                 "state":  "STREAMING_IN_PROGRESS",
+                                 "bytes_on_disk":  8861437952,
+                                 "active_curl_worker":  true
+                             },
+                             {
+                                 "archive":  "planet-latest.osm.pbf",
+                                 "drive":  "F:",
+                                 "state":  "STREAMING_IN_PROGRESS",
+                                 "bytes_on_disk":  5823680512,
+                                 "active_curl_worker":  true
+                             }
+                         ]
+}

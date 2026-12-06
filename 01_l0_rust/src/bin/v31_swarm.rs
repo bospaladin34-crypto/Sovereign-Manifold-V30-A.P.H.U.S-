@@ -5697,6 +5697,90 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
             continue;
         }
 
+        // v75.0.0 Stage C Master Integration (SH-XI-v7500-184M + Planetary OpenZIM + OSM Lattice):
+        // Pre-lock operator-gated Tools T443..T448 (CHAIN 448)
+        let v750_route_tid: Option<u64> = match lab_tool_num_opt.or(v74_exec_tid) {
+            Some(tid) if (443..=448).contains(&tid) => Some(tid),
+            _ => {
+                if clean_path == "/api/v1/v75_0/openzim_planetary_query"
+                    || clean_path == "/api/v1/openzim/query"
+                {
+                    Some(443)
+                } else if clean_path == "/api/v1/v75_0/kuroann_ozix_indexer"
+                    || clean_path == "/api/v1/openzim/ozix_indexer"
+                {
+                    Some(444)
+                } else if clean_path == "/api/v1/v75_0/duckdb_planetary_osm_sql"
+                    || clean_path == "/api/v1/openzim/osm_sql"
+                {
+                    Some(445)
+                } else if clean_path == "/api/v1/v75_0/stage_c_ptx_v2_audit" {
+                    Some(446)
+                } else if clean_path == "/api/v1/v75_0/four_oracle_rlvr_and_gate6" {
+                    Some(447)
+                } else if clean_path.starts_with("/api/v1/chain448")
+                    || clean_path == "/api/v1/cert/chain448"
+                {
+                    Some(448)
+                } else {
+                    None
+                }
+            }
+        };
+        if let Some(tid) = v750_route_tid {
+            if v73_2_has_query_key_param(raw_target) {
+                let deny_json = format!(
+                    "{{\"status\":\"HTTP_403_OPERATOR_AUTH_REQUIRED\",\"endpoint\":\"{}\",\"is_loopback\":{},\"operator_vault_verified\":false,\"reason\":\"QUERY_KEY_PARAMETER_FORBIDDEN_USE_X_SOVEREIGN_OPERATOR_KEY_HEADER\"}}",
+                    json_escape_clean(clean_path),
+                    is_loopback
+                );
+                REQ_CACHE_CONTROL.with(|c| c.set("no-store"));
+                write_http_str(&mut stream, "403 Forbidden", "application/json; charset=utf-8", &deny_json);
+                continue;
+            }
+            if !enforce_operator_gate_403(&mut stream, clean_path, raw_target, &operator_header_key, is_loopback) {
+                continue;
+            }
+            let req_payload = if !post_body.trim().is_empty() {
+                &post_body
+            } else if !q_arg.is_empty() {
+                &q_arg
+            } else {
+                raw_target
+            };
+            let raw_json = act_omega_l0_core::v75_0_dispatch_stage_c_tool(tid, req_payload);
+            let sub_epoch = match state.lock() {
+                Ok(g) => g.decadic_sub_epoch,
+                Err(p) => p.into_inner().decadic_sub_epoch,
+            };
+            let op_fp = sha256_bytes_hex(operator_header_key.as_bytes());
+            let op_fp_short = op_fp.get(..12).unwrap_or("auth");
+            let who_audit = format!("Loopback_Operator_KeySHA12_{}", op_fp_short);
+            let final_json = execute_universal_tool_bus_and_writeback(
+                tid,
+                clean_path,
+                "tool_outputs",
+                &raw_json,
+                sub_epoch,
+            );
+            let _ = publish_coordinator_bus_envelope(
+                if tid == 448 {
+                    "TOPIC_CHAIN448_MASTER_CERTIFICATION"
+                } else {
+                    "TOPIC_V75_0_STAGE_C_184M_AND_OPENZIM_VAULT"
+                },
+                clean_path,
+                &who_audit,
+                "v75_0_stage_c_184m_checkpointed_moe_gmtp_and_openzim",
+                E_BUS_LEDGER_JSONL,
+                final_json.len() as u64,
+                sub_epoch,
+            );
+            REQ_CACHE_CONTROL.with(|c| c.set("no-store"));
+            write_http_str(&mut stream, "200 OK", "application/json; charset=utf-8", &final_json);
+            continue;
+        }
+
         if clean_path.starts_with("/api/v1/lab/") || is_lab_gated_tool {
             let has_query_key = v73_2_has_query_key_param(raw_target);
             let auth_ok = !has_query_key && verify_operator_header_auth(&operator_header_key, is_loopback);
@@ -6540,6 +6624,12 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
                     || tool_called == "trisilicon_gateway_8099_bridge"
                     || tool_called == "nanoda_dual_kernel_1060qed_verifier"
                     || tool_called == "chain442_master_certification"
+                    || tool_called == "openzim_planetary_vault_query"
+                    || tool_called == "kuroann_ozix_planetary_indexer"
+                    || tool_called == "duckdb_planetary_osm_sql_oracle"
+                    || tool_called == "stage_c_184m_ptx_v2_audit"
+                    || tool_called == "four_oracle_rlvr_and_gate6_referee"
+                    || tool_called == "chain448_master_certification"
                 {
                     let is_mutating_lab_mcp = tool_called == "omega_lab_station_control"
                         || tool_called == "omega_lab_station_interact"
@@ -6744,6 +6834,18 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
                         (act_omega_l0_core::v74_5_dispatch_v744_tool(441, req_body_str), 441u64, "tool_outputs")
                     } else if tool_called == "chain442_master_certification" {
                         (act_omega_l0_core::v74_5_dispatch_v744_tool(442, req_body_str), 442u64, "tool_outputs")
+                    } else if tool_called == "openzim_planetary_vault_query" {
+                        (act_omega_l0_core::v75_0_dispatch_stage_c_tool(443, req_body_str), 443u64, "tool_outputs")
+                    } else if tool_called == "kuroann_ozix_planetary_indexer" {
+                        (act_omega_l0_core::v75_0_dispatch_stage_c_tool(444, req_body_str), 444u64, "npage_shard_deltas")
+                    } else if tool_called == "duckdb_planetary_osm_sql_oracle" {
+                        (act_omega_l0_core::v75_0_dispatch_stage_c_tool(445, req_body_str), 445u64, "tool_outputs")
+                    } else if tool_called == "stage_c_184m_ptx_v2_audit" {
+                        (act_omega_l0_core::v75_0_dispatch_stage_c_tool(446, req_body_str), 446u64, "wgsl_kernels")
+                    } else if tool_called == "four_oracle_rlvr_and_gate6_referee" {
+                        (act_omega_l0_core::v75_0_dispatch_stage_c_tool(447, req_body_str), 447u64, "tool_outputs")
+                    } else if tool_called == "chain448_master_certification" {
+                        (act_omega_l0_core::v75_0_dispatch_stage_c_tool(448, req_body_str), 448u64, "tool_outputs")
                     } else {
                         let d1_db = v73_2_read_live_d1_database_name()
                             .unwrap_or_else(|| String::from("UNMEASURED/OFFLINE"));
@@ -9305,7 +9407,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
             continue;
         }
 
-        // 7b. Rejection for out-of-range tools (CHAIN 442 has tools 1..442)
+        // 7b. Rejection for out-of-range tools (CHAIN 448 has tools 1..448)
         if clean_path.starts_with("/api/v1/tools/t") || clean_path.starts_with("/api/v1/tool/") {
             let tool_id_opt = if let Some(s) = clean_path.strip_prefix("/api/v1/tools/t") {
                 s.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse::<u64>().ok()
@@ -9315,9 +9417,9 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<SwarmState>>) {
                 None
             };
             if let Some(id) = tool_id_opt {
-                if id > 442 || id == 0 {
+                if id > 448 || id == 0 {
                     let err_json = format!(
-                        "{{\"status\":\"ERROR_TOOL_OUT_OF_RANGE\",\"tool_id\":{},\"max_chain\":442,\"error\":\"Tool ID {} out of range for CHAIN 442\",\"endpoint\":\"{}\"}}",
+                        "{{\"status\":\"ERROR_TOOL_OUT_OF_RANGE\",\"tool_id\":{},\"max_chain\":448,\"error\":\"Tool ID {} out of range for CHAIN 448\",\"endpoint\":\"{}\"}}",
                         id,
                         id,
                         json_escape_clean(clean_path)

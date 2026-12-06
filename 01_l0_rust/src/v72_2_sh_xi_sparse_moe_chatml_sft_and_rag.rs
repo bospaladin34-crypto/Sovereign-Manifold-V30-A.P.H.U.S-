@@ -5604,6 +5604,20 @@ pub fn v72_2_converse_execute_full_with_params(
             let snippet: String = chunk_txt.chars().take(200).collect();
             system_context.push_str(&format!(" Grounding context ({}) {}.", rag_top_source, snippet));
         }
+    } else if prompt.contains("<|vault_ctx|>") {
+        // Explicit vault_ctx already supplied in prompt
+    } else if lower.contains("ifixit")
+        || lower.contains("sqlite")
+        || lower.contains("git ")
+        || lower.contains("bash")
+        || lower.contains("http ")
+        || lower.contains("wikipedia")
+        || lower.contains("gutenberg")
+    {
+        if let Some((vctx, _)) = crate::v75_0_stage_c_184m_checkpointed_moe_gmtp_and_openzim::v75_0_query_planetary_vault_ctx(&prompt, 2) {
+            system_context.push(' ');
+            system_context.push_str(&vctx);
+        }
     }
 
     let mut turns_for_seq: Vec<V72_2ChatTurn> = Vec::new();
@@ -5691,7 +5705,7 @@ pub fn v72_2_converse_execute_full_with_params(
     let mut utf8_state = V72_2Utf8ByteState::new();
     let mut mean_prob_768_eff: f64 = base_res.mean_token_prob_768d;
 
-    if let Some(gen50) = crate::v74_1_stage_b_cuda_gemm_and_avf_rlvr::v74_1_generate_with_50m_kv(
+    let gen_stage_bc = crate::v75_0_stage_c_184m_checkpointed_moe_gmtp_and_openzim::v75_0_generate_with_184m_kv(
         &cur_tokens,
         max_tokens_opt.unwrap_or(112).clamp(1, 256),
         temp_opt.unwrap_or(0.0_f32).clamp(0.0, 2.0),
@@ -5699,7 +5713,19 @@ pub fn v72_2_converse_execute_full_with_params(
         wants_zero_bracket,
         forbidden_word_opt.as_deref(),
         rng_state,
-    ) {
+    ).or_else(|| {
+        crate::v74_1_stage_b_cuda_gemm_and_avf_rlvr::v74_1_generate_with_50m_kv(
+            &cur_tokens,
+            max_tokens_opt.unwrap_or(112).clamp(1, 256),
+            temp_opt.unwrap_or(0.0_f32).clamp(0.0, 2.0),
+            wants_json,
+            wants_zero_bracket,
+            forbidden_word_opt.as_deref(),
+            rng_state,
+        )
+    });
+
+    if let Some(gen50) = gen_stage_bc {
         for tk in gen50.new_tokens.iter() {
             let cnt = token_counts.entry(*tk).or_insert(0);
             *cnt += 1;

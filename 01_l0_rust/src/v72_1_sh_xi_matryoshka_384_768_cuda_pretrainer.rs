@@ -6201,12 +6201,39 @@ pub fn v72_1_extract_string_from_json(json_str: &str, key: &str) -> Option<Strin
     None
 }
 
+static SH_XI_BASE_MTIME_SHA_CACHE: OnceLock<Mutex<Option<(u64, u128, u64, u128, String)>>> = OnceLock::new();
+
 fn v72_1_clear_model_caches() {
     if let Ok(mut g) = SH_XI_TRAINED_MODEL.write() { *g = None; }
     if let Ok(mut rg) = SH_XI_PRETRAIN_RECEIPT_CACHE.lock() { *rg = None; }
+    if let Some(mtx) = SH_XI_BASE_MTIME_SHA_CACHE.get() {
+        if let Ok(mut mg) = mtx.lock() { *mg = None; }
+    }
 }
 
 pub fn v72_1_ensure_model_loaded_for_sha() -> Result<String, String> {
+    if let (Some((f_len, f_mt)), Some((m_len, m_mt))) = (
+        v72_1_file_len_and_mtime_ns(C_SH_XI_BASE_SH4Z_PATH),
+        v72_1_file_len_and_mtime_ns(C_SOVEREIGN_HARMONIC_MANIFEST_PATH)
+            .or_else(|| v72_1_file_len_and_mtime_ns(E_SOVEREIGN_HARMONIC_MANIFEST_PATH)),
+    ) {
+        if let Some(mtx) = SH_XI_BASE_MTIME_SHA_CACHE.get() {
+            if let Ok(mg) = mtx.lock() {
+                if let Some((cl, cm, ml, mm, ref c_sha)) = *mg {
+                    if cl == f_len && cm == f_mt && ml == m_len && mm == m_mt {
+                        if let Ok(rg) = SH_XI_TRAINED_MODEL.read() {
+                            if let Some((ref m_sha, _)) = *rg {
+                                if m_sha == c_sha {
+                                    return Ok(c_sha.clone());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     let bytes = v72_1_verify_weight_manifest("sh_xi_rw384_768_base", C_SH_XI_BASE_SH4Z_PATH)
         .map_err(|e| {
             v72_1_clear_model_caches();
@@ -6216,6 +6243,16 @@ pub fn v72_1_ensure_model_loaded_for_sha() -> Result<String, String> {
     if sh4z_sha.is_empty() {
         v72_1_clear_model_caches();
         return Err(String::from("WEIGHT_LOAD_FAILED: empty checkpoint digest"));
+    }
+    if let (Some((f_len, f_mt)), Some((m_len, m_mt))) = (
+        v72_1_file_len_and_mtime_ns(C_SH_XI_BASE_SH4Z_PATH),
+        v72_1_file_len_and_mtime_ns(C_SOVEREIGN_HARMONIC_MANIFEST_PATH)
+            .or_else(|| v72_1_file_len_and_mtime_ns(E_SOVEREIGN_HARMONIC_MANIFEST_PATH)),
+    ) {
+        let mtx = SH_XI_BASE_MTIME_SHA_CACHE.get_or_init(|| Mutex::new(None));
+        if let Ok(mut mg) = mtx.lock() {
+            *mg = Some((f_len, f_mt, m_len, m_mt, sh4z_sha.clone()));
+        }
     }
     if let Ok(rg) = SH_XI_TRAINED_MODEL.read() {
         if let Some((ref cached_sha, _)) = *rg {
@@ -8086,7 +8123,7 @@ pub fn v72_1_measure_prompt_forward_telemetry(
     forward_tokens: &Vec<u16>,
 ) -> Result<V72_1ConverseResult, String> {
     let t0 = Instant::now();
-    if v72_1_verify_weight_manifest("sh_xi_bpe16k", C_SH_XI_BPE16K_PATH).is_err()
+    if v72_1_verify_weight_manifest_cached("sh_xi_bpe16k", C_SH_XI_BPE16K_PATH).is_err()
         || v72_1_ensure_model_loaded_for_sha().is_err()
     {
         return Err(String::from("GENERATION_UNAVAILABLE_WEIGHTS_NOT_LOADED"));

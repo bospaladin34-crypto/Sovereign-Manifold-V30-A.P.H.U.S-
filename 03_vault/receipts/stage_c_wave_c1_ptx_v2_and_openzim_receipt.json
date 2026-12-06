@@ -1,0 +1,22 @@
+{
+  "status": "MEASURED",
+  "wave": "Wave_C1_PTX_v2_Checkpointed_184M_And_OpenZIM_Vault",
+  "version": "v75.0.0",
+  "elapsed_ms": 58373,
+  "ptx_47_kernels_loaded": true,
+  "canonical_184m_total_params": 184223936,
+  "canonical_184m_active_params": 91795968,
+  "canonical_184m_arena_mib_at_m4096": 3324.89,
+  "gradcheck_checked_params": 39,
+  "gradcheck_max_rel_err": 1.725838e-2,
+  "gradcheck_max_abs_diff": 1.725838e-4,
+  "gradcheck_max_grad_magnitude": 1.909808e-1,
+  "docmask_cross_doc_grad_max_abs": 0.000000e0,
+  "prompt_mask_grad_norm": 0.000000e0,
+  "batched_gpu_kv_vs_cpu_avx2_max_diff": 3.352761e-7,
+  "adamw_fp16mv_step1_loss": 4.837005,
+  "adamw_fp16mv_step12_loss": 1.447257,
+  "tool_444_ozix": {"status":"MEASURED","tool_id":444,"engine":"KUROANN_OZIX_MULTI_ZIM_INDEXER","measurement_latency_us":57559572,"mounted_zim_archives":8,"indexed_records_32b":13827,"ozix_bytes":2213035,"ozix_path":"E:\\Sovereign_Manifold_SSD_Vault\\planetary_zim_hot\\kuroann_openzim_v7500.ozix","pixel10_tpu_19788_online":true,"coord_8095_online":true},
+  "tool_443_query": {"status":"MEASURED","tool_id":443,"engine":"OMEGA_OPENZIM_KUROANN_128D_VAULT","measurement_latency_us":122126,"mounted_zim_archives":8,"indexed_kuroann_passages":13827,"ozix_index_bytes":2213035,"query":"sqlite btree index transaction","hits_returned":3,"top1_zim":"devdocs_en_sqlite_2026-10.zim","top1_snippet":"SQLite Documentation \n\n# SQLite Documentation\n\n- Document Lists And Indexes \n- Alphabetical Listing Of All Documents \n- Website Keyword Index \n- Permuted Title Index \n- Overview Documents \n- About SQLite → A high-level overview of what SQLite is and why you might be interested"},
+  "tool_445_duckdb_osm": {"status":"MEASURED","tool_id":445,"engine":"DUCKDB_PLANETARY_OSM_SQL_ORACLE","measurement_latency_us":68411,"pgwire_5439_online":true,"osm_planet_verified_bytes":0,"osm_planet_streaming_part_bytes":5801365504,"result_escaped":"[{\"poi_rows\":3,\"mean_lat\":42.5804}]"}
+}

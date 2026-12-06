@@ -1422,10 +1422,26 @@ struct StageBCudaArena {
     fn_moe_bwd_prep: usize,
     fn_moe_bwd_dw: usize,
     fn_moe_bwd_dx_router: usize,
+    fn_rope_theta: usize,
+    fn_gqa_doc_fwd: usize,
+    fn_gqa_doc_bwd_dq: usize,
+    fn_gqa_doc_bwd_dkv: usize,
+    fn_mamba3_doc_fwd: usize,
+    fn_mamba3_doc_bwd: usize,
+    fn_masked_ce_kl: usize,
+    fn_adamw_fp16mv: usize,
+    fn_gmtp_pack_fwd: usize,
+    fn_gmtp_unpack_bwd: usize,
+    fn_rope_single_pos: usize,
+    fn_kv_gqa_decode: usize,
+    fn_mamba3_step: usize,
+    is_stage_c_mode: bool,
     d_params: u64,
     d_grads: u64,
     d_adam_m: u64,
     d_adam_v: u64,
+    d_adam_mv_packed: u64,
+    d_adam_scales: u64,
     d_norm_sq: u64,
     d_exp_counts: u64,
     d_loss_sums_f64: u64,
@@ -1434,9 +1450,15 @@ struct StageBCudaArena {
     d_tok_ids: u64,
     d_targets: u64,
     d_mask: u64,
+    d_doc_ids: u64,
+    d_gmtp_targets: u64,
+    d_gmtp_mask: u64,
     d_losses: u64,
+    losses_cap_floats: usize,
     d_logits: u64,
     d_dlogits: u64,
+    d_teacher_probs: u64,
+    chunk_tokens_m: usize,
     d_saved_acts: u64,
     saved_acts_floats: usize,
     d_ws: [u64; STAGE_B_WS_SLOTS],
@@ -1474,6 +1496,8 @@ unsafe fn stage_b_free_arena_buffers(ar: &mut StageBCudaArena) {
             ar.d_grads,
             ar.d_adam_m,
             ar.d_adam_v,
+            ar.d_adam_mv_packed,
+            ar.d_adam_scales,
             ar.d_norm_sq,
             ar.d_exp_counts,
             ar.d_loss_sums_f64,
@@ -1482,9 +1506,13 @@ unsafe fn stage_b_free_arena_buffers(ar: &mut StageBCudaArena) {
             ar.d_tok_ids,
             ar.d_targets,
             ar.d_mask,
+            ar.d_doc_ids,
+            ar.d_gmtp_targets,
+            ar.d_gmtp_mask,
             ar.d_losses,
             ar.d_logits,
             ar.d_dlogits,
+            ar.d_teacher_probs,
             ar.d_saved_acts,
         ] {
             if ptr_val != 0 {
@@ -1518,6 +1546,51 @@ pub fn stage_b_cuda_init_or_reset(
     max_tokens_m: usize,
     vocab_v: usize,
     max_hidden_d: usize,
+) -> Result<StageBCudaInfo, String> {
+    let m_el = max_tokens_m.max(16);
+    let d_cp = max_hidden_d.max(768);
+    stage_cuda_arena_init_impl(
+        ptx_source,
+        total_params,
+        m_el,
+        m_el,
+        vocab_v,
+        d_cp,
+        8 * 12 * m_el * d_cp,
+        false,
+    )
+}
+
+pub fn stage_c_cuda_init_checkpointed_or_reset(
+    ptx_source: &str,
+    total_params: usize,
+    max_tokens_m: usize,
+    chunk_tokens_m: usize,
+    vocab_v: usize,
+    max_hidden_d: usize,
+    saved_acts_floats: usize,
+) -> Result<StageBCudaInfo, String> {
+    stage_cuda_arena_init_impl(
+        ptx_source,
+        total_params,
+        max_tokens_m.max(16),
+        chunk_tokens_m.max(16).min(max_tokens_m.max(16)),
+        vocab_v,
+        max_hidden_d.max(2048),
+        saved_acts_floats.max(4096),
+        true,
+    )
+}
+
+fn stage_cuda_arena_init_impl(
+    ptx_source: &str,
+    total_params: usize,
+    max_tokens_m: usize,
+    chunk_tokens_m_req: usize,
+    vocab_v: usize,
+    max_hidden_d: usize,
+    saved_acts_floats_req: usize,
+    is_stage_c_mode: bool,
 ) -> Result<StageBCudaInfo, String> {
     if ptx_source.trim().is_empty() {
         return Err(String::from("EMPTY_PTX_SOURCE"));
@@ -1758,6 +1831,19 @@ pub fn stage_b_cuda_init_or_reset(
         let fn_moe_bwd_prep = load_opt_fn(b"sh_xi_v7450_moe_grouped_bwd_prep_f32\0");
         let fn_moe_bwd_dw = load_opt_fn(b"sh_xi_v7450_moe_grouped_bwd_dw_f32\0");
         let fn_moe_bwd_dx_router = load_opt_fn(b"sh_xi_v7450_moe_bwd_dx_router_f32\0");
+        let fn_rope_theta = load_opt_fn(b"sh_xi_v7500_rope_theta_inplace_f32\0");
+        let fn_gqa_doc_fwd = load_opt_fn(b"sh_xi_v7500_causal_gqa_docmask_fwd_f32\0");
+        let fn_gqa_doc_bwd_dq = load_opt_fn(b"sh_xi_v7500_causal_gqa_docmask_bwd_dq_f32\0");
+        let fn_gqa_doc_bwd_dkv = load_opt_fn(b"sh_xi_v7500_causal_gqa_docmask_bwd_dkv_f32\0");
+        let fn_mamba3_doc_fwd = load_opt_fn(b"sh_xi_v7500_mamba3_docmask_fwd_f32\0");
+        let fn_mamba3_doc_bwd = load_opt_fn(b"sh_xi_v7500_mamba3_docmask_bwd_f32\0");
+        let fn_masked_ce_kl = load_opt_fn(b"sh_xi_v7500_masked_ce_kl_distill_fwd_bwd_f32\0");
+        let fn_adamw_fp16mv = load_opt_fn(b"sh_xi_v7500_adamw_block_fp16mv_step\0");
+        let fn_gmtp_pack_fwd = load_opt_fn(b"sh_xi_v7500_gmtp_pack_fwd_f32\0");
+        let fn_gmtp_unpack_bwd = load_opt_fn(b"sh_xi_v7500_gmtp_unpack_bwd_f32\0");
+        let fn_rope_single_pos = load_opt_fn(b"sh_xi_v7500_rope_single_pos_f32\0");
+        let fn_kv_gqa_decode = load_opt_fn(b"sh_xi_v7500_kv_cache_gqa_decode_f32\0");
+        let fn_mamba3_step = load_opt_fn(b"sh_xi_v7500_mamba3_step_f32\0");
 
         let mut total_alloc_bytes: u64 = 0;
         let mut alloc_zero = |elems: usize| -> Result<u64, String> {
@@ -1775,16 +1861,25 @@ pub fn stage_b_cuda_init_or_reset(
 
         let p_elems = total_params.max(64);
         let m_elems = max_tokens_m.max(16);
+        let chunk_tokens_m = chunk_tokens_m_req.max(16).min(m_elems);
         let v_elems = vocab_v.max(64);
         let d_cap = max_hidden_d.max(768);
         let ws_floats = m_elems * d_cap;
-        // 8 layers max * 12 * M * D_cap saved activation slab in GDDR6 VRAM
-        let saved_acts_floats = 8 * 12 * ws_floats;
+        let saved_acts_floats = saved_acts_floats_req.max(ws_floats);
+        let losses_cap_floats = if is_stage_c_mode { 6 * m_elems } else { m_elems };
 
         let d_params = alloc_zero(p_elems)?;
         let d_grads = alloc_zero(p_elems)?;
-        let d_adam_m = alloc_zero(p_elems)?;
-        let d_adam_v = alloc_zero(p_elems)?;
+        let (d_adam_m, d_adam_v, d_adam_mv_packed, d_adam_scales) = if is_stage_c_mode {
+            let mv_pk = alloc_zero(p_elems)?;
+            let n_blks = (p_elems + 255) / 256;
+            let sc = alloc_zero(2 * n_blks.max(1))?;
+            (0u64, 0u64, mv_pk, sc)
+        } else {
+            let dm = alloc_zero(p_elems)?;
+            let dv = alloc_zero(p_elems)?;
+            (dm, dv, 0u64, 0u64)
+        };
         let d_norm_sq = alloc_zero(16)?;
         let d_exp_counts = alloc_zero(32)?;
         let d_loss_sums_f64 = alloc_zero(16)?; // 8 x f64
@@ -1793,9 +1888,17 @@ pub fn stage_b_cuda_init_or_reset(
         let d_tok_ids = alloc_zero(m_elems)?;
         let d_targets = alloc_zero(m_elems)?;
         let d_mask = alloc_zero(m_elems)?;
-        let d_losses = alloc_zero(m_elems)?;
-        let d_logits = alloc_zero(m_elems * v_elems)?;
-        let d_dlogits = alloc_zero(m_elems * v_elems)?;
+        let d_doc_ids = if is_stage_c_mode { alloc_zero(m_elems)? } else { 0u64 };
+        let d_gmtp_targets = if is_stage_c_mode { alloc_zero(m_elems)? } else { 0u64 };
+        let d_gmtp_mask = if is_stage_c_mode { alloc_zero(m_elems)? } else { 0u64 };
+        let d_losses = alloc_zero(losses_cap_floats)?;
+        let d_logits = alloc_zero(chunk_tokens_m * v_elems)?;
+        let d_dlogits = alloc_zero(chunk_tokens_m * v_elems)?;
+        let d_teacher_probs = if is_stage_c_mode {
+            alloc_zero(chunk_tokens_m * v_elems)?
+        } else {
+            0u64
+        };
         let d_saved_acts = alloc_zero(saved_acts_floats)?;
 
         let mut d_ws = [0u64; STAGE_B_WS_SLOTS];
@@ -1803,8 +1906,8 @@ pub fn stage_b_cuda_init_or_reset(
             *slot = alloc_zero(ws_floats)?;
         }
 
-        // Pinned host staging slab: [tok_ids(m), targets(m), mask(m), loss_f64(8), exp_counts(32)]
-        let h_pinned_bytes = (3 * m_elems * 4) + 512;
+        // Pinned host staging slab: [tok_ids(m), targets(m), mask(m), doc_ids(m), ...]
+        let h_pinned_bytes = (4 * m_elems * 4) + 512;
         let mut h_pinned_ptr: *mut c_void = ptr::null_mut();
         if !p_cu_alloc_host.is_null() {
             let fn_ah: FnCuMemAllocHostV2 = std::mem::transmute(p_cu_alloc_host);
@@ -1875,10 +1978,26 @@ pub fn stage_b_cuda_init_or_reset(
             fn_moe_bwd_prep,
             fn_moe_bwd_dw,
             fn_moe_bwd_dx_router,
+            fn_rope_theta,
+            fn_gqa_doc_fwd,
+            fn_gqa_doc_bwd_dq,
+            fn_gqa_doc_bwd_dkv,
+            fn_mamba3_doc_fwd,
+            fn_mamba3_doc_bwd,
+            fn_masked_ce_kl,
+            fn_adamw_fp16mv,
+            fn_gmtp_pack_fwd,
+            fn_gmtp_unpack_bwd,
+            fn_rope_single_pos,
+            fn_kv_gqa_decode,
+            fn_mamba3_step,
+            is_stage_c_mode,
             d_params,
             d_grads,
             d_adam_m,
             d_adam_v,
+            d_adam_mv_packed,
+            d_adam_scales,
             d_norm_sq,
             d_exp_counts,
             d_loss_sums_f64,
@@ -1887,9 +2006,15 @@ pub fn stage_b_cuda_init_or_reset(
             d_tok_ids,
             d_targets,
             d_mask,
+            d_doc_ids,
+            d_gmtp_targets,
+            d_gmtp_mask,
             d_losses,
+            losses_cap_floats,
             d_logits,
             d_dlogits,
+            d_teacher_probs,
+            chunk_tokens_m,
             d_saved_acts,
             saved_acts_floats,
             d_ws,
@@ -1935,13 +2060,19 @@ where
 }
 
 fn stage_b_resolve_buf(ar: &StageBCudaArena, buf_id: usize) -> Result<(u64, usize), String> {
-    // buf_id: 0..STAGE_B_WS_SLOTS => d_ws[buf_id], 100 => d_logits, 101 => d_dlogits, 200 => d_saved_acts
+    // buf_id: 0..STAGE_B_WS_SLOTS => d_ws[buf_id], 100 => d_logits, 101 => d_dlogits, 102 => d_teacher_probs, 200 => d_saved_acts
     if buf_id < STAGE_B_WS_SLOTS {
         Ok((ar.d_ws[buf_id], ar.ws_floats))
     } else if buf_id == 100 {
-        Ok((ar.d_logits, ar.max_tokens_m * ar.vocab_v))
+        Ok((ar.d_logits, ar.chunk_tokens_m * ar.vocab_v))
     } else if buf_id == 101 {
-        Ok((ar.d_dlogits, ar.max_tokens_m * ar.vocab_v))
+        Ok((ar.d_dlogits, ar.chunk_tokens_m * ar.vocab_v))
+    } else if buf_id == 102 {
+        if ar.d_teacher_probs == 0 {
+            Err(String::from("TEACHER_PROBS_BUF_NOT_ALLOCATED"))
+        } else {
+            Ok((ar.d_teacher_probs, ar.chunk_tokens_m * ar.vocab_v))
+        }
     } else if buf_id == 200 {
         Ok((ar.d_saved_acts, ar.saved_acts_floats))
     } else {
@@ -4028,6 +4159,1041 @@ pub fn stage_b_cuda_grad_norm_and_adamw_step(
             let _ = fn_sync();
         }
         Ok(grad_norm)
+    })
+}
+
+// =============================================================================
+// STAGE C (v75.0.0) CHECKPOINTED 16L+ / 184M CUDA PTX v2 LAUNCH WRAPPERS
+// =============================================================================
+
+pub fn stage_c_cuda_stage_step_inputs_with_docs(
+    tok_ids: &Vec<u32>,
+    targets: &Vec<u32>,
+    mask: &Vec<f32>,
+    doc_ids: &Vec<u32>,
+    m: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if m == 0
+            || m > ar.max_tokens_m
+            || tok_ids.len() < m
+            || targets.len() < m
+            || mask.len() < m
+            || doc_ids.len() < m
+        {
+            return Err(String::from("STAGE_C_STEP_INPUTS_OOB"));
+        }
+        if ar.d_doc_ids == 0 {
+            return Err(String::from("STAGE_C_DOC_IDS_NOT_ALLOCATED"));
+        }
+        let bytes = m * 4;
+        if ar.h_pinned != 0 && ar.h_pinned_bytes >= 4 * bytes + 256 {
+            let base = ar.h_pinned as *mut u8;
+            let p_tok = base;
+            let p_tgt = base.add(bytes);
+            let p_msk = base.add(2 * bytes);
+            let p_doc = base.add(3 * bytes);
+            ptr::copy_nonoverlapping(tok_ids.as_ptr() as *const u8, p_tok, bytes);
+            ptr::copy_nonoverlapping(targets.as_ptr() as *const u8, p_tgt, bytes);
+            ptr::copy_nonoverlapping(mask.as_ptr() as *const u8, p_msk, bytes);
+            ptr::copy_nonoverlapping(doc_ids.as_ptr() as *const u8, p_doc, bytes);
+            if let Some(fn_async) = ar.drv_htod_async {
+                let _ = fn_async(ar.d_tok_ids, p_tok as *const c_void, bytes, ptr::null_mut());
+                let _ = fn_async(ar.d_targets, p_tgt as *const c_void, bytes, ptr::null_mut());
+                let _ = fn_async(ar.d_mask, p_msk as *const c_void, bytes, ptr::null_mut());
+                let _ = fn_async(ar.d_doc_ids, p_doc as *const c_void, bytes, ptr::null_mut());
+            } else {
+                let _ = (ar.drv_htod)(ar.d_tok_ids, p_tok as *const c_void, bytes);
+                let _ = (ar.drv_htod)(ar.d_targets, p_tgt as *const c_void, bytes);
+                let _ = (ar.drv_htod)(ar.d_mask, p_msk as *const c_void, bytes);
+                let _ = (ar.drv_htod)(ar.d_doc_ids, p_doc as *const c_void, bytes);
+            }
+        } else {
+            let _ = (ar.drv_htod)(ar.d_tok_ids, tok_ids.as_ptr() as *const c_void, bytes);
+            let _ = (ar.drv_htod)(ar.d_targets, targets.as_ptr() as *const c_void, bytes);
+            let _ = (ar.drv_htod)(ar.d_mask, mask.as_ptr() as *const c_void, bytes);
+            let _ = (ar.drv_htod)(ar.d_doc_ids, doc_ids.as_ptr() as *const c_void, bytes);
+        }
+        let _ = (ar.drv_memset_d32)(ar.d_loss_sums_f64, 0u32, 16);
+        let _ = (ar.drv_memset_d32)(ar.d_losses, 0u32, ar.losses_cap_floats);
+        Ok(())
+    })
+}
+
+pub fn stage_c_cuda_embed_fwd_staged_offset(
+    param_emb_off: usize,
+    out_buf_id: usize,
+    out_elem_off: usize,
+    m: usize,
+    d: usize,
+    v: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if m > ar.max_tokens_m {
+            return Err(String::from("STAGE_C_EMBED_FWD_M_OOB"));
+        }
+        let (b_out, cap) = stage_b_resolve_buf(ar, out_buf_id)?;
+        if out_elem_off + m * d > cap {
+            return Err(String::from("STAGE_C_EMBED_FWD_OUT_OOB"));
+        }
+        let mut d_tok = ar.d_tok_ids;
+        let mut d_emb = ar.d_params + (param_emb_off as u64) * 4;
+        let mut d_out = b_out + (out_elem_off as u64) * 4;
+        let mut m_u32 = m as u32;
+        let mut d_u32 = d as u32;
+        let mut v_u32 = v as u32;
+        let total = (m * d) as u32;
+        let grid = ((total + 255) / 256).max(1);
+        let mut args: [*mut c_void; 6] = [
+            (&mut d_tok as *mut u64) as *mut c_void,
+            (&mut d_emb as *mut u64) as *mut c_void,
+            (&mut d_out as *mut u64) as *mut c_void,
+            (&mut m_u32 as *mut u32) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+            (&mut v_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = (ar.drv_launch)(
+            ar.fn_embed_fwd as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("STAGE_C_EMBED_FWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_add_inplace_ex(
+    dst_buf_id: usize,
+    dst_off: usize,
+    src_buf_id: usize,
+    src_off: usize,
+    count: usize,
+) -> Result<(), String> {
+    if count == 0 {
+        return Ok(());
+    }
+    with_stage_b_arena(|ar| unsafe {
+        let (bd, cd) = stage_b_resolve_buf(ar, dst_buf_id)?;
+        let (bs, cs) = stage_b_resolve_buf(ar, src_buf_id)?;
+        if dst_off + count > cd || src_off + count > cs {
+            return Err(String::from("STAGE_C_ADD_INPLACE_OOB"));
+        }
+        let mut d_dst = bd + (dst_off as u64) * 4;
+        let mut d_src = bs + (src_off as u64) * 4;
+        let mut c_u32 = count as u32;
+        let grid = ((c_u32 + 255) / 256).max(1);
+        let mut args: [*mut c_void; 3] = [
+            (&mut d_dst as *mut u64) as *mut c_void,
+            (&mut d_src as *mut u64) as *mut c_void,
+            (&mut c_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = (ar.drv_launch)(
+            ar.fn_add_inplace as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("STAGE_C_ADD_INPLACE_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_upload_buf_offset(
+    buf_id: usize,
+    elem_off: usize,
+    src: &Vec<f32>,
+) -> Result<(), String> {
+    if src.is_empty() {
+        return Ok(());
+    }
+    with_stage_b_arena(|ar| unsafe {
+        let (base, cap) = stage_b_resolve_buf(ar, buf_id)?;
+        if elem_off + src.len() > cap {
+            return Err(String::from("STAGE_C_UPLOAD_BUF_OFFSET_OOB"));
+        }
+        let rc = (ar.drv_htod)(
+            base + (elem_off as u64) * 4,
+            src.as_ptr() as *const c_void,
+            src.len() * 4,
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("STAGE_C_UPLOAD_BUF_OFFSET_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_download_buf_offset(
+    buf_id: usize,
+    elem_off: usize,
+    dst: &mut Vec<f32>,
+) -> Result<(), String> {
+    if dst.is_empty() {
+        return Ok(());
+    }
+    with_stage_b_arena(|ar| unsafe {
+        let (base, cap) = stage_b_resolve_buf(ar, buf_id)?;
+        if elem_off + dst.len() > cap {
+            return Err(String::from("STAGE_C_DOWNLOAD_BUF_OFFSET_OOB"));
+        }
+        let rc = (ar.drv_dtoh)(
+            dst.as_mut_ptr() as *mut c_void,
+            base + (elem_off as u64) * 4,
+            dst.len() * 4,
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("STAGE_C_DOWNLOAD_BUF_OFFSET_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_rope_theta_inplace(
+    buf_id: usize,
+    elem_off: usize,
+    m: usize,
+    seq_t: usize,
+    n_heads: usize,
+    head_dim: usize,
+    dir_sign: f32,
+    theta_base: f32,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if ar.fn_rope_theta == 0 {
+            return Err(String::from("FN_ROPE_THETA_NOT_LOADED"));
+        }
+        let (bb, _) = stage_b_resolve_buf(ar, buf_id)?;
+        let mut d_b = bb + (elem_off as u64) * 4;
+        let mut t_u32 = seq_t as u32;
+        let mut nh_u32 = n_heads as u32;
+        let mut hd_u32 = head_dim as u32;
+        let mut ds = dir_sign;
+        let mut nl2 = -(theta_base.max(100.0_f32).log2());
+        let total_pairs = (m * n_heads * (head_dim / 2)) as u32;
+        let mut tp_u32 = total_pairs;
+        let grid = ((total_pairs + 255) / 256).max(1);
+        let mut args: [*mut c_void; 7] = [
+            (&mut d_b as *mut u64) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut nh_u32 as *mut u32) as *mut c_void,
+            (&mut hd_u32 as *mut u32) as *mut c_void,
+            (&mut ds as *mut f32) as *mut c_void,
+            (&mut nl2 as *mut f32) as *mut c_void,
+            (&mut tp_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = (ar.drv_launch)(
+            ar.fn_rope_theta as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("ROPE_THETA_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_causal_gqa_docmask_fwd(
+    q_buf_id: usize,
+    q_off: usize,
+    k_buf_id: usize,
+    k_off: usize,
+    v_buf_id: usize,
+    v_off: usize,
+    out_buf_id: usize,
+    out_off: usize,
+    lse_buf_id: usize,
+    lse_off: usize,
+    b: usize,
+    t: usize,
+    qh: usize,
+    kvh: usize,
+    hd: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if ar.fn_gqa_doc_fwd == 0 || ar.d_doc_ids == 0 {
+            return Err(String::from("FN_GQA_DOCMASK_FWD_NOT_READY"));
+        }
+        let (bq, _) = stage_b_resolve_buf(ar, q_buf_id)?;
+        let (bk, _) = stage_b_resolve_buf(ar, k_buf_id)?;
+        let (bv, _) = stage_b_resolve_buf(ar, v_buf_id)?;
+        let (bo, _) = stage_b_resolve_buf(ar, out_buf_id)?;
+        let (bl, _) = stage_b_resolve_buf(ar, lse_buf_id)?;
+        let mut d_q = bq + (q_off as u64) * 4;
+        let mut d_k = bk + (k_off as u64) * 4;
+        let mut d_v = bv + (v_off as u64) * 4;
+        let mut d_doc = ar.d_doc_ids;
+        let mut d_o = bo + (out_off as u64) * 4;
+        let mut d_l = bl + (lse_off as u64) * 4;
+        let mut b_u32 = b as u32;
+        let mut t_u32 = t as u32;
+        let mut qh_u32 = qh as u32;
+        let mut kvh_u32 = kvh as u32;
+        let mut hd_u32 = hd as u32;
+        let mut scale = 1.0_f32 / (hd as f32).sqrt();
+        let total = (b * t * qh) as u32;
+        let grid = ((total + 3) / 4).max(1);
+        let mut args: [*mut c_void; 12] = [
+            (&mut d_q as *mut u64) as *mut c_void,
+            (&mut d_k as *mut u64) as *mut c_void,
+            (&mut d_v as *mut u64) as *mut c_void,
+            (&mut d_doc as *mut u64) as *mut c_void,
+            (&mut d_o as *mut u64) as *mut c_void,
+            (&mut d_l as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut qh_u32 as *mut u32) as *mut c_void,
+            (&mut kvh_u32 as *mut u32) as *mut c_void,
+            (&mut hd_u32 as *mut u32) as *mut c_void,
+            (&mut scale as *mut f32) as *mut c_void,
+        ];
+        let rc = (ar.drv_launch)(
+            ar.fn_gqa_doc_fwd as *mut c_void,
+            grid, 1, 1,
+            128, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("GQA_DOCMASK_FWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_causal_gqa_docmask_bwd(
+    dout_buf_id: usize,
+    dout_off: usize,
+    out_buf_id: usize,
+    out_off: usize,
+    q_buf_id: usize,
+    q_off: usize,
+    k_buf_id: usize,
+    k_off: usize,
+    v_buf_id: usize,
+    v_off: usize,
+    lse_buf_id: usize,
+    lse_off: usize,
+    dq_buf_id: usize,
+    dq_off: usize,
+    dk_buf_id: usize,
+    dk_off: usize,
+    dv_buf_id: usize,
+    dv_off: usize,
+    delta_scratch_buf_id: usize,
+    b: usize,
+    t: usize,
+    qh: usize,
+    kvh: usize,
+    hd: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if ar.fn_gqa_doc_bwd_dq == 0 || ar.fn_gqa_doc_bwd_dkv == 0 || ar.d_doc_ids == 0 {
+            return Err(String::from("FN_GQA_DOCMASK_BWD_NOT_READY"));
+        }
+        let (bdo, _) = stage_b_resolve_buf(ar, dout_buf_id)?;
+        let (bo, _) = stage_b_resolve_buf(ar, out_buf_id)?;
+        let (bq, _) = stage_b_resolve_buf(ar, q_buf_id)?;
+        let (bk, _) = stage_b_resolve_buf(ar, k_buf_id)?;
+        let (bv, _) = stage_b_resolve_buf(ar, v_buf_id)?;
+        let (bl, _) = stage_b_resolve_buf(ar, lse_buf_id)?;
+        let (bdq, _) = stage_b_resolve_buf(ar, dq_buf_id)?;
+        let (bdk, _) = stage_b_resolve_buf(ar, dk_buf_id)?;
+        let (bdv, _) = stage_b_resolve_buf(ar, dv_buf_id)?;
+        let (bdel, _) = stage_b_resolve_buf(ar, delta_scratch_buf_id)?;
+
+        let mut d_do = bdo + (dout_off as u64) * 4;
+        let mut d_o = bo + (out_off as u64) * 4;
+        let mut d_q = bq + (q_off as u64) * 4;
+        let mut d_k = bk + (k_off as u64) * 4;
+        let mut d_v = bv + (v_off as u64) * 4;
+        let mut d_doc = ar.d_doc_ids;
+        let mut d_l = bl + (lse_off as u64) * 4;
+        let mut d_dq = bdq + (dq_off as u64) * 4;
+        let mut d_dk = bdk + (dk_off as u64) * 4;
+        let mut d_dv = bdv + (dv_off as u64) * 4;
+        let mut d_del = bdel;
+
+        let mut b_u32 = b as u32;
+        let mut t_u32 = t as u32;
+        let mut qh_u32 = qh as u32;
+        let mut kvh_u32 = kvh as u32;
+        let mut hd_u32 = hd as u32;
+        let mut scale = 1.0_f32 / (hd as f32).sqrt();
+
+        let grid_q = (((b * t * qh) as u32) + 3) / 4;
+        let mut args_dq: [*mut c_void; 15] = [
+            (&mut d_do as *mut u64) as *mut c_void,
+            (&mut d_o as *mut u64) as *mut c_void,
+            (&mut d_q as *mut u64) as *mut c_void,
+            (&mut d_k as *mut u64) as *mut c_void,
+            (&mut d_v as *mut u64) as *mut c_void,
+            (&mut d_doc as *mut u64) as *mut c_void,
+            (&mut d_l as *mut u64) as *mut c_void,
+            (&mut d_dq as *mut u64) as *mut c_void,
+            (&mut d_del as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut qh_u32 as *mut u32) as *mut c_void,
+            (&mut kvh_u32 as *mut u32) as *mut c_void,
+            (&mut hd_u32 as *mut u32) as *mut c_void,
+            (&mut scale as *mut f32) as *mut c_void,
+        ];
+        let rc1 = (ar.drv_launch)(
+            ar.fn_gqa_doc_bwd_dq as *mut c_void,
+            grid_q.max(1), 1, 1,
+            128, 1, 1,
+            0, ptr::null_mut(),
+            args_dq.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc1 != 0 {
+            return Err(format!("GQA_DOCMASK_BWD_DQ_ERR_{}", rc1));
+        }
+
+        let grid_kv = (((b * t * kvh) as u32) + 3) / 4;
+        let mut args_dkv: [*mut c_void; 15] = [
+            (&mut d_do as *mut u64) as *mut c_void,
+            (&mut d_q as *mut u64) as *mut c_void,
+            (&mut d_k as *mut u64) as *mut c_void,
+            (&mut d_v as *mut u64) as *mut c_void,
+            (&mut d_doc as *mut u64) as *mut c_void,
+            (&mut d_l as *mut u64) as *mut c_void,
+            (&mut d_del as *mut u64) as *mut c_void,
+            (&mut d_dk as *mut u64) as *mut c_void,
+            (&mut d_dv as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut qh_u32 as *mut u32) as *mut c_void,
+            (&mut kvh_u32 as *mut u32) as *mut c_void,
+            (&mut hd_u32 as *mut u32) as *mut c_void,
+            (&mut scale as *mut f32) as *mut c_void,
+        ];
+        let rc2 = (ar.drv_launch)(
+            ar.fn_gqa_doc_bwd_dkv as *mut c_void,
+            grid_kv.max(1), 1, 1,
+            128, 1, 1,
+            0, ptr::null_mut(),
+            args_dkv.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc2 == 0 { Ok(()) } else { Err(format!("GQA_DOCMASK_BWD_DKV_ERR_{}", rc2)) }
+    })
+}
+
+pub fn stage_c_cuda_mamba3_docmask_fwd(
+    u_buf_id: usize,
+    u_off: usize,
+    dt_buf_id: usize,
+    dt_off: usize,
+    param_bdecay_off: usize,
+    alpha_buf_id: usize,
+    alpha_off: usize,
+    states_buf_id: usize,
+    states_off: usize,
+    b: usize,
+    t: usize,
+    d: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if ar.fn_mamba3_doc_fwd == 0 || ar.d_doc_ids == 0 {
+            return Err(String::from("FN_MAMBA3_DOCMASK_FWD_NOT_READY"));
+        }
+        let (bu, _) = stage_b_resolve_buf(ar, u_buf_id)?;
+        let (bdt, _) = stage_b_resolve_buf(ar, dt_buf_id)?;
+        let (bal, _) = stage_b_resolve_buf(ar, alpha_buf_id)?;
+        let (bst, _) = stage_b_resolve_buf(ar, states_buf_id)?;
+        let mut d_u = bu + (u_off as u64) * 4;
+        let mut d_dt = bdt + (dt_off as u64) * 4;
+        let mut d_bd = ar.d_params + (param_bdecay_off as u64) * 4;
+        let mut d_doc = ar.d_doc_ids;
+        let mut d_al = bal + (alpha_off as u64) * 4;
+        let mut d_st = bst + (states_off as u64) * 4;
+        let mut b_u32 = b as u32;
+        let mut t_u32 = t as u32;
+        let mut d_u32 = d as u32;
+        let grid = (((b * d) as u32) + 255) / 256;
+        let mut args: [*mut c_void; 9] = [
+            (&mut d_u as *mut u64) as *mut c_void,
+            (&mut d_dt as *mut u64) as *mut c_void,
+            (&mut d_bd as *mut u64) as *mut c_void,
+            (&mut d_doc as *mut u64) as *mut c_void,
+            (&mut d_al as *mut u64) as *mut c_void,
+            (&mut d_st as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = (ar.drv_launch)(
+            ar.fn_mamba3_doc_fwd as *mut c_void,
+            grid.max(1), 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("MAMBA3_DOCMASK_FWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_mamba3_docmask_bwd(
+    dstates_buf_id: usize,
+    dstates_off: usize,
+    u_buf_id: usize,
+    u_off: usize,
+    alpha_buf_id: usize,
+    alpha_off: usize,
+    states_buf_id: usize,
+    states_off: usize,
+    du_buf_id: usize,
+    du_off: usize,
+    ddt_buf_id: usize,
+    ddt_off: usize,
+    grad_bdecay_off: usize,
+    b: usize,
+    t: usize,
+    d: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if ar.fn_mamba3_doc_bwd == 0 || ar.d_doc_ids == 0 {
+            return Err(String::from("FN_MAMBA3_DOCMASK_BWD_NOT_READY"));
+        }
+        let (bds, _) = stage_b_resolve_buf(ar, dstates_buf_id)?;
+        let (bu, _) = stage_b_resolve_buf(ar, u_buf_id)?;
+        let (bal, _) = stage_b_resolve_buf(ar, alpha_buf_id)?;
+        let (bst, _) = stage_b_resolve_buf(ar, states_buf_id)?;
+        let (bdu, _) = stage_b_resolve_buf(ar, du_buf_id)?;
+        let (bddt, _) = stage_b_resolve_buf(ar, ddt_buf_id)?;
+        let mut d_ds = bds + (dstates_off as u64) * 4;
+        let mut d_u = bu + (u_off as u64) * 4;
+        let mut d_al = bal + (alpha_off as u64) * 4;
+        let mut d_st = bst + (states_off as u64) * 4;
+        let mut d_doc = ar.d_doc_ids;
+        let mut d_du = bdu + (du_off as u64) * 4;
+        let mut d_ddt = bddt + (ddt_off as u64) * 4;
+        let mut d_dbd = ar.d_grads + (grad_bdecay_off as u64) * 4;
+        let mut b_u32 = b as u32;
+        let mut t_u32 = t as u32;
+        let mut d_u32 = d as u32;
+        let grid = (((b * d) as u32) + 255) / 256;
+        let mut args: [*mut c_void; 11] = [
+            (&mut d_ds as *mut u64) as *mut c_void,
+            (&mut d_u as *mut u64) as *mut c_void,
+            (&mut d_al as *mut u64) as *mut c_void,
+            (&mut d_st as *mut u64) as *mut c_void,
+            (&mut d_doc as *mut u64) as *mut c_void,
+            (&mut d_du as *mut u64) as *mut c_void,
+            (&mut d_ddt as *mut u64) as *mut c_void,
+            (&mut d_dbd as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = (ar.drv_launch)(
+            ar.fn_mamba3_doc_bwd as *mut c_void,
+            grid.max(1), 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("MAMBA3_DOCMASK_BWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_masked_ce_kl_chunk(
+    logits_buf_id: usize,
+    dlogits_buf_id: usize,
+    teacher_probs_buf_opt: Option<usize>,
+    out_probs_buf_opt: Option<usize>,
+    use_gmtp_targets: bool,
+    m_off: usize,
+    cur_m: usize,
+    vocab: usize,
+    grad_weight: f32,
+    label_smooth: f32,
+    alpha_kl: f32,
+    loss_slot: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if ar.fn_masked_ce_kl == 0
+            || cur_m == 0
+            || cur_m > ar.chunk_tokens_m
+            || m_off + cur_m > ar.max_tokens_m
+            || vocab > ar.vocab_v
+            || loss_slot >= 6
+        {
+            return Err(String::from("STAGE_C_MASKED_CE_KL_OOB"));
+        }
+        let (mut d_lg, _) = stage_b_resolve_buf(ar, logits_buf_id)?;
+        let (mut d_dlg, _) = stage_b_resolve_buf(ar, dlogits_buf_id)?;
+        let mut d_teach: u64 = match teacher_probs_buf_opt {
+            Some(bid) => stage_b_resolve_buf(ar, bid)?.0,
+            None => 0u64,
+        };
+        let mut d_outp: u64 = match out_probs_buf_opt {
+            Some(bid) => stage_b_resolve_buf(ar, bid)?.0,
+            None => 0u64,
+        };
+        let mut d_tgt = if use_gmtp_targets { ar.d_gmtp_targets } else { ar.d_targets };
+        let mut d_msk = if use_gmtp_targets { ar.d_gmtp_mask } else { ar.d_mask };
+        let slot_elem_base = loss_slot * ar.max_tokens_m;
+        if slot_elem_base + m_off + cur_m > ar.losses_cap_floats {
+            return Err(String::from("STAGE_C_LOSS_SLOT_CAP_OOB"));
+        }
+        let mut d_lss = ar.d_losses + (slot_elem_base as u64) * 4;
+        let mut v_u32 = vocab as u32;
+        let mut moff_u32 = m_off as u32;
+        let mut gw = grad_weight;
+        let mut ls = label_smooth.clamp(0.0_f32, 0.25_f32);
+        let mut akl = alpha_kl.clamp(0.0_f32, 0.95_f32);
+
+        let mut args: [*mut c_void; 12] = [
+            (&mut d_lg as *mut u64) as *mut c_void,
+            (&mut d_tgt as *mut u64) as *mut c_void,
+            (&mut d_msk as *mut u64) as *mut c_void,
+            (&mut d_teach as *mut u64) as *mut c_void,
+            (&mut d_outp as *mut u64) as *mut c_void,
+            (&mut d_dlg as *mut u64) as *mut c_void,
+            (&mut d_lss as *mut u64) as *mut c_void,
+            (&mut v_u32 as *mut u32) as *mut c_void,
+            (&mut moff_u32 as *mut u32) as *mut c_void,
+            (&mut gw as *mut f32) as *mut c_void,
+            (&mut ls as *mut f32) as *mut c_void,
+            (&mut akl as *mut f32) as *mut c_void,
+        ];
+        let rc = (ar.drv_launch)(
+            ar.fn_masked_ce_kl as *mut c_void,
+            cur_m as u32, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("STAGE_C_MASKED_CE_KL_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_reduce_loss_slot_f64(total_m: usize, loss_slot: usize) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if ar.fn_reduce_sum_f64 == 0 || loss_slot >= 6 || total_m > ar.max_tokens_m {
+            return Err(String::from("STAGE_C_REDUCE_SLOT_OOB"));
+        }
+        let slot_elem_base = loss_slot * ar.max_tokens_m;
+        let mut d_lss = ar.d_losses + (slot_elem_base as u64) * 4;
+        let mut d_dst_f64 = ar.d_loss_sums_f64;
+        let mut sl_u32 = loss_slot as u32;
+        let mut m_u32 = total_m as u32;
+        let mut red_args: [*mut c_void; 4] = [
+            (&mut d_lss as *mut u64) as *mut c_void,
+            (&mut d_dst_f64 as *mut u64) as *mut c_void,
+            (&mut sl_u32 as *mut u32) as *mut c_void,
+            (&mut m_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = (ar.drv_launch)(
+            ar.fn_reduce_sum_f64 as *mut c_void,
+            1, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            red_args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("STAGE_C_REDUCE_F64_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_collect_5slot_losses_and_experts(
+    ne: usize,
+) -> Result<(f64, f64, f64, f64, f64, Vec<u32>), String> {
+    with_stage_b_arena(|ar| unsafe {
+        let mut sums = [0.0_f64; 5];
+        let mut cnts = vec![0u32; ne.max(1)];
+        let _ = (ar.drv_dtoh)(sums.as_mut_ptr() as *mut c_void, ar.d_loss_sums_f64, 40);
+        if ne > 0 {
+            let _ = (ar.drv_dtoh)(cnts.as_mut_ptr() as *mut c_void, ar.d_exp_counts, ne.min(32) * 4);
+        }
+        Ok((sums[0], sums[1], sums[2], sums[3], sums[4], cnts))
+    })
+}
+
+pub fn stage_c_cuda_read_expert_counts(ne: usize) -> Result<Vec<u32>, String> {
+    with_stage_b_arena(|ar| unsafe {
+        let mut cnts = vec![0u32; ne.max(1)];
+        if ne > 0 {
+            let _ = (ar.drv_dtoh)(cnts.as_mut_ptr() as *mut c_void, ar.d_exp_counts, ne.min(32) * 4);
+        }
+        Ok(cnts)
+    })
+}
+
+pub fn stage_c_cuda_gmtp_pack_fwd(
+    h_buf_id: usize,
+    h_off: usize,
+    emb_buf_id: usize,
+    emb_off: usize,
+    cat_out_buf_id: usize,
+    cat_out_off: usize,
+    b: usize,
+    t: usize,
+    d: usize,
+    shift: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if ar.fn_gmtp_pack_fwd == 0 || ar.d_doc_ids == 0 || ar.d_gmtp_targets == 0 || ar.d_gmtp_mask == 0 {
+            return Err(String::from("FN_GMTP_PACK_NOT_READY"));
+        }
+        let (bh, _) = stage_b_resolve_buf(ar, h_buf_id)?;
+        let (be, _) = stage_b_resolve_buf(ar, emb_buf_id)?;
+        let (bc, _) = stage_b_resolve_buf(ar, cat_out_buf_id)?;
+        let mut d_h = bh + (h_off as u64) * 4;
+        let mut d_e = be + (emb_off as u64) * 4;
+        let mut d_tgt = ar.d_targets;
+        let mut d_msk = ar.d_mask;
+        let mut d_doc = ar.d_doc_ids;
+        let mut d_cat = bc + (cat_out_off as u64) * 4;
+        let mut d_otgt = ar.d_gmtp_targets;
+        let mut d_omsk = ar.d_gmtp_mask;
+        let mut b_u32 = b as u32;
+        let mut t_u32 = t as u32;
+        let mut d_u32 = d as u32;
+        let mut sh_u32 = shift as u32;
+        let total = (b * t * 2 * d) as u32;
+        let grid = ((total + 255) / 256).max(1);
+        let mut args: [*mut c_void; 12] = [
+            (&mut d_h as *mut u64) as *mut c_void,
+            (&mut d_e as *mut u64) as *mut c_void,
+            (&mut d_tgt as *mut u64) as *mut c_void,
+            (&mut d_msk as *mut u64) as *mut c_void,
+            (&mut d_doc as *mut u64) as *mut c_void,
+            (&mut d_cat as *mut u64) as *mut c_void,
+            (&mut d_otgt as *mut u64) as *mut c_void,
+            (&mut d_omsk as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+            (&mut sh_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = (ar.drv_launch)(
+            ar.fn_gmtp_pack_fwd as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("GMTP_PACK_FWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_gmtp_unpack_bwd(
+    dcat_buf_id: usize,
+    dcat_off: usize,
+    dh_inout_buf_id: usize,
+    dh_off: usize,
+    demb_inout_buf_id: usize,
+    demb_off: usize,
+    b: usize,
+    t: usize,
+    d: usize,
+    shift: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if ar.fn_gmtp_unpack_bwd == 0 || ar.d_doc_ids == 0 {
+            return Err(String::from("FN_GMTP_UNPACK_NOT_READY"));
+        }
+        let (bdc, _) = stage_b_resolve_buf(ar, dcat_buf_id)?;
+        let (bdh, _) = stage_b_resolve_buf(ar, dh_inout_buf_id)?;
+        let (bde, _) = stage_b_resolve_buf(ar, demb_inout_buf_id)?;
+        let mut d_dc = bdc + (dcat_off as u64) * 4;
+        let mut d_doc = ar.d_doc_ids;
+        let mut d_dh = bdh + (dh_off as u64) * 4;
+        let mut d_de = bde + (demb_off as u64) * 4;
+        let mut b_u32 = b as u32;
+        let mut t_u32 = t as u32;
+        let mut d_u32 = d as u32;
+        let mut sh_u32 = shift as u32;
+        let total = (b * t * d) as u32;
+        let grid = ((total + 255) / 256).max(1);
+        let mut args: [*mut c_void; 8] = [
+            (&mut d_dc as *mut u64) as *mut c_void,
+            (&mut d_doc as *mut u64) as *mut c_void,
+            (&mut d_dh as *mut u64) as *mut c_void,
+            (&mut d_de as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut t_u32 as *mut u32) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+            (&mut sh_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = (ar.drv_launch)(
+            ar.fn_gmtp_unpack_bwd as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("GMTP_UNPACK_BWD_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_grad_norm_and_adamw_fp16mv_step(
+    lr: f32,
+    beta1: f32,
+    beta2: f32,
+    step_1based: usize,
+    eps: f32,
+    wd: f32,
+    max_grad_norm: f32,
+    count: usize,
+) -> Result<f32, String> {
+    with_stage_b_arena(|ar| unsafe {
+        if ar.fn_adamw_fp16mv == 0 || ar.d_adam_mv_packed == 0 || ar.d_adam_scales == 0 {
+            return Err(String::from("FN_ADAMW_FP16MV_NOT_READY"));
+        }
+        let n = count.min(ar.total_params);
+        let _ = (ar.drv_memset_d32)(ar.d_norm_sq, 0u32, 4);
+
+        let mut d_g = ar.d_grads;
+        let mut d_nsq = ar.d_norm_sq;
+        let mut n_u32 = n as u32;
+        let grid = ((n_u32 + 255) / 256).max(1);
+        let mut gn_args: [*mut c_void; 3] = [
+            (&mut d_g as *mut u64) as *mut c_void,
+            (&mut d_nsq as *mut u64) as *mut c_void,
+            (&mut n_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc_gn = (ar.drv_launch)(
+            ar.fn_grad_norm_sq as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            gn_args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc_gn != 0 {
+            return Err(format!("STAGE_C_GRAD_NORM_ERR_{}", rc_gn));
+        }
+
+        let mut norm_sq_host: f32 = 0.0;
+        let _ = (ar.drv_dtoh)((&mut norm_sq_host as *mut f32) as *mut c_void, ar.d_norm_sq, 4);
+        let grad_norm = norm_sq_host.max(0.0).sqrt();
+        let grad_scale = if max_grad_norm > 0.0 && grad_norm > max_grad_norm {
+            max_grad_norm / (grad_norm + 1e-8)
+        } else {
+            1.0_f32
+        };
+
+        let st = step_1based.max(1) as i32;
+        let bc1_inv = 1.0_f32 / (1.0_f32 - beta1.powi(st)).max(1e-8);
+        let bc2_inv = 1.0_f32 / (1.0_f32 - beta2.powi(st)).max(1e-8);
+        let sqrt_bc2_inv = bc2_inv.sqrt();
+
+        let mut d_w = ar.d_params;
+        let mut d_gr = ar.d_grads;
+        let mut d_mv = ar.d_adam_mv_packed;
+        let mut d_sc = ar.d_adam_scales;
+        let mut lr_v = lr;
+        let mut b1_v = beta1;
+        let mut b2_v = beta2;
+        let mut bc1_v = bc1_inv;
+        let mut sbc2_v = sqrt_bc2_inv;
+        let mut eps_v = eps;
+        let mut wd_v = wd;
+        let mut gs_v = grad_scale;
+
+        let mut adam_args: [*mut c_void; 13] = [
+            (&mut d_w as *mut u64) as *mut c_void,
+            (&mut d_gr as *mut u64) as *mut c_void,
+            (&mut d_mv as *mut u64) as *mut c_void,
+            (&mut d_sc as *mut u64) as *mut c_void,
+            (&mut lr_v as *mut f32) as *mut c_void,
+            (&mut b1_v as *mut f32) as *mut c_void,
+            (&mut b2_v as *mut f32) as *mut c_void,
+            (&mut bc1_v as *mut f32) as *mut c_void,
+            (&mut sbc2_v as *mut f32) as *mut c_void,
+            (&mut eps_v as *mut f32) as *mut c_void,
+            (&mut wd_v as *mut f32) as *mut c_void,
+            (&mut gs_v as *mut f32) as *mut c_void,
+            (&mut n_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc_ad = (ar.drv_launch)(
+            ar.fn_adamw_fp16mv as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            adam_args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc_ad != 0 {
+            return Err(format!("STAGE_C_ADAMW_FP16MV_ERR_{}", rc_ad));
+        }
+
+        if let Some(fn_sync) = ar.drv_sync {
+            let _ = fn_sync();
+        }
+        Ok(grad_norm)
+    })
+}
+
+pub fn stage_c_cuda_rope_single_pos(
+    buf_id: usize,
+    elem_off: usize,
+    b: usize,
+    cur_pos: usize,
+    n_heads: usize,
+    head_dim: usize,
+    theta_base: f32,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if ar.fn_rope_single_pos == 0 {
+            return Err(String::from("FN_ROPE_SINGLE_POS_NOT_READY"));
+        }
+        let (bb, _) = stage_b_resolve_buf(ar, buf_id)?;
+        let mut d_b = bb + (elem_off as u64) * 4;
+        let mut pos_u32 = cur_pos as u32;
+        let mut hd_u32 = head_dim as u32;
+        let mut nl2 = -(theta_base.max(100.0_f32).log2());
+        let total_pairs = (b * n_heads * (head_dim / 2)) as u32;
+        let mut tp_u32 = total_pairs;
+        let grid = ((total_pairs + 255) / 256).max(1);
+        let mut args: [*mut c_void; 5] = [
+            (&mut d_b as *mut u64) as *mut c_void,
+            (&mut pos_u32 as *mut u32) as *mut c_void,
+            (&mut hd_u32 as *mut u32) as *mut c_void,
+            (&mut nl2 as *mut f32) as *mut c_void,
+            (&mut tp_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = (ar.drv_launch)(
+            ar.fn_rope_single_pos as *mut c_void,
+            grid, 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("ROPE_SINGLE_POS_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_kv_cache_gqa_decode(
+    q_buf_id: usize,
+    q_off: usize,
+    k_buf_id: usize,
+    k_off: usize,
+    v_buf_id: usize,
+    v_off: usize,
+    k_cache_buf_id: usize,
+    k_cache_off: usize,
+    v_cache_buf_id: usize,
+    v_cache_off: usize,
+    out_buf_id: usize,
+    out_off: usize,
+    b: usize,
+    cur_pos: usize,
+    max_seq: usize,
+    qh: usize,
+    kvh: usize,
+    hd: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if ar.fn_kv_gqa_decode == 0 || cur_pos >= max_seq {
+            return Err(String::from("FN_KV_GQA_DECODE_NOT_READY"));
+        }
+        let (bq, _) = stage_b_resolve_buf(ar, q_buf_id)?;
+        let (bk, _) = stage_b_resolve_buf(ar, k_buf_id)?;
+        let (bv, _) = stage_b_resolve_buf(ar, v_buf_id)?;
+        let (bkc, ckc) = stage_b_resolve_buf(ar, k_cache_buf_id)?;
+        let (bvc, cvc) = stage_b_resolve_buf(ar, v_cache_buf_id)?;
+        let (bo, _) = stage_b_resolve_buf(ar, out_buf_id)?;
+        let req_cache = b * max_seq * kvh * hd;
+        if k_cache_off + req_cache > ckc || v_cache_off + req_cache > cvc {
+            return Err(String::from("KV_CACHE_DECODE_OOB"));
+        }
+        let mut d_q = bq + (q_off as u64) * 4;
+        let mut d_k = bk + (k_off as u64) * 4;
+        let mut d_v = bv + (v_off as u64) * 4;
+        let mut d_kc = bkc + (k_cache_off as u64) * 4;
+        let mut d_vc = bvc + (v_cache_off as u64) * 4;
+        let mut d_o = bo + (out_off as u64) * 4;
+        let mut b_u32 = b as u32;
+        let mut pos_u32 = cur_pos as u32;
+        let mut ms_u32 = max_seq as u32;
+        let mut qh_u32 = qh as u32;
+        let mut kvh_u32 = kvh as u32;
+        let mut hd_u32 = hd as u32;
+        let mut scale = 1.0_f32 / (hd as f32).sqrt();
+        let grid = (((b * qh) as u32) + 3) / 4;
+        let mut args: [*mut c_void; 13] = [
+            (&mut d_q as *mut u64) as *mut c_void,
+            (&mut d_k as *mut u64) as *mut c_void,
+            (&mut d_v as *mut u64) as *mut c_void,
+            (&mut d_kc as *mut u64) as *mut c_void,
+            (&mut d_vc as *mut u64) as *mut c_void,
+            (&mut d_o as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut pos_u32 as *mut u32) as *mut c_void,
+            (&mut ms_u32 as *mut u32) as *mut c_void,
+            (&mut qh_u32 as *mut u32) as *mut c_void,
+            (&mut kvh_u32 as *mut u32) as *mut c_void,
+            (&mut hd_u32 as *mut u32) as *mut c_void,
+            (&mut scale as *mut f32) as *mut c_void,
+        ];
+        let rc = (ar.drv_launch)(
+            ar.fn_kv_gqa_decode as *mut c_void,
+            grid.max(1), 1, 1,
+            128, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("KV_GQA_DECODE_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_mamba3_step(
+    u_buf_id: usize,
+    u_off: usize,
+    dt_buf_id: usize,
+    dt_off: usize,
+    param_bdecay_off: usize,
+    state_buf_id: usize,
+    state_off: usize,
+    out_buf_id: usize,
+    out_off: usize,
+    b: usize,
+    d: usize,
+) -> Result<(), String> {
+    with_stage_b_arena(|ar| unsafe {
+        if ar.fn_mamba3_step == 0 {
+            return Err(String::from("FN_MAMBA3_STEP_NOT_READY"));
+        }
+        let (bu, _) = stage_b_resolve_buf(ar, u_buf_id)?;
+        let (bdt, _) = stage_b_resolve_buf(ar, dt_buf_id)?;
+        let (bst, _) = stage_b_resolve_buf(ar, state_buf_id)?;
+        let (bo, _) = stage_b_resolve_buf(ar, out_buf_id)?;
+        let mut d_u = bu + (u_off as u64) * 4;
+        let mut d_dt = bdt + (dt_off as u64) * 4;
+        let mut d_bd = ar.d_params + (param_bdecay_off as u64) * 4;
+        let mut d_st = bst + (state_off as u64) * 4;
+        let mut d_o = bo + (out_off as u64) * 4;
+        let mut b_u32 = b as u32;
+        let mut d_u32 = d as u32;
+        let grid = (((b * d) as u32) + 255) / 256;
+        let mut args: [*mut c_void; 7] = [
+            (&mut d_u as *mut u64) as *mut c_void,
+            (&mut d_dt as *mut u64) as *mut c_void,
+            (&mut d_bd as *mut u64) as *mut c_void,
+            (&mut d_st as *mut u64) as *mut c_void,
+            (&mut d_o as *mut u64) as *mut c_void,
+            (&mut b_u32 as *mut u32) as *mut c_void,
+            (&mut d_u32 as *mut u32) as *mut c_void,
+        ];
+        let rc = (ar.drv_launch)(
+            ar.fn_mamba3_step as *mut c_void,
+            grid.max(1), 1, 1,
+            256, 1, 1,
+            0, ptr::null_mut(),
+            args.as_mut_ptr(), ptr::null_mut(),
+        );
+        if rc == 0 { Ok(()) } else { Err(format!("MAMBA3_STEP_ERR_{}", rc)) }
+    })
+}
+
+pub fn stage_c_cuda_all_v7500_kernels_loaded() -> Result<bool, String> {
+    with_stage_b_arena(|ar| {
+        Ok(ar.is_stage_c_mode
+            && ar.fn_rope_theta != 0
+            && ar.fn_gqa_doc_fwd != 0
+            && ar.fn_gqa_doc_bwd_dq != 0
+            && ar.fn_gqa_doc_bwd_dkv != 0
+            && ar.fn_mamba3_doc_fwd != 0
+            && ar.fn_mamba3_doc_bwd != 0
+            && ar.fn_masked_ce_kl != 0
+            && ar.fn_adamw_fp16mv != 0
+            && ar.fn_gmtp_pack_fwd != 0
+            && ar.fn_gmtp_unpack_bwd != 0
+            && ar.fn_rope_single_pos != 0
+            && ar.fn_kv_gqa_decode != 0
+            && ar.fn_mamba3_step != 0)
     })
 }
 

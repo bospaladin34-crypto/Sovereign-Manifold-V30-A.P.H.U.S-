@@ -1,0 +1,12 @@
+[package]
+name = "omega_openzim_vault"
+version = "0.1.0"
+edition = "2021"
+authors = ["Donevin Frownfelter <bospaladin34@users.noreply.github.com>"]
+description = "Zero-unpack pure-Rust OpenZIM (ZIM v5/v6.1) random-access B-tree & cluster reader + 128D SH4Z KuroANN indexer"
+
+[dependencies]
+lzma-rs = "0.3"
+rayon = "1.10"
+ruzstd = "0.7"
+sh4z_nvme_ann = { path = "../sh4z_nvme_ann" }

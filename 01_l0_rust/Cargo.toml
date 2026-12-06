@@ -9,6 +9,7 @@ description = "ACT-Omega v30.0 Deterministic Topological Compute Core"
 bytemuck = { version = "1.18", features = ["derive"] }
 cpu_arc_ssa_vm = { path = "../crates/cpu_arc_ssa_vm" }
 omega_braid_re_core = { path = "../crates/omega_braid_re_core" }
+omega_openzim_vault = { path = "../crates/omega_openzim_vault" }
 omega_rnd_core_audit = { path = "../crates/omega_rnd_core_audit" }
 omega_roofline_aba_bench = { path = "../crates/omega_roofline_aba_bench" }
 omega_sec_manifold = { path = "../crates/omega_sec_manifold", features = ["std"] }

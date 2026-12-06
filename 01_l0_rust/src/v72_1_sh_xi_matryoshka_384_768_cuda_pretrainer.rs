@@ -8417,7 +8417,7 @@ pub fn v72_1_converse_execute_with_params(
         );
     tokens_50m.push(TOK_ASSISTANT);
 
-    if let Some(gen50) = crate::v74_1_stage_b_cuda_gemm_and_avf_rlvr::v74_1_generate_with_50m_kv(
+    let gen_stage_bc = crate::v75_0_stage_c_184m_checkpointed_moe_gmtp_and_openzim::v75_0_generate_with_184m_kv(
         &tokens_50m,
         max_tokens_opt.unwrap_or(112).clamp(1, 256),
         temp_opt.unwrap_or(0.0_f32).clamp(0.0, 2.0),
@@ -8425,7 +8425,19 @@ pub fn v72_1_converse_execute_with_params(
         wants_zero_bracket,
         None,
         rng_state,
-    ) {
+    ).or_else(|| {
+        crate::v74_1_stage_b_cuda_gemm_and_avf_rlvr::v74_1_generate_with_50m_kv(
+            &tokens_50m,
+            max_tokens_opt.unwrap_or(112).clamp(1, 256),
+            temp_opt.unwrap_or(0.0_f32).clamp(0.0, 2.0),
+            wants_json,
+            wants_zero_bracket,
+            None,
+            rng_state,
+        )
+    });
+
+    if let Some(gen50) = gen_stage_bc {
         new_tokens = gen50.new_tokens;
         if !new_tokens.is_empty() {
             ent0 = gen50.mean_ent0;

@@ -64,3 +64,7 @@ path = "src/bin/omegalang_tlv_compiler.rs"
 name = "stage_b_train_v7410"
 path = "src/bin/stage_b_train_v7410.rs"
 
+[[bin]]
+name = "stage_c_train_v7500"
+path = "src/bin/stage_c_train_v7500.rs"
+

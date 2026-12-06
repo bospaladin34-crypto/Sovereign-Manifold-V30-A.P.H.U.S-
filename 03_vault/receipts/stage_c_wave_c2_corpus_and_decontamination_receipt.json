@@ -1,0 +1,22 @@
+{
+  "status": "MEASURED",
+  "wave": "Wave_C2_Decontaminated_Planetary_RAG_Corpus",
+  "version": "v75.0.0",
+  "unique_bpe16k_tokens": 239999149,
+  "unique_documents_emitted": 206358,
+  "verified_zim_archives_harvested": 12,
+  "zim_articles_extracted": 203084,
+  "code_and_proof_files_harvested": 6937,
+  "rag_vault_ctx_woven_docs": 8000,
+  "rejected_or_deduped_docs": 10792,
+  "eval_prompts_blacklisted": 1099,
+  "canaries_caught": 16,
+  "surviving_eval_overlaps": 0,
+  "seed_tokens_injected": 0,
+  "u16bin_bytes": 479998298,
+  "u16bin_sha256": "b9c180327c799ee69cab7acf40bbbbc5e56db92b762a1634e9d0e276650c826b",
+  "docids_u32bin_bytes": 959996596,
+  "docids_u32bin_sha256": "1bb876e84b16dff422155a9b6d9e64b3b9329b68989481b3e00342908c512bc1",
+  "omega_steg_19786_sealed": false,
+  "elapsed_ms": 289094
+}

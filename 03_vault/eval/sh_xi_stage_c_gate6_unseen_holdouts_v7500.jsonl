@@ -1,0 +1,8 @@
+{"holdout_id":"SC-G6-1","category":"std_rust_rustc","mode":"std_rust","prompt_sha256":"15c2fd98884aeb04f5074acf1c7f923ddfdcebde5816cc0e09221253be8ce15c","prompt_utf8_bytes":119,"sealed_out_of_workspace":true}
+{"holdout_id":"SC-G6-2","category":"multiturn_zero_bracket_l0_rustc","mode":"zero_bracket_l0","prompt_sha256":"b3bc00f5ed9fb1c6438cf85b302bc376a80dbc41cc40b675200a2e800fb6fbf3","prompt_utf8_bytes":88,"sealed_out_of_workspace":true}
+{"holdout_id":"SC-G6-3","category":"lean4_substantive_theorem","mode":"lean4","prompt_sha256":"00180e7a1ba11fa00d77a858648c4606f5fbe714f659fcbb1605cec678ffd11c","prompt_utf8_bytes":236,"sealed_out_of_workspace":true}
+{"holdout_id":"SC-G6-4","category":"duckdb_analytical_sql","mode":"sql","prompt_sha256":"bf1fac5953d9435de43bc3362193e34c87c6abb45d10d83d908355a912b28e0e","prompt_utf8_bytes":186,"sealed_out_of_workspace":true}
+{"holdout_id":"SC-G6-5","category":"vault_ctx_ifixit_synthesis","mode":"dialogue","prompt_sha256":"7b6b3173eb9d000ee5bfca823f3cb2ab973bfd7d2ff2a0d137666dbf23288153","prompt_utf8_bytes":546,"sealed_out_of_workspace":true}
+{"holdout_id":"SC-G6-6","category":"vault_ctx_distractor_rejection","mode":"dialogue","prompt_sha256":"90ce6024665dce195db43c8cac3709250bbf145c56446bfe01fd5208a5cd8f79","prompt_utf8_bytes":575,"sealed_out_of_workspace":true}
+{"holdout_id":"SC-G6-7","category":"long_context_2048_needle_synthesis","mode":"dialogue","prompt_sha256":"9a81dd9c7e0e494d84079ae9a80d93a1acb958c13ebdfb2137274b01a5482b70","prompt_utf8_bytes":3240,"sealed_out_of_workspace":true}
+{"holdout_id":"SC-G6-8","category":"epistemic_abstention_empty_vault","mode":"dialogue","prompt_sha256":"5c549c52a35ba0b5f89bb5d8951896af1336e8031a5f335dd5cb7d2cf3275b8f","prompt_utf8_bytes":153,"sealed_out_of_workspace":true}

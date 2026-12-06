@@ -513,6 +513,9 @@ pub use v74_5_handoff14_wave5d_gateway8099_ttc_simplex_and_trisilicon::*;
 pub mod v75_0_stage_c_184m_checkpointed_moe_gmtp_and_openzim;
 pub use v75_0_stage_c_184m_checkpointed_moe_gmtp_and_openzim::*;
 
+pub mod v75_1_stage_c_corpus_harvester_sft_rlvr_and_gate6;
+pub use v75_1_stage_c_corpus_harvester_sft_rlvr_and_gate6::*;
+
 pub use omega_braid_re_core;
 
 

@@ -1353,6 +1353,8 @@ pub fn v75_0_gpu_checkpointed_forward_and_backward_step(
         return Err(String::from("V75_0_BATCH_DIM_MISMATCH"));
     }
 
+    let do_backward = zero_grads_before || run_adamw || out_grads_opt.is_some();
+
     let mut active_denom: f32 = 0.0;
     let mut k: usize = 0;
     while k < m {
@@ -1537,7 +1539,7 @@ pub fn v75_0_gpu_checkpointed_forward_and_backward_step(
                     0.0,
                     2,
                 )?;
-                if w_s2 > 0.0 {
+                if do_backward && w_s2 > 0.0 {
                     stage_b_cuda_gemm_nn_bwd_dx(
                         101,
                         0,
@@ -1604,7 +1606,7 @@ pub fn v75_0_gpu_checkpointed_forward_and_backward_step(
                     if w_s2 > 0.0 { alpha_kl } else { 0.0 },
                     1,
                 )?;
-                if w_s1 > 0.0 {
+                if do_backward && w_s1 > 0.0 {
                     stage_b_cuda_gemm_nn_bwd_dx(
                         101,
                         0,
@@ -1671,37 +1673,39 @@ pub fn v75_0_gpu_checkpointed_forward_and_backward_step(
                     if w_s1 > 0.0 { alpha_kl } else { 0.0 },
                     0,
                 )?;
-                stage_b_cuda_gemm_nn_bwd_dx(
-                    101,
-                    0,
-                    spec.lm_head_off,
-                    8,
-                    m_off * d0,
-                    cur_m,
-                    v,
-                    d0,
-                    v,
-                    d,
-                    d0,
-                    1.0,
-                    0.0,
-                )?;
-                stage_b_cuda_gemm_tn_bwd_dw(
-                    101,
-                    0,
-                    200,
-                    lay.tail_hs0 + m_off * d0,
-                    spec.lm_head_off,
-                    cur_m,
-                    v,
-                    d0,
-                    v,
-                    d0,
-                    d,
-                    1.0,
-                    1.0,
-                )?;
-                stage_b_cuda_colsum_bias_bwd(101, spec.lm_bias_off, cur_m, v, v, 1.0, 1.0)?;
+                if do_backward {
+                    stage_b_cuda_gemm_nn_bwd_dx(
+                        101,
+                        0,
+                        spec.lm_head_off,
+                        8,
+                        m_off * d0,
+                        cur_m,
+                        v,
+                        d0,
+                        v,
+                        d,
+                        d0,
+                        1.0,
+                        0.0,
+                    )?;
+                    stage_b_cuda_gemm_tn_bwd_dw(
+                        101,
+                        0,
+                        200,
+                        lay.tail_hs0 + m_off * d0,
+                        spec.lm_head_off,
+                        cur_m,
+                        v,
+                        d0,
+                        v,
+                        d0,
+                        d,
+                        1.0,
+                        1.0,
+                    )?;
+                    stage_b_cuda_colsum_bias_bwd(101, spec.lm_bias_off, cur_m, v, v, 1.0, 1.0)?;
+                }
             }
 
             m_off += cur_m;
@@ -2241,6 +2245,40 @@ pub fn v75_0_gpu_checkpointed_forward_and_backward_step(
     // Collect 5-slot scalar losses + tail expert counts BEFORE backward overwrites d_exp_counts
     let (l0_sum, l1_sum, l2_sum, lg1_sum, lg2_sum, tail_exp_counts) =
         stage_c_cuda_collect_5slot_losses_and_experts(spec.moe_experts_per_bank)?;
+
+    if !do_backward {
+        let denom_f64 = active_denom.max(1.0) as f64;
+        let loss_s0 = if w_s0 > 0.0 { l0_sum / denom_f64 } else { 0.0 };
+        let loss_s1 = if w_s1 > 0.0 { l1_sum / denom_f64 } else { 0.0 };
+        let loss_s2 = if w_s2 > 0.0 { l2_sum / denom_f64 } else { 0.0 };
+        let loss_gmtp1 = if w_gmtp1 > 0.0 && gmtp1_denom > 0.0 {
+            lg1_sum / (gmtp1_denom as f64)
+        } else {
+            0.0
+        };
+        let loss_gmtp2 = if w_gmtp2 > 0.0 && gmtp2_denom > 0.0 {
+            lg2_sum / (gmtp2_denom as f64)
+        } else {
+            0.0
+        };
+        let total_w = (w_s0 as f64) * loss_s0
+            + (w_s1 as f64) * loss_s1
+            + (w_s2 as f64) * loss_s2
+            + (w_gmtp1 as f64) * loss_gmtp1
+            + (w_gmtp2 as f64) * loss_gmtp2;
+        let touched = tail_exp_counts.iter().filter(|c| **c > 0).count();
+        return Ok(V75_0BatchStepStats {
+            loss_s0,
+            loss_s1,
+            loss_s2,
+            loss_gmtp1,
+            loss_gmtp2,
+            total_weighted_loss: total_w,
+            prompt_grad_norm: 0.0,
+            global_grad_norm: 0.0,
+            experts_touched_in_batch: touched,
+        });
+    }
 
     // 7. Per-Layer Recompute + Exact Adjoint Backward (`l = num_layers - 1 ..= 0`)!
     //    Uses Buf 11 as dummy scratch output for layer recompute so `ckpt_x` stays untouched!
@@ -3037,6 +3075,13 @@ pub fn v75_0_load_sh4z_checkpoint(path: &str) -> Result<V75_0Loaded184mCheckpoin
 }
 
 pub fn v75_0_get_cached_184m_checkpoint() -> Option<Arc<V75_0Loaded184mCheckpoint>> {
+    if let Ok(rg) = V75_0_184M_CACHE.read() {
+        if let Some((k, ref arc_ckpt)) = *rg {
+            if k == u64::MAX {
+                return Some(Arc::clone(arc_ckpt));
+            }
+        }
+    }
     let meta = fs::metadata(E_STAGE_C_FINAL_184M_SH4Z).ok()?;
     let mtime_key = meta
         .modified()
@@ -3060,17 +3105,14 @@ pub fn v75_0_get_cached_184m_checkpoint() -> Option<Arc<V75_0Loaded184mCheckpoin
 }
 
 pub fn v75_0_install_184m_in_memory_cache(ckpt: V75_0Loaded184mCheckpoint) {
-    let meta_key = fs::metadata(E_STAGE_C_FINAL_184M_SH4Z)
-        .ok()
-        .and_then(|m| {
-            m.modified()
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_secs() ^ m.len())
-        })
-        .unwrap_or(ckpt.file_bytes);
     if let Ok(mut wg) = V75_0_184M_CACHE.write() {
-        *wg = Some((meta_key, Arc::new(ckpt)));
+        *wg = Some((u64::MAX, Arc::new(ckpt)));
+    }
+}
+
+pub fn v75_0_clear_184m_in_memory_cache() {
+    if let Ok(mut wg) = V75_0_184M_CACHE.write() {
+        *wg = None;
     }
 }
 

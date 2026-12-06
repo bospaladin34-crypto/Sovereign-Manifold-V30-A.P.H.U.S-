@@ -1,12 +1,12 @@
 {
     "schema":  "ACT_OMEGA_V73_FETCH_LIST_AND_NEGATIVE_TEST_AUDIT_V1",
     "version":  "v74.1.0",
-    "generated_at_utc":  "2026-12-03T01:20:26Z",
+    "generated_at_utc":  "2026-12-06T01:35:52Z",
     "author":  "Donevin Frownfelter (@bospaladin34-crypto)",
     "disposition":  "v73.2.5 Certified FULL ALL CLEAR -\u003e v74.0.0 Stage A -\u003e v74.1.0 Stage B (SH-XI-v7400-50M 51,356,432-Param CUDA + Dual-AVF GRPO RLVR; Organic Gate 5 MEASURED ifeval_lite_64_passed=58 + gauntlet_8turn_passed=8 + unseen_stage_b_holdouts_passed_of_5=5 + Monotonic 3-Shell 2.842434 -\u003e 2.842246 -\u003e 2.831791 BPB; 1,060/1,060 Lean 4 QED)",
     "sh_xi_turn_counter_receipt_parity":  {
-                                              "final_global_turn_seq":  7200,
-                                              "ledger_sha256":  "09d254c80b2f9b046c3ffee6171258f0e211efe37a95e4c183a2084c1f72c6c2",
+                                              "final_global_turn_seq":  7352,
+                                              "ledger_sha256":  "eb3a436159b7f2d16a577b04cef4528288c9edcc101cf276b8e7c73bdb065986",
                                               "ledger_c_e_sha256_match":  true
                                           },
     "cloudflare_edge_worker_deployment_receipt_present":  true,
@@ -148,7 +148,7 @@
                                                               "sha256":  "2eb2b8735bcfbf29b3764d4d6f52927b2dc8253143bdadcd4f9eb0019c96c1c2",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Verify-ShXiTurnCountersReceipt.ps1 -AuditOnly",
                                                               "exit_code":  0,
-                                                              "summary":  "Read-only verification of C:==E: sh_xi_session_turn_counters.json SHA-256 (09d254c80b2f...) and global_turn_seq=7200 parity with v73_2_4_sh_xi_turn_counter_receipt.json."
+                                                              "summary":  "Read-only verification of C:==E: sh_xi_session_turn_counters.json SHA-256 (eb3a436159b7...) and global_turn_seq=7352 parity with v73_2_4_sh_xi_turn_counter_receipt.json."
                                                           },
                                                           {
                                                               "path":  "tests/e2e/test_m3_gatekeeper_negative.ps1",
@@ -904,11 +904,11 @@
                                                                             {
                                                                                 "name":  "v73_2_4_sh_xi_turn_counter_receipt.json",
                                                                                 "bytes":  11850,
-                                                                                "sha256":  "d621cb82cf2b2dcdef682255da00cc905f54b32d39a6c18d3a4323e413dc90c2",
-                                                                                "git_blob_sha1":  "8c01628518bf91d46dff517b4643da9c66bc3701",
+                                                                                "sha256":  "6896dd257fccfe5c593f4cd6c69b9dd928662d40550085b309c4e107ec42e23d",
+                                                                                "git_blob_sha1":  "5b25c88f89319ee68de232bff0276ae3cb926e92",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-03T01:20:12Z",
+                                                                                "last_write_utc":  "2026-12-06T01:35:38Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Verify-ShXiTurnCountersReceipt.ps1 updates ledger_sha256, final_global_turn_seq, session_count, and generated_at_utc LAST after all /converse \u0026 /v1/chat/completions suites."
                                                                             },
@@ -1768,7 +1768,7 @@
                                                                        "file":  "01_l0_rust/tests/muse_v73_remediation_tests.rs",
                                                                        "test_name":  "test_v73_2_4_m3_item10_persistent_monotonic_sh_xi_turn_counters",
                                                                        "exit_code":  0,
-                                                                       "observed":  "15 sequential turns cross #8 monotonically (M3 baseline turn_15 seq=649, v73.2.4 versionCode=77; current v73.2.5 live ledger final_global_turn_seq=7200, Pixel 8/10 versionCode=80) and persist across hot-swap."
+                                                                       "observed":  "15 sequential turns cross #8 monotonically (M3 baseline turn_15 seq=649, v73.2.4 versionCode=77; current v73.2.5 live ledger final_global_turn_seq=7352, Pixel 8/10 versionCode=80) and persist across hot-swap."
                                                                    },
                                                  "negative_test":  {
                                                                        "file":  "00_control/Test-V73_2_3-SecurityNegativeProbes.ps1",
@@ -1868,7 +1868,7 @@
                        "verify_sh_xi_turn_counters_receipt":  {
                                                                   "command":  ".\\00_control\\Verify-ShXiTurnCountersReceipt.ps1 -AuditOnly",
                                                                   "exit_code":  0,
-                                                                  "summary":  "PASS: global_turn_seq=7200 sha256=09d254c80b2f... C:==E:=True"
+                                                                  "summary":  "PASS: global_turn_seq=7352 sha256=eb3a436159b7... C:==E:=True"
                                                               },
                        "android_apk_clean_build":  {
                                                        "command":  ".\\gradlew.bat clean assembleDebug --console=plain",

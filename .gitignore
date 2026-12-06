@@ -63,5 +63,6 @@ kuroann_sh4z_live.bin
 03_vault/connectome/episodic_longterm_memory_v4300.jsonl
 03_vault/logs/wal_bitemporal_v35.jsonl
 
-
-
+# Active local R&D prototype sandboxes (preserved on disk & backed up to E:\)
+/prototypes/
+/prototype_t*.ps1

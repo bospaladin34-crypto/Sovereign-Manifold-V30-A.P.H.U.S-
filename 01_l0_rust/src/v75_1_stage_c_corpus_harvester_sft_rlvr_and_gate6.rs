@@ -487,7 +487,7 @@ pub fn v75_1_harvest_stage_c_pretrain_corpus(
                     doc_ids,
                     V75_1HarvestSummary {
                         unique_tokens: n_tok,
-                        unique_docs: last_did + 1,
+                        unique_docs: last_did,
                         zim_archives_harvested: zims_cnt,
                         zim_articles_harvested: 0,
                         code_and_proof_files: 0,
@@ -2335,6 +2335,7 @@ pub struct V75_1StageCEvalSnapshot {
     pub gate6_long_ctx_tokens: usize,
     pub seed_tokens_injected: usize,
     pub all_stage_c_gates_green: bool,
+    pub ifeval_detail_json: String,
 }
 
 pub fn v75_1_evaluate_all_stage_c_gates(
@@ -2648,7 +2649,7 @@ pub fn v75_1_evaluate_all_stage_c_gates(
     }
 
     // 5. Full IFEval-Lite-64 + 8-Turn Gauntlet + Tool 366 JSON Pushdown FSM
-    let (ifeval_p, gaunt_p, t366_ok) = if full_eval {
+    let (ifeval_p, gaunt_p, t366_ok, ifeval_detail_s) = if full_eval {
         let t367_raw = v72_2_dispatch_tool_367_ifeval_lite_64_and_multiturn_suite("{}");
         let v367 = serde_json::from_str::<serde_json::Value>(&t367_raw).unwrap_or(serde_json::Value::Null);
         seed_hits += (v367.get("seed_tokens_injected").and_then(|n| n.as_u64()).unwrap_or(0) as usize)
@@ -2658,6 +2659,10 @@ pub fn v75_1_evaluate_all_stage_c_gates(
             .and_then(|o| o.get("tasks_passed"))
             .and_then(|n| n.as_u64())
             .unwrap_or(0) as usize;
+        let if_det = v367
+            .get("ifeval_lite_64")
+            .and_then(|o| serde_json::to_string(o).ok())
+            .unwrap_or_else(|| String::from("{}"));
         let gt_p = v367
             .get("stateful_8turn_gauntlet")
             .and_then(|o| o.get("turns_passed"))
@@ -2690,9 +2695,9 @@ pub fn v75_1_evaluate_all_stage_c_gates(
                 st_ok && ab_ok
             })
             .unwrap_or(false);
-        (if_p, gt_p, ok366)
+        (if_p, gt_p, ok366, if_det)
     } else {
-        (0, 0, true)
+        (0, 0, true, String::from("{}"))
     };
 
     let all_green = mono
@@ -2741,6 +2746,7 @@ pub fn v75_1_evaluate_all_stage_c_gates(
         gate6_long_ctx_tokens: g6_long_ctx_toks,
         seed_tokens_injected: seed_hits,
         all_stage_c_gates_green: all_green,
+        ifeval_detail_json: ifeval_detail_s,
     })
 }
 
@@ -4786,6 +4792,277 @@ pub fn v75_1_run_stage_c_cli_orchestrator(args: &Vec<String>) -> Result<(), Stri
         if !snap.all_stage_c_gates_green {
             return Err(String::from("EVAL_ONLY_GATES_NOT_ALL_GREEN"));
         }
+        return Ok(());
+    }
+
+    if phase == "refresh_c2_c4_evidence" {
+        let (bl13, bl8, eval_cnt, canaries_caught) = v75_1_build_stage_c_decontam_blacklist()?;
+        let canaries_total = v75_1_stage_c_canary_probes().len();
+        let raw_tok = fs::read(E_STAGE_C_PRETRAIN_U16BIN)
+            .map_err(|e| format!("READ_U16BIN_ERR: {}", e))?;
+        let raw_doc = fs::read(E_STAGE_C_PRETRAIN_DOCIDS_U32BIN)
+            .map_err(|e| format!("READ_DOCIDS_ERR: {}", e))?;
+        let sha_tok = v72_1_sha256_hex(&raw_tok);
+        let sha_doc = v72_1_sha256_hex(&raw_doc);
+        let n_tok = raw_tok.len() / 2;
+        let mut toks: Vec<u16> = Vec::with_capacity(n_tok);
+        let mut ti: usize = 0;
+        while ti + 1 < raw_tok.len() {
+            let lo = (*raw_tok.get(ti).unwrap_or(&0)) as u16;
+            let hi = (*raw_tok.get(ti + 1).unwrap_or(&0)) as u16;
+            toks.push(lo | (hi << 8));
+            ti += 2;
+        }
+        let mut min_did: u32 = u32::MAX;
+        let mut max_did: u32 = 0;
+        let mut distinct_dids: usize = 0;
+        let mut prev_did: u32 = 0;
+        let mut dj: usize = 0;
+        while dj + 3 < raw_doc.len() {
+            let d = v72_1_read_u32_le(&raw_doc, dj);
+            if d < min_did {
+                min_did = d;
+            }
+            if d > max_did {
+                max_did = d;
+            }
+            if d != prev_did {
+                distinct_dids += 1;
+                prev_did = d;
+            }
+            dj += 4;
+        }
+        let (surviving_ov, surviving_sd) =
+            v75_1_recount_token_stream_overlaps_and_seeds(&toks, &bl13, &bl8);
+        if surviving_ov != 0 || surviving_sd != 0 {
+            return Err(format!(
+                "REFRESH_C2_CONTAMINATION_DETECTED: ov={} sd={}",
+                surviving_ov, surviving_sd
+            ));
+        }
+
+        let prev_c2_raw = fs::read_to_string(E_STAGE_C_PRETRAIN_MANIFEST_JSON)
+            .or_else(|_| fs::read_to_string(C_WAVE_C2_RECEIPT_PATH))
+            .map_err(|e| format!("READ_PREV_C2_ERR: {}", e))?;
+        let prev_c2 = serde_json::from_str::<serde_json::Value>(&prev_c2_raw)
+            .map_err(|e| format!("PARSE_PREV_C2_ERR: {}", e))?;
+        let zims_harv = prev_c2.get("verified_zim_archives_harvested").and_then(|v| v.as_u64()).unwrap_or(0);
+        let zim_arts = prev_c2.get("zim_articles_extracted").and_then(|v| v.as_u64()).unwrap_or(0);
+        let code_files = prev_c2.get("code_and_proof_files_harvested").and_then(|v| v.as_u64()).unwrap_or(0);
+        let rag_woven = prev_c2.get("rag_vault_ctx_woven_docs").and_then(|v| v.as_u64()).unwrap_or(0);
+        let rej_dedup = prev_c2.get("rejected_or_deduped_docs").and_then(|v| v.as_u64()).unwrap_or(0);
+        let steg_ok = prev_c2.get("omega_steg_19786_sealed").and_then(|v| v.as_bool()).unwrap_or(false);
+        let prev_elapsed = prev_c2.get("elapsed_ms").and_then(|v| v.as_u64()).unwrap_or(0);
+
+        let enriched_c2 = format!(
+            "{{\n  \"status\": \"MEASURED\",\n  \"wave\": \"Wave_C2_Decontaminated_Planetary_RAG_Corpus\",\n  \"version\": \"v75.0.0\",\n  \"unique_bpe16k_tokens\": {},\n  \"unique_documents_emitted\": {},\n  \"verified_zim_archives_harvested\": {},\n  \"zim_articles_extracted\": {},\n  \"code_and_proof_files_harvested\": {},\n  \"rag_vault_ctx_woven_docs\": {},\n  \"rejected_or_deduped_docs\": {},\n  \"eval_prompts_blacklisted\": {},\n  \"canaries_caught\": {},\n  \"surviving_eval_overlaps\": {},\n  \"seed_tokens_injected\": {},\n  \"u16bin_bytes\": {},\n  \"u16bin_sha256\": \"{}\",\n  \"docids_u32bin_bytes\": {},\n  \"docids_u32bin_sha256\": \"{}\",\n  \"omega_steg_19786_sealed\": {},\n  \"elapsed_ms\": {},\n  \"decontamination_method\": {{\n    \"blacklist_builder_fn\": \"v75_1_build_stage_c_decontam_blacklist\",\n    \"covered_eval_suites\": \"RW-Eval-500, IFEval-Lite-64, 8-Turn Gauntlet, T362/T366/T368, Stage B Unseen Holdouts (5), Stage C Sealed Gate 6 Holdouts (8)\",\n    \"eval_strings_indexed\": {},\n    \"word_13gram_shingle_hashes\": {},\n    \"short_prompt_8gram_shingle_hashes\": {},\n    \"extra_gates\": \"v75_1_strip_trojan_bidi_and_nulls + v74_0_is_excluded_modding_artifact + v75_1_contains_banned_stage_c_identifier + v72_2_contains_seed_prefix_artifact + v75_1_fnv1a_text_fingerprint\",\n    \"canary_self_test_fn\": \"v75_1_stage_c_canary_probes\",\n    \"canary_probes_total\": {},\n    \"canary_probes_caught\": {},\n    \"post_tokenize_stream_recount_fn\": \"v75_1_recount_token_stream_overlaps_and_seeds\",\n    \"recount_window_tokens\": 4096,\n    \"recount_stride_tokens\": 2048\n  }},\n  \"document_accounting\": {{\n    \"doc_id_indexing\": \"1_based_inclusive\",\n    \"min_doc_id\": {},\n    \"max_doc_id\": {},\n    \"distinct_emitted_doc_ids\": {},\n    \"token_cap_target\": {},\n    \"source_vs_chunk_explanation\": \"zim_articles_extracted and code_and_proof_files_harvested are pre-split source counts: ZIM articles >4600 chars split into ~4200-char chunks (v75_1:541-558) and source/proof files split into ~3400-char chunks (v75_1:598-609), plus rag_vault_ctx_woven_docs (v75_1:618-631); candidate chunks then pass the 4-gate sieve + exact FNV-1a dedup (rejected_or_deduped_docs) and pack in shuffled order until max_cap_tokens.\"\n  }}\n}}",
+            n_tok,
+            distinct_dids,
+            zims_harv,
+            zim_arts,
+            code_files,
+            rag_woven,
+            rej_dedup,
+            eval_cnt,
+            canaries_caught,
+            surviving_ov,
+            surviving_sd,
+            raw_tok.len(),
+            sha_tok,
+            raw_doc.len(),
+            sha_doc,
+            steg_ok,
+            prev_elapsed,
+            eval_cnt,
+            bl13.len(),
+            bl8.len(),
+            canaries_total,
+            canaries_caught,
+            min_did,
+            max_did,
+            distinct_dids,
+            max_cap
+        );
+        let _ = v75_0_write_receipt_fail_closed(C_WAVE_C2_RECEIPT_PATH, &enriched_c2, true);
+        let _ = v75_0_write_receipt_fail_closed(E_WAVE_C2_RECEIPT_PATH, &enriched_c2, true);
+
+        let abl_ckpt = v75_0_load_sh4z_checkpoint(E_STAGE_C_ABLATION_WINNER_SH4Z)?;
+        let mut h1_ckpt = v75_0_load_sh4z_checkpoint(E_STAGE_C_WAL_SH4Z)?;
+        let h2_ckpt = v75_0_load_sh4z_checkpoint(E_STAGE_C_PRETRAIN_184M_SH4Z)?;
+        let mut final_ckpt = v75_0_load_sh4z_checkpoint(E_STAGE_C_FINAL_184M_SH4Z)?;
+
+        let sft_train_loaded = v75_1_load_sft_bin(E_STAGE_C_SFT_TRAIN_BIN)?;
+        let sft_val_loaded = v75_1_load_sft_bin(E_STAGE_C_SFT_VAL_BIN)?;
+        let sft_train_bytes = fs::read(E_STAGE_C_SFT_TRAIN_BIN).map_err(|e| format!("{}", e))?;
+        let sft_val_bytes = fs::read(E_STAGE_C_SFT_VAL_BIN).map_err(|e| format!("{}", e))?;
+        let sft_train_sha = v72_1_sha256_hex(&sft_train_bytes);
+        let sft_val_sha = v72_1_sha256_hex(&sft_val_bytes);
+
+        let prev_sc_raw = fs::read_to_string(C_STAGE_C_FINAL_RECEIPT_PATH)
+            .map_err(|e| format!("READ_PREV_SC_ERR: {}", e))?;
+        let prev_sc = serde_json::from_str::<serde_json::Value>(&prev_sc_raw)
+            .map_err(|e| format!("PARSE_PREV_SC_ERR: {}", e))?;
+        let abl_json_obj = prev_sc
+            .get("init_ablation_5m")
+            .and_then(|o| serde_json::to_string(o).ok())
+            .unwrap_or_else(|| String::from("{}"));
+        let rlvr_json_obj = prev_sc
+            .get("four_oracle_grpo_rlvr")
+            .and_then(|o| serde_json::to_string(o).ok())
+            .unwrap_or_else(|| String::from("{}"));
+        let cusum_rb = prev_sc
+            .get("pretrain_and_sft")
+            .and_then(|o| o.get("cusum_rollbacks"))
+            .and_then(|n| n.as_u64())
+            .unwrap_or(0);
+
+        let sft_stats_raw = fs::read_to_string(E_STAGE_C_SFT_STATS_JSON)
+            .map_err(|e| format!("READ_SFT_STATS_ERR: {}", e))?;
+        let sft_stats_v = serde_json::from_str::<serde_json::Value>(&sft_stats_raw)
+            .map_err(|e| format!("PARSE_SFT_STATS_ERR: {}", e))?;
+        let p_gnorm = sft_stats_v.get("prompt_grad_norm").and_then(|n| n.as_f64()).unwrap_or(0.0);
+        let i_vce = sft_stats_v.get("init_val_ce").and_then(|n| n.as_f64()).unwrap_or(0.0);
+        let b_vce = sft_stats_v.get("best_val_ce").and_then(|n| n.as_f64()).unwrap_or(0.0);
+        let sft_sel_step = sft_stats_v.get("selected_step").and_then(|n| n.as_u64()).unwrap_or(0);
+
+        let h1_steps = h1_ckpt.step_trained.saturating_sub(abl_ckpt.step_trained);
+        let h2_steps = h2_ckpt.step_trained.saturating_sub(h1_ckpt.step_trained);
+        let m_batch_tokens: usize = 4096;
+
+        let _ = stage_b_cuda_set_tensor_core_mode(true);
+        let _ = stage_b_cuda_set_grouped_moe_mode(true);
+        let _ = v75_0_init_gpu_arena(&spec, m_batch_tokens)?;
+        let (h1_bpb_384, h1_bpb_768, h1_bpb_s2) = if h1_ckpt.val_bpb_3shell_moe > 0.0 {
+            (
+                h1_ckpt.val_bpb_384d,
+                h1_ckpt.val_bpb_768d,
+                h1_ckpt.val_bpb_3shell_moe,
+            )
+        } else {
+            stage_b_cuda_upload_params(&h1_ckpt.params)?;
+            v75_1_eval_3shell_bpb_on_rw_eval_500_gpu(
+                &spec,
+                &mut h1_ckpt.params,
+                h1_ckpt.alpha_moe,
+                h1_ckpt.rope_theta,
+                500,
+            )?
+        };
+        let reuse_org = args.iter().any(|a| a == "--reuse-organic-eval");
+        let cached_org = if reuse_org {
+            prev_sc.get("organic_evaluation").and_then(|oe| {
+                let det = oe.get("ifeval_lite_64_detail")?;
+                let det_json = serde_json::to_string(det).ok()?;
+                Some(V75_1StageCEvalSnapshot {
+                    val_bpb_384d: oe.get("val_bpb_384d")?.as_f64()?,
+                    val_bpb_768d: oe.get("val_bpb_768d")?.as_f64()?,
+                    val_bpb_3shell_moe: oe.get("val_bpb_3shell_moe")?.as_f64()?,
+                    monotonic_shells: oe.get("monotonic_shells")?.as_bool()?,
+                    beats_stage_b_bpb: oe.get("beats_stage_b_2_8318_bpb")?.as_bool()?,
+                    t362_all_4_pass: oe.get("t362_all_4_pass")?.as_bool()?,
+                    t366_fsm_and_abstain_pass: oe.get("t366_fsm_and_abstain_pass")?.as_bool()?,
+                    ifeval_passed: oe.get("ifeval_lite_64_passed")?.as_u64()? as usize,
+                    gauntlet_turns_passed: oe.get("gauntlet_8turn_passed")?.as_u64()? as usize,
+                    t368_l0_rustc_pass: oe.get("t368_l0_rustc_pass")?.as_bool()?,
+                    sb_holdouts_passed: oe.get("stage_b_unseen_holdouts_passed")?.as_u64()? as usize,
+                    gate6_holdouts_passed: oe.get("stage_c_sealed_gate6_holdouts_passed")?.as_u64()? as usize,
+                    gate6_long_ctx_tokens: oe.get("gate6_long_context_prompt_tokens")?.as_u64()? as usize,
+                    seed_tokens_injected: oe.get("seed_tokens_injected")?.as_u64()? as usize,
+                    all_stage_c_gates_green: oe.get("all_stage_c_gates_green")?.as_bool()?,
+                    ifeval_detail_json: det_json,
+                })
+            })
+        } else {
+            None
+        };
+        let snap = match cached_org {
+            Some(s) => s,
+            None => {
+                stage_b_cuda_upload_params(&final_ckpt.params)?;
+                v75_1_evaluate_all_stage_c_gates(
+                    "refresh_c2_c4_evidence",
+                    final_ckpt.step_trained,
+                    &spec,
+                    &mut final_ckpt.params,
+                    final_ckpt.alpha_moe,
+                    final_ckpt.rope_theta,
+                    true,
+                )?
+            }
+        };
+        if !snap.all_stage_c_gates_green {
+            return Err(String::from("REFRESH_EVIDENCE_GATES_NOT_ALL_GREEN"));
+        }
+
+        let enriched_sc = format!(
+            "{{\n  \"status\": \"MEASURED\",\n  \"stage\": \"Stage_C_SH_XI_v7500_184M_Planetary_ScaleUp\",\n  \"version\": \"v75.0.0\",\n  \"model_arch\": \"SH-XI-v7500-184M\",\n  \"total_params_fp32\": {},\n  \"active_params_per_token\": {},\n  \"num_layers\": {},\n  \"alpha_moe\": {:.4},\n  \"rope_theta_extended\": {:.1},\n  \"corpus\": {{\n    \"unique_bpe16k_tokens\": {},\n    \"unique_documents\": {},\n    \"doc_id_indexing\": \"1_based_inclusive\",\n    \"min_doc_id\": {},\n    \"max_doc_id\": {},\n    \"prior_v750_cache_reload_off_by_one_note\": \"v75.0.0 recorded max_doc_id + 1 (206359) on cached reload before fixing 1-based last_did in v75_1:490\",\n    \"verified_zim_archives\": {},\n    \"surviving_eval_overlaps\": {},\n    \"seed_tokens_injected\": {},\n    \"u16bin_sha256\": \"{}\"\n  }},\n  \"init_ablation_5m\": {},\n  \"two_horizon_curriculum\": {{\n    \"ablation_base_step\": {},\n    \"horizon_1_seq_t\": 512,\n    \"horizon_1_batch_b\": 8,\n    \"horizon_1_tokens_per_step\": {},\n    \"horizon_1_steps\": {},\n    \"horizon_1_end_step\": {},\n    \"horizon_1_tokens\": {},\n    \"horizon_1_rope_theta\": {:.1},\n    \"horizon_1_end_val_bpb_384d\": {:.6},\n    \"horizon_1_end_val_bpb_768d\": {:.6},\n    \"horizon_1_end_val_bpb_3shell_moe\": {:.6},\n    \"horizon_2_seq_t\": 2048,\n    \"horizon_2_batch_b\": 2,\n    \"horizon_2_tokens_per_step\": {},\n    \"horizon_2_steps\": {},\n    \"horizon_2_end_step\": {},\n    \"horizon_2_tokens\": {},\n    \"horizon_2_rope_theta\": {:.1},\n    \"horizon_2_end_val_bpb_384d\": {:.6},\n    \"horizon_2_end_val_bpb_768d\": {:.6},\n    \"horizon_2_end_val_bpb_3shell_moe\": {:.6}\n  }},\n  \"pretrain_and_sft\": {{\n    \"cusum_rollbacks\": {},\n    \"sft_train_samples\": {},\n    \"sft_val_samples\": {},\n    \"sft_total_samples\": {},\n    \"sft_train_bin_bytes\": {},\n    \"sft_train_bin_sha256\": \"{}\",\n    \"sft_val_bin_bytes\": {},\n    \"sft_val_bin_sha256\": \"{}\",\n    \"sft_selected_step\": {},\n    \"sft_prompt_grad_norm\": {:.12e},\n    \"sft_init_val_ce\": {:.6},\n    \"sft_best_val_ce\": {:.6}\n  }},\n  \"four_oracle_grpo_rlvr\": {},\n  \"organic_evaluation\": {{\n    \"val_bpb_384d\": {:.6},\n    \"val_bpb_768d\": {:.6},\n    \"val_bpb_3shell_moe\": {:.6},\n    \"monotonic_shells\": {},\n    \"beats_stage_b_2_8318_bpb\": {},\n    \"t362_all_4_pass\": {},\n    \"t366_fsm_and_abstain_pass\": {},\n    \"ifeval_lite_64_passed\": {},\n    \"ifeval_lite_64_detail\": {},\n    \"gauntlet_8turn_passed\": {},\n    \"t368_l0_rustc_pass\": {},\n    \"stage_b_unseen_holdouts_passed\": {},\n    \"stage_c_sealed_gate6_holdouts_passed\": {},\n    \"gate6_long_context_prompt_tokens\": {},\n    \"seed_tokens_injected\": {},\n    \"all_stage_c_gates_green\": {}\n  }},\n  \"final_checkpoint\": {{\n    \"path\": \"{}\",\n    \"bytes\": {},\n    \"sha256\": \"{}\"\n  }}\n}}",
+            spec.total_params,
+            spec.active_params_per_token,
+            spec.num_layers,
+            final_ckpt.alpha_moe,
+            final_ckpt.rope_theta,
+            n_tok,
+            distinct_dids,
+            min_did,
+            max_did,
+            zims_harv,
+            surviving_ov,
+            surviving_sd,
+            sha_tok,
+            abl_json_obj,
+            abl_ckpt.step_trained,
+            m_batch_tokens,
+            h1_steps,
+            h1_ckpt.step_trained,
+            h1_steps * m_batch_tokens,
+            h1_ckpt.rope_theta,
+            h1_bpb_384,
+            h1_bpb_768,
+            h1_bpb_s2,
+            m_batch_tokens,
+            h2_steps,
+            h2_ckpt.step_trained,
+            h2_steps * m_batch_tokens,
+            h2_ckpt.rope_theta,
+            h2_ckpt.val_bpb_384d,
+            h2_ckpt.val_bpb_768d,
+            h2_ckpt.val_bpb_3shell_moe,
+            cusum_rb,
+            sft_train_loaded.len(),
+            sft_val_loaded.len(),
+            sft_train_loaded.len() + sft_val_loaded.len(),
+            sft_train_bytes.len(),
+            sft_train_sha,
+            sft_val_bytes.len(),
+            sft_val_sha,
+            sft_sel_step,
+            p_gnorm,
+            i_vce,
+            b_vce,
+            rlvr_json_obj,
+            snap.val_bpb_384d,
+            snap.val_bpb_768d,
+            snap.val_bpb_3shell_moe,
+            snap.monotonic_shells,
+            snap.beats_stage_b_bpb,
+            snap.t362_all_4_pass,
+            snap.t366_fsm_and_abstain_pass,
+            snap.ifeval_passed,
+            snap.ifeval_detail_json,
+            snap.gauntlet_turns_passed,
+            snap.t368_l0_rustc_pass,
+            snap.sb_holdouts_passed,
+            snap.gate6_holdouts_passed,
+            snap.gate6_long_ctx_tokens,
+            snap.seed_tokens_injected,
+            snap.all_stage_c_gates_green,
+            v61_escape_clean(E_STAGE_C_FINAL_184M_SH4Z),
+            final_ckpt.file_bytes,
+            final_ckpt.sha256
+        );
+        let _ = v75_0_write_receipt_fail_closed(C_STAGE_C_FINAL_RECEIPT_PATH, &enriched_sc, true);
+        let _ = v75_0_write_receipt_fail_closed(E_STAGE_C_FINAL_RECEIPT_MIRROR, &enriched_sc, true);
+        println!("REFRESH_C2_C4_EVIDENCE_OK: distinct_docs={} h1_steps={} h2_steps={} ifeval={}/64", distinct_dids, h1_steps, h2_steps, snap.ifeval_passed);
         return Ok(());
     }
 

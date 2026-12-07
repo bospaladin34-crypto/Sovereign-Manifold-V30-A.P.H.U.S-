@@ -12,45 +12,66 @@
     "apk_bytes":  30743434,
     "apk_sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
     "signing_cert_sha256":  "6bf532ee3a0836ad537d1194a8ebcb3686ba8367f3d17f05c3f987413515494c",
-    "mirrors":  [
-                    {
-                        "path":  "03_vault/ota/ACT-Omega-Pixel10-Sovereign.apk",
-                        "bytes":  30743434,
-                        "sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
-                        "matches_build":  true
-                    },
-                    {
-                        "path":  "03_vault/ota/act_omega_manifold_latest.apk",
-                        "bytes":  30743434,
-                        "sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
-                        "matches_build":  true
-                    },
-                    {
-                        "path":  "04_edge_silicon/ACT-Omega-Pixel10-Sovereign.apk",
-                        "bytes":  30743434,
-                        "sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
-                        "matches_build":  true
-                    },
-                    {
-                        "path":  "docs/ACT-Omega-Pixel10-Sovereign.apk",
-                        "bytes":  30743434,
-                        "sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
-                        "matches_build":  true
-                    },
-                    {
-                        "path":  "releases/ACT-Omega-Pixel10-Sovereign.apk",
-                        "bytes":  30743434,
-                        "sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
-                        "matches_build":  true
-                    },
-                    {
-                        "path":  "ACT-Omega-Pixel10-Sovereign.apk",
-                        "bytes":  30743434,
-                        "sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
-                        "matches_build":  true
-                    }
-                ],
-    "all_6_mirrors_sha256_match":  true,
+    "in_repo_tracked_mirrors_count":  1,
+    "in_repo_tracked_mirrors_sha256_match":  true,
+    "in_repo_tracked_mirrors":  [
+                                    {
+                                        "path":  "04_edge_silicon/ACT-Omega-Pixel10-Sovereign.apk",
+                                        "git_tracked":  true,
+                                        "bytes":  30743434,
+                                        "sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
+                                        "matches_build":  true
+                                    }
+                                ],
+    "local_gitignored_disk_mirrors_count":  5,
+    "local_gitignored_disk_mirrors_note":  "Excluded from git repository by .gitignore rules to avoid +153.7 MB duplicate binary bloat; verified on local build host disk only.",
+    "local_gitignored_disk_mirrors":  [
+                                          {
+                                              "path":  "03_vault/ota/ACT-Omega-Pixel10-Sovereign.apk",
+                                              "git_tracked":  false,
+                                              "gitignore_rule":  ".gitignore:49:03_vault/ota/*.apk",
+                                              "present_on_local_host_disk":  true,
+                                              "local_bytes":  30743434,
+                                              "local_sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
+                                              "matches_build_locally":  true
+                                          },
+                                          {
+                                              "path":  "03_vault/ota/act_omega_manifold_latest.apk",
+                                              "git_tracked":  false,
+                                              "gitignore_rule":  ".gitignore:49:03_vault/ota/*.apk",
+                                              "present_on_local_host_disk":  true,
+                                              "local_bytes":  30743434,
+                                              "local_sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
+                                              "matches_build_locally":  true
+                                          },
+                                          {
+                                              "path":  "docs/ACT-Omega-Pixel10-Sovereign.apk",
+                                              "git_tracked":  false,
+                                              "gitignore_rule":  ".gitignore:47:docs/ACT-Omega-Pixel10-Sovereign.apk",
+                                              "present_on_local_host_disk":  true,
+                                              "local_bytes":  30743434,
+                                              "local_sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
+                                              "matches_build_locally":  true
+                                          },
+                                          {
+                                              "path":  "releases/ACT-Omega-Pixel10-Sovereign.apk",
+                                              "git_tracked":  false,
+                                              "gitignore_rule":  ".gitignore:48:releases/*.apk",
+                                              "present_on_local_host_disk":  true,
+                                              "local_bytes":  30743434,
+                                              "local_sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
+                                              "matches_build_locally":  true
+                                          },
+                                          {
+                                              "path":  "ACT-Omega-Pixel10-Sovereign.apk",
+                                              "git_tracked":  false,
+                                              "gitignore_rule":  ".gitignore:46:/ACT-Omega-Pixel10-Sovereign.apk",
+                                              "present_on_local_host_disk":  true,
+                                              "local_bytes":  30743434,
+                                              "local_sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
+                                              "matches_build_locally":  true
+                                          }
+                                      ],
     "zero_secret_in_apk_verified":  true,
     "nf_w4_retired_paths_absent":  true,
     "main_activity_2way_sha256":  "0f1c602e1abe03ac895f0875cbd92264ae75b19a64641b437b81981c50c93c64",

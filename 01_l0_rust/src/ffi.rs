@@ -6539,6 +6539,98 @@ mod stage_b_ptx_tests {
             );
         }
     }
+
+    #[test]
+    fn test_nf_75_5_avx2_matvec_and_dual_matvec_parallel_vs_serial_zero_ulp() {
+        let rows = 2816usize;
+        let cols = 1024usize;
+        assert!(rows >= 512);
+        assert!(
+            rayon::current_thread_index().is_none(),
+            "Top-level test thread must be outside Rayon pool so par_chunks_mut(64) executes"
+        );
+
+        let mut seed = 0x7500_F5F5_A11C_BEEFu64;
+        let mut next_f32 = || -> f32 {
+            seed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = seed;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            z ^= z >> 31;
+            let unit = ((z >> 40) as f32) * (1.0_f32 / 16_777_216.0_f32);
+            (unit - 0.5_f32) * 1.75_f32
+        };
+
+        let mut w1: Vec<f32> = (0..(rows * cols)).map(|_| next_f32()).collect();
+        let w2: Vec<f32> = (0..(rows * cols)).map(|_| next_f32()).collect();
+        let x: Vec<f32> = (0..cols).map(|_| next_f32()).collect();
+        let bias: Vec<f32> = (0..rows).map(|_| next_f32()).collect();
+
+        let mut out_par = vec![0.0_f32; rows];
+        let mut d1_par = vec![0.0_f32; rows];
+        let mut d2_par = vec![0.0_f32; rows];
+        simd_avx2_fma_matvec_into(&w1, 0, &x, &mut out_par, rows, cols, cols, Some((&bias, 0)));
+        simd_avx2_fma_dual_matvec_into(&w1, 0, &w2, 0, &x, &mut d1_par, &mut d2_par, rows, cols);
+
+        let mut out_ser = vec![0.0_f32; rows];
+        let mut d1_ser = vec![0.0_f32; rows];
+        let mut d2_ser = vec![0.0_f32; rows];
+        rayon::scope(|s| {
+            s.spawn(|_| {
+                assert!(
+                    rayon::current_thread_index().is_some(),
+                    "Scoped worker must be inside Rayon pool so serial fallback loop executes"
+                );
+                simd_avx2_fma_matvec_into(
+                    &w1,
+                    0,
+                    &x,
+                    &mut out_ser,
+                    rows,
+                    cols,
+                    cols,
+                    Some((&bias, 0)),
+                );
+                simd_avx2_fma_dual_matvec_into(
+                    &w1,
+                    0,
+                    &w2,
+                    0,
+                    &x,
+                    &mut d1_ser,
+                    &mut d2_ser,
+                    rows,
+                    cols,
+                );
+            });
+        });
+
+        let mut max_ulp_matvec = 0u32;
+        let mut max_ulp_dual1 = 0u32;
+        let mut max_ulp_dual2 = 0u32;
+        for r in 0..rows {
+            assert!(out_par[r].is_finite() && out_ser[r].is_finite());
+            assert!(d1_par[r].is_finite() && d1_ser[r].is_finite());
+            assert!(d2_par[r].is_finite() && d2_ser[r].is_finite());
+            max_ulp_matvec = max_ulp_matvec.max(out_par[r].to_bits().abs_diff(out_ser[r].to_bits()));
+            max_ulp_dual1 = max_ulp_dual1.max(d1_par[r].to_bits().abs_diff(d1_ser[r].to_bits()));
+            max_ulp_dual2 = max_ulp_dual2.max(d2_par[r].to_bits().abs_diff(d2_ser[r].to_bits()));
+        }
+        assert_eq!(max_ulp_matvec, 0, "Parallel vs serial matvec ULP mismatch");
+        assert_eq!(max_ulp_dual1, 0, "Parallel vs serial dual_matvec out1 ULP mismatch");
+        assert_eq!(max_ulp_dual2, 0, "Parallel vs serial dual_matvec out2 ULP mismatch");
+
+        // Negative control: perturb w1[0] and verify ULP detector reports > 0
+        w1[0] += 0.25_f32;
+        let mut out_pert = vec![0.0_f32; rows];
+        simd_avx2_fma_matvec_into(&w1, 0, &x, &mut out_pert, rows, cols, cols, Some((&bias, 0)));
+        let pert_ulp = out_pert[0].to_bits().abs_diff(out_ser[0].to_bits());
+        assert!(pert_ulp > 0, "Negative ULP control must detect weight perturbation");
+        println!(
+            "NF_75_5_ZERO_ULP_VERIFIED: rows={} cols={} max_ulp_matvec={} max_ulp_dual1={} max_ulp_dual2={} neg_pert_ulp={}",
+            rows, cols, max_ulp_matvec, max_ulp_dual1, max_ulp_dual2, pert_ulp
+        );
+    }
 }
 
 

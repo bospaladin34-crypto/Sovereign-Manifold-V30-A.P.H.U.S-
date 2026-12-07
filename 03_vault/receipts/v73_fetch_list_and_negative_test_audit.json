@@ -1,12 +1,12 @@
 {
     "schema":  "ACT_OMEGA_V73_FETCH_LIST_AND_NEGATIVE_TEST_AUDIT_V1",
     "version":  "v74.1.0",
-    "generated_at_utc":  "2026-12-07T03:15:27Z",
+    "generated_at_utc":  "2026-12-07T04:40:10Z",
     "author":  "Donevin Frownfelter (@bospaladin34-crypto)",
     "disposition":  "v73.2.5 Certified FULL ALL CLEAR -\u003e v74.0.0 Stage A -\u003e v74.1.0 Stage B (SH-XI-v7400-50M 51,356,432-Param CUDA + Dual-AVF GRPO RLVR; Organic Gate 5 MEASURED ifeval_lite_64_passed=58 + gauntlet_8turn_passed=8 + unseen_stage_b_holdouts_passed_of_5=5 + Monotonic 3-Shell 2.842434 -\u003e 2.842246 -\u003e 2.831791 BPB; 1,075/1,075 Lean 4 QED)",
     "sh_xi_turn_counter_receipt_parity":  {
-                                              "final_global_turn_seq":  9896,
-                                              "ledger_sha256":  "14788d9f19a3247e504291636e7a65887c5db05958a602bd0e0487ce38ba3358",
+                                              "final_global_turn_seq":  9984,
+                                              "ledger_sha256":  "73a5dc650dd03b050f85dbcbc0cc114b66ec028368f521c698d83ac768106069",
                                               "ledger_c_e_sha256_match":  true
                                           },
     "cloudflare_edge_worker_deployment_receipt_present":  true,
@@ -53,9 +53,9 @@
                                                           },
                                                           {
                                                               "path":  "00_control/Invoke-BrutalAgentGatekeeper.ps1",
-                                                              "lines":  2395,
-                                                              "bytes":  121607,
-                                                              "sha256":  "9244d86c84173ee6bb73c29e983ab37c90eb22df5830000d1549d5005e0b0554",
+                                                              "lines":  2397,
+                                                              "bytes":  121725,
+                                                              "sha256":  "f2bbe029a3687f24260362d65ba8927260fc43457ab5a329617dfebf809ac44a",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Invoke-BrutalAgentGatekeeper.ps1 -FullAudit (+ 3 negative injection flags)",
                                                               "exit_code":  0,
                                                               "summary":  "Passed Brutal Gatekeeper -FullAudit plus CF/Lean-1009 (5/5), Pixel ADB serial (4/4), and in-memory telemetry key (5/5) negative injections; string-literal-aware Rust lexer; MainActivity.kt D1 scan; 0 live secrets in CLI args or %TEMP%."
@@ -148,7 +148,7 @@
                                                               "sha256":  "2eb2b8735bcfbf29b3764d4d6f52927b2dc8253143bdadcd4f9eb0019c96c1c2",
                                                               "run_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File 00_control\\Verify-ShXiTurnCountersReceipt.ps1 -AuditOnly",
                                                               "exit_code":  0,
-                                                              "summary":  "Read-only verification of C:==E: sh_xi_session_turn_counters.json SHA-256 (14788d9f19a3...) and global_turn_seq=9896 parity with v73_2_4_sh_xi_turn_counter_receipt.json."
+                                                              "summary":  "Read-only verification of C:==E: sh_xi_session_turn_counters.json SHA-256 (73a5dc650dd0...) and global_turn_seq=9984 parity with v73_2_4_sh_xi_turn_counter_receipt.json."
                                                           },
                                                           {
                                                               "path":  "tests/e2e/test_m3_gatekeeper_negative.ps1",
@@ -474,12 +474,12 @@
                                                                             },
                                                                             {
                                                                                 "name":  "sh_xi_stage_c_184m_scaleup_receipt.json",
-                                                                                "bytes":  2001,
-                                                                                "sha256":  "c905e29c9cd16d75626edf4561862b5127c315ec79c5087da3b8b8096546563b",
-                                                                                "git_blob_sha1":  "24dd733b4cd375bf480aa24931908501ff082d1e",
+                                                                                "bytes":  4023,
+                                                                                "sha256":  "38343922cc2a0b136a045170f0abb73cb77a422eac8edacf6b6d5a70071347cd",
+                                                                                "git_blob_sha1":  "00632cf2c45e493351aa8f76ff5f1232e1341eda",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-07T00:31:40Z",
+                                                                                "last_write_utc":  "2026-12-07T04:39:21Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "stage_c_train_v7500 writes live trained_steps, 4-Oracle GRPO RLVR evaluations, RW-Eval-500 3-shell BPB, IFEval-64/Gauntlet/StageB/Sealed-Gate-6 scores, and disk-verified 184M .sh4z SHA-256."
                                                                             },
@@ -518,12 +518,12 @@
                                                                             },
                                                                             {
                                                                                 "name":  "stage_c_wave_c2_corpus_and_decontamination_receipt.json",
-                                                                                "bytes":  803,
-                                                                                "sha256":  "1d0c10b6b582bf02f8355590911c6178d926b72a6ed1883948caad5b2d96283a",
-                                                                                "git_blob_sha1":  "0e6fc7f9551bf72a2fd64745ae95abe2b6b0bbb0",
+                                                                                "bytes":  2317,
+                                                                                "sha256":  "0687552d51bd1a061865604a01a123264baadef2cf9d8e802169ca9f5769c243",
+                                                                                "git_blob_sha1":  "239a95b0221b9fdc593b744e36beaed265fae61a",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-06T04:34:21Z",
+                                                                                "last_write_utc":  "2026-12-07T04:36:58Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "stage_c_train_v7500 --wave-c2-corpus records live BPE-16K corpus token counts, 13-gram/MinHash decontamination checks, canary catches, and elapsed_ms."
                                                                             },
@@ -970,11 +970,11 @@
                                                                             {
                                                                                 "name":  "v73_2_4_sh_xi_turn_counter_receipt.json",
                                                                                 "bytes":  11850,
-                                                                                "sha256":  "daa0a9fc4909eda18c358ff6e682f0d5d5da4cb269ee7575acf1d5ac7c05a8c7",
-                                                                                "git_blob_sha1":  "41ed07f291d469f2bf2b87431ae6a473bee59b12",
+                                                                                "sha256":  "598f60801983da02277d3c29ea1b236fd2ada2bbfdb82b33c858fc79d8e86bf6",
+                                                                                "git_blob_sha1":  "a23d4742400ecac425027e1d65e058839735c755",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-07T03:15:12Z",
+                                                                                "last_write_utc":  "2026-12-07T04:39:57Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Verify-ShXiTurnCountersReceipt.ps1 updates ledger_sha256, final_global_turn_seq, session_count, and generated_at_utc LAST after all /converse \u0026 /v1/chat/completions suites."
                                                                             },
@@ -1178,12 +1178,12 @@
                                                                             },
                                                                             {
                                                                                 "name":  "v75_0_0_android_apk_build_receipt.json",
-                                                                                "bytes":  6356,
-                                                                                "sha256":  "bcec5cdfef2fb056aad922f44b9c6da9ad9728856028d5b8933b0c2fdbdbf85a",
-                                                                                "git_blob_sha1":  "5f206e40734d5637460a68eea37a38cdd9e2bf26",
+                                                                                "bytes":  8955,
+                                                                                "sha256":  "446d31afaf8236234d993e41e2b07e810ef5bb46a2966563b250fd15fcc81965",
+                                                                                "git_blob_sha1":  "4707ac08e6d457b8691f9f49180eedc515529f85",
                                                                                 "encoding":  "utf-8-no-bom",
                                                                                 "line_ending":  "LF",
-                                                                                "last_write_utc":  "2026-12-07T01:06:56Z",
+                                                                                "last_write_utc":  "2026-12-07T04:09:32Z",
                                                                                 "volatile_on_suite_rerun":  true,
                                                                                 "volatility_reason":  "Clean v75.0.0 Gradle APK build (versionCode=82) and live Dual-Pixel ADB verification update generated_at_utc and ADB verification timestamps."
                                                                             },
@@ -1878,7 +1878,7 @@
                                                                        "file":  "01_l0_rust/tests/muse_v73_remediation_tests.rs",
                                                                        "test_name":  "test_v73_2_4_m3_item10_persistent_monotonic_sh_xi_turn_counters",
                                                                        "exit_code":  0,
-                                                                       "observed":  "15 sequential turns cross #8 monotonically (M3 baseline turn_15 seq=649, v73.2.4 versionCode=77; current v73.2.5 live ledger final_global_turn_seq=9896, Pixel 8/10 versionCode=82) and persist across hot-swap."
+                                                                       "observed":  "15 sequential turns cross #8 monotonically (M3 baseline turn_15 seq=649, v73.2.4 versionCode=77; current v73.2.5 live ledger final_global_turn_seq=9984, Pixel 8/10 versionCode=82) and persist across hot-swap."
                                                                    },
                                                  "negative_test":  {
                                                                        "file":  "00_control/Test-V73_2_3-SecurityNegativeProbes.ps1",
@@ -1978,7 +1978,7 @@
                        "verify_sh_xi_turn_counters_receipt":  {
                                                                   "command":  ".\\00_control\\Verify-ShXiTurnCountersReceipt.ps1 -AuditOnly",
                                                                   "exit_code":  0,
-                                                                  "summary":  "PASS: global_turn_seq=9896 sha256=14788d9f19a3... C:==E:=True"
+                                                                  "summary":  "PASS: global_turn_seq=9984 sha256=73a5dc650dd0... C:==E:=True"
                                                               },
                        "android_apk_clean_build":  {
                                                        "command":  ".\\gradlew.bat clean assembleDebug --console=plain",

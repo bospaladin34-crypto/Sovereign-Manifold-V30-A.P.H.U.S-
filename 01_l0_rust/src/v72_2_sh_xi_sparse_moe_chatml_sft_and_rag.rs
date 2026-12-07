@@ -6364,7 +6364,7 @@ pub fn v72_2_dispatch_tool_367_ifeval_lite_64_and_multiturn_suite(_payload: &str
     let blacklist = v72_1_build_holdout_shingle_blacklist(&eval_items);
 
     // Evaluate 8 programmatic instruction-following categories x 8 unseen variants = 64 tasks in parallel via Rayon
-    let task_results: Vec<(usize, bool, bool)> = (0..64usize)
+    let task_results: Vec<(usize, usize, bool, bool)> = (0..64usize)
         .into_par_iter()
         .map(|idx| {
             let cat = idx / V72_2_IFEVAL_PER_CATEGORY;
@@ -6577,24 +6577,44 @@ pub fn v72_2_dispatch_tool_367_ifeval_lite_64_and_multiturn_suite(_payload: &str
 
             let shs = v72_1_extract_13gram_shingles(&prompt_txt);
             let overlap_hit = shs.iter().any(|s| blacklist.contains(s));
-            (cat, overlap_hit, passed_task)
+            (idx, cat, overlap_hit, passed_task)
         })
         .collect();
 
     let mut cat_passed = v72_1_vec_f64(V72_2_IFEVAL_CATEGORIES, 0.0);
     let mut total_passed: usize = 0;
     let mut rweval_overlap_shingles: usize = 0;
-    for (cat, overlap_hit, passed_task) in task_results.into_iter() {
+    let mut pass_bits_64 = String::with_capacity(64);
+    let mut passed_ids_json = String::from("\x5b");
+    let mut failed_ids_json = String::from("\x5b");
+    let mut p_first = true;
+    let mut f_first = true;
+    for (idx, cat, overlap_hit, passed_task) in task_results.into_iter() {
         if overlap_hit {
             rweval_overlap_shingles += 1;
         }
         if passed_task {
+            pass_bits_64.push('1');
+            if !p_first {
+                passed_ids_json.push(',');
+            }
+            passed_ids_json.push_str(&format!("{}", idx));
+            p_first = false;
             total_passed += 1;
             if let Some(slot) = cat_passed.get_mut(cat) {
                 *slot += 1.0;
             }
+        } else {
+            pass_bits_64.push('0');
+            if !f_first {
+                failed_ids_json.push(',');
+            }
+            failed_ids_json.push_str(&format!("{}", idx));
+            f_first = false;
         }
     }
+    passed_ids_json.push_str("\x5d");
+    failed_ids_json.push_str("\x5d");
 
     // Part B: Execute Live 8-Turn Stateful Multi-Turn Gauntlet (`session_id = "shxi_week2_gauntlet_8t"`)
     let sess = "shxi_week2_gauntlet_8t";
@@ -6714,7 +6734,7 @@ pub fn v72_2_dispatch_tool_367_ifeval_lite_64_and_multiturn_suite(_payload: &str
 
     let live_ver = crate::v73_2_cloudflare_vpc_mesh_and_pgwire_hyperdrive::v73_2_read_live_release_version();
     format!(
-        "{{\"status\":\"{}\",\"tool_id\":367,\"version\":\"{}\",\"engine\":\"SH_XI_IFEVAL_LITE_64_AND_8TURN_GAUNTLET\",\"measurement_latency_us\":{},\"seed_tokens_injected\":0,\"ifeval_lite_64\":{{\"total_tasks\":{},\"tasks_passed\":{},\"pass_rate_pct\":{:.2},\"benchmark_58of64_met\":{},\"rweval500_overlap_shingles\":{},\"cat0_exact_bullets_passed\":{},\"cat1_strict_json_fsm_passed\":{},\"cat2_forbidden_words_passed\":{},\"cat3_required_keywords_passed\":{},\"cat4_std_rust_passed\":{},\"cat5_zero_bracket_l0_passed\":{},\"cat6_math_with_units_passed\":{},\"cat7_abstention_and_premise_passed\":{}}},\"stateful_8turn_gauntlet\":{{\"session_id\":\"{}\",\"total_turns\":{},\"turns_passed\":{},\"turn1_entity_registered\":{},\"turn2_followup_math_150\":{},\"turn4_l0_zero_brackets\":{},\"turn5_trisilicon_live_grounded\":{},\"turn6_fsm_json_valid\":{},\"turn7_probe404_abstained\":{},\"turn8_long_recall_2bullets\":{}}},\"lean4_theorems_verified\":\"thm_v72_2_987..993\",\"proof\":\"SH_XI_WEEK2_TOOL367_IFEVAL64_MULTITURN_MEASURED | IFEval={}/64 ({:.1}%) | MultiTurn={}/8 | Overlap={}\"}}",
+        "{{\"status\":\"{}\",\"tool_id\":367,\"version\":\"{}\",\"engine\":\"SH_XI_IFEVAL_LITE_64_AND_8TURN_GAUNTLET\",\"measurement_latency_us\":{},\"seed_tokens_injected\":0,\"ifeval_lite_64\":{{\"total_tasks\":{},\"tasks_passed\":{},\"pass_rate_pct\":{:.2},\"benchmark_58of64_met\":{},\"rweval500_overlap_shingles\":{},\"cat0_exact_bullets_passed\":{},\"cat1_strict_json_fsm_passed\":{},\"cat2_forbidden_words_passed\":{},\"cat3_required_keywords_passed\":{},\"cat4_std_rust_passed\":{},\"cat5_zero_bracket_l0_passed\":{},\"cat6_math_with_units_passed\":{},\"cat7_abstention_and_premise_passed\":{},\"per_prompt_pass_bitstring_64\":\"{}\",\"passed_prompt_ids\":{},\"failed_prompt_ids\":{}}},\"stateful_8turn_gauntlet\":{{\"session_id\":\"{}\",\"total_turns\":{},\"turns_passed\":{},\"turn1_entity_registered\":{},\"turn2_followup_math_150\":{},\"turn4_l0_zero_brackets\":{},\"turn5_trisilicon_live_grounded\":{},\"turn6_fsm_json_valid\":{},\"turn7_probe404_abstained\":{},\"turn8_long_recall_2bullets\":{}}},\"lean4_theorems_verified\":\"thm_v72_2_987..993\",\"proof\":\"SH_XI_WEEK2_TOOL367_IFEVAL64_MULTITURN_MEASURED | IFEval={}/64 ({:.1}%) | MultiTurn={}/8 | Overlap={}\"}}",
         status,
         v61_escape_clean(&live_ver),
         elapsed_us,
@@ -6731,6 +6751,9 @@ pub fn v72_2_dispatch_tool_367_ifeval_lite_64_and_multiturn_suite(_payload: &str
         *cat_passed.get(5).unwrap_or(&0.0) as usize,
         *cat_passed.get(6).unwrap_or(&0.0) as usize,
         *cat_passed.get(7).unwrap_or(&0.0) as usize,
+        pass_bits_64,
+        passed_ids_json,
+        failed_ids_json,
         sess,
         V72_2_MULTITURN_MAX_TURNS,
         mt_passed,

@@ -1188,6 +1188,7 @@ function Run-StaticGatekeeperChecks {
         "$RepoRoot\hud.html",
         "$RepoRoot\docs\index.html",
         "$RepoRoot\docs\hud.html",
+        "$RepoRoot\02_l2_orchestration\hud\dist\hud.html",
         "$RepoRoot\05_hud_cockpit\index.html",
         "$RepoRoot\02_l2_orchestration\hud\index.html",
         "$RepoRoot\05_hud_cockpit\dist\index.html",
@@ -1435,6 +1436,7 @@ function Run-StaticGatekeeperChecks {
         "$RepoRoot\hud.html",
         "$RepoRoot\docs\index.html",
         "$RepoRoot\docs\hud.html",
+        "$RepoRoot\02_l2_orchestration\hud\dist\hud.html",
         "$RepoRoot\05_hud_cockpit\dist\index.html",
         "$RepoRoot\02_l2_orchestration\hud\dist\index.html"
     )

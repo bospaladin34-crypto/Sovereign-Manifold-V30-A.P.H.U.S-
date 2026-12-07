@@ -18,5 +18,27 @@
   "docids_u32bin_bytes": 959996596,
   "docids_u32bin_sha256": "1bb876e84b16dff422155a9b6d9e64b3b9329b68989481b3e00342908c512bc1",
   "omega_steg_19786_sealed": false,
-  "elapsed_ms": 289094
+  "elapsed_ms": 289094,
+  "decontamination_method": {
+    "blacklist_builder_fn": "v75_1_build_stage_c_decontam_blacklist",
+    "covered_eval_suites": "RW-Eval-500, IFEval-Lite-64, 8-Turn Gauntlet, T362/T366/T368, Stage B Unseen Holdouts (5), Stage C Sealed Gate 6 Holdouts (8)",
+    "eval_strings_indexed": 1099,
+    "word_13gram_shingle_hashes": 4458,
+    "short_prompt_8gram_shingle_hashes": 5657,
+    "extra_gates": "v75_1_strip_trojan_bidi_and_nulls + v74_0_is_excluded_modding_artifact + v75_1_contains_banned_stage_c_identifier + v72_2_contains_seed_prefix_artifact + v75_1_fnv1a_text_fingerprint",
+    "canary_self_test_fn": "v75_1_stage_c_canary_probes",
+    "canary_probes_total": 16,
+    "canary_probes_caught": 16,
+    "post_tokenize_stream_recount_fn": "v75_1_recount_token_stream_overlaps_and_seeds",
+    "recount_window_tokens": 4096,
+    "recount_stride_tokens": 2048
+  },
+  "document_accounting": {
+    "doc_id_indexing": "1_based_inclusive",
+    "min_doc_id": 1,
+    "max_doc_id": 206358,
+    "distinct_emitted_doc_ids": 206358,
+    "token_cap_target": 240000000,
+    "source_vs_chunk_explanation": "zim_articles_extracted and code_and_proof_files_harvested are pre-split source counts: ZIM articles >4600 chars split into ~4200-char chunks (v75_1:541-558) and source/proof files split into ~3400-char chunks (v75_1:598-609), plus rag_vault_ctx_woven_docs (v75_1:618-631); candidate chunks then pass the 4-gate sieve + exact FNV-1a dedup (rejected_or_deduped_docs) and pack in shuffled order until max_cap_tokens."
+  }
 }

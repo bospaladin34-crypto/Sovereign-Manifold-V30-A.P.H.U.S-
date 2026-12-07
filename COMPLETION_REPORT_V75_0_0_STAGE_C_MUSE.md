@@ -3,8 +3,6 @@
 - **Primary Author & Principal Systems Architect**: **Donevin Frownfelter** (`<bospaladin34@users.noreply.github.com>`, `@bospaladin34-crypto`)
 - **Release Tag & Date**: `v75.0.0` (`2026-12-06`)
 - **Wave Checkpoint Lineage**: `149a36a5` (Pre-Stage-C 5/5 clean baseline) -> `8ad8086f` (`Wave C0` Cluster Governor & Zero-Ref Archive) -> `45fa392e` (`Wave C1` `omega_openzim_vault`, 47-Kernel PTX v2 Checkpointed `184M` Engine & `CHAIN 448`) -> `a81817e7` (`Wave C2` `240.0M` Decontaminated Corpus, `1,075 / 1,075` Lean 4 QED & Layer 1.5 Haskell) -> `v75.0.0` (`Waves C3..C4` `SH-XI-v7500-184M` Ablation/Pretrain/SFT/4-Oracle GRPO RLVR, `8 / 8` Sealed Gate 6 & Full-Stack Lockstep)
-- **Zenodo Permanent DOI**: `10.5281/zenodo.23651696`
-- **OSF Permanent DOI**: `10.17605/OSF.IO/2XQ5Z`
 - **Foundational Mathematical Citations (Maryna S. Viazovska)**:
   - `10.4007/annals.2017.185.3.7` (*The sphere packing problem in dimension 8*, Annals of Mathematics 185(3), 991–1015)
   - `10.4007/annals.2017.185.3.8` (*The sphere packing problem in dimension 24*, Annals of Mathematics 185(3), 1017–1033)

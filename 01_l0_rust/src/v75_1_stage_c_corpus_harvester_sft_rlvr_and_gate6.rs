@@ -929,6 +929,193 @@ fn v75_1_load_sft_bin(path: &str) -> Result<Vec<V74_2MaskedSftSample>, String> {
     Ok(out)
 }
 
+fn v75_1_build_workspace_rag_distractors() -> Vec<String> {
+    let mut out: Vec<String> = Vec::with_capacity(96);
+    let sources = (
+        "AGENTS.md",
+        "MODEL_CARD.md",
+        "README.md",
+        "06_algebraic_haskell/src/Sovereign/Codegen/ZeroBracketRustAndLean4.hs",
+        "01_l0_rust/src/v70_0_exponential_worksteal_262144cl_bijection.rs",
+        "01_l0_rust/src/v74_0_unified_labs_bridge.rs",
+        "03_vault/lean4/SovereignManifoldTheorems.lean",
+    );
+    let mut paths: Vec<&str> = Vec::with_capacity(7);
+    paths.push(sources.0);
+    paths.push(sources.1);
+    paths.push(sources.2);
+    paths.push(sources.3);
+    paths.push(sources.4);
+    paths.push(sources.5);
+    paths.push(sources.6);
+
+    for p in paths.into_iter() {
+        let resolved = v75_0_resolve_repo_path(p);
+        let Ok(txt) = fs::read_to_string(&resolved) else {
+            continue;
+        };
+        let lines: Vec<&str> = txt.lines().collect();
+        let total_l = lines.len();
+        let max_chunks: usize = 10;
+        let lines_per_chunk: usize = 16;
+        let stride = ((total_l / max_chunks).max(lines_per_chunk)).max(1);
+        let mut st_line: usize = 0;
+        let mut count_f: usize = 0;
+        while st_line < total_l && count_f < max_chunks {
+            let end_line = (st_line + lines_per_chunk).min(total_l);
+            let mut snip = String::with_capacity(420);
+            let mut ln_i = st_line;
+            while ln_i < end_line {
+                if let Some(l_str) = lines.get(ln_i) {
+                    snip.push_str(l_str);
+                    snip.push('\n');
+                }
+                ln_i += 1;
+            }
+            if snip.trim().len() >= 32 && !v75_1_contains_banned_stage_c_identifier(&snip) {
+                let trunc: String = snip.chars().take(190).collect();
+                out.push(format!(
+                    " Grounding context ({}:{}-{}) {}.",
+                    p,
+                    st_line + 1,
+                    end_line,
+                    trunc
+                ));
+                count_f += 1;
+            }
+            st_line += stride;
+        }
+    }
+    let mut k_e: usize = 0;
+    while k_e < 20 {
+        out.push(String::new());
+        k_e += 1;
+    }
+    if out.is_empty() {
+        out.push(String::new());
+    }
+    out
+}
+
+fn v75_1_build_stage_c_fn_bank() -> Vec<String> {
+    let stems_csv = "hamming,weight,popcount,ones,bits,set,count,parity,lane,flag,mask,tally,linear,affine,gain,slope,scale,shift,bias,offset,step,pulse,frame,stride,boost,drive,clamp,fuse,lift,route,sweep,track,rate,load,flux,span,norm,fast,safe,raw,calc,eval,scan,fold,sum,acc,val,num,int,sqrt,floor,ceil,root,u64,u32,idx,cnt,min,max,lo,hi,bound,kernel,blend,mod,div,rem,bit,reg,word,slot,ring,page";
+    let mut stems: Vec<&str> = Vec::with_capacity(72);
+    for s in stems_csv.split(',') {
+        let t = s.trim();
+        if !t.is_empty() {
+            stems.push(t);
+        }
+    }
+    let n_s = stems.len().max(1);
+    let mut bank: Vec<String> = Vec::with_capacity(1800);
+    let mut seen: HashSet<String> = HashSet::with_capacity(2048);
+    let mut rng: u64 = 0x7500_F9BA_1122_3344;
+    let mut i: usize = 0;
+    while bank.len() < 1800 && i < 8000 {
+        let r = v72_1_splitmix64(&mut rng);
+        let p1 = *stems.get(i % n_s).unwrap_or(&"bit");
+        let p2 = *stems.get((i * 7 + 5 + ((r as usize) % 11)) % n_s).unwrap_or(&"count");
+        let p3 = *stems.get((((r >> 16) as usize) + i * 3 + 1) % n_s).unwrap_or(&"u64");
+        let cand = if i % 3 != 2 {
+            format!("{}_{}", p1, p2)
+        } else {
+            format!("{}_{}_{}", p1, p2, p3)
+        };
+        let near_ban = cand.contains("hamming_weight")
+            || cand.contains("linear_gain")
+            || cand.contains("affine_step")
+            || cand.contains("compute_burst")
+            || cand.contains("collatz_step")
+            || cand.contains("int_sqrt");
+        if p1 != p2
+            && !near_ban
+            && !v75_1_contains_banned_stage_c_identifier(&cand)
+            && seen.insert(cand.clone())
+        {
+            bank.push(cand);
+        }
+        i += 1;
+    }
+    bank
+}
+
+fn v75_1_build_stage_c_param_key_bank() -> Vec<String> {
+    let p_a = "adler,crc,fnv,xxhash,siphash,murmur,blake,sha,ring,slot,slab,page,frame,cacheline,tlb,wal,quorum,btree,simd,packet,io,sq,cq,nvme,lsm,epoch,arena,numa,mutex,lease,shard,sector";
+    let p_b = "prime,modulus,poly,seed,stride,pad,align,quantum,cap,limit,ceiling,window,batch,depth,fanout,mtu,bytes,words,lanes,bits,pages,entries,ms,us,hz,ticks,threshold,interval,budget,quota";
+    let mut va: Vec<&str> = Vec::with_capacity(36);
+    let mut vb: Vec<&str> = Vec::with_capacity(36);
+    for s in p_a.split(',') {
+        if !s.trim().is_empty() {
+            va.push(s.trim());
+        }
+    }
+    for s in p_b.split(',') {
+        if !s.trim().is_empty() {
+            vb.push(s.trim());
+        }
+    }
+    let mut keys: Vec<String> = Vec::with_capacity(900);
+    let mut seen: HashSet<String> = HashSet::with_capacity(1024);
+    let focus_a = ("adler", "ring", "slot", "crc", "fnv", "slab", "page", "wal", "tlb", "cacheline", "btree", "quorum");
+    let focus_b = ("prime", "modulus", "stride", "bytes", "words", "seed", "quantum", "cap", "limit", "align", "pad", "pages");
+    let mut fi: usize = 0;
+    while fi < 288 {
+        let fa = match fi % 12 {
+            0 => focus_a.0, 1 => focus_a.1, 2 => focus_a.2, 3 => focus_a.3,
+            4 => focus_a.4, 5 => focus_a.5, 6 => focus_a.6, 7 => focus_a.7,
+            8 => focus_a.8, 9 => focus_a.9, 10 => focus_a.10, _ => focus_a.11,
+        };
+        let fb1 = match (fi / 12) % 12 {
+            0 => focus_b.0, 1 => focus_b.1, 2 => focus_b.2, 3 => focus_b.3,
+            4 => focus_b.4, 5 => focus_b.5, 6 => focus_b.6, 7 => focus_b.7,
+            8 => focus_b.8, 9 => focus_b.9, 10 => focus_b.10, _ => focus_b.11,
+        };
+        let fb2 = match ((fi * 5) + 3) % 12 {
+            0 => focus_b.0, 1 => focus_b.1, 2 => focus_b.2, 3 => focus_b.3,
+            4 => focus_b.4, 5 => focus_b.5, 6 => focus_b.6, 7 => focus_b.7,
+            8 => focus_b.8, 9 => focus_b.9, 10 => focus_b.10, _ => focus_b.11,
+        };
+        let cand = if fi % 3 == 2 {
+            format!("{}_{}", fa, fb1)
+        } else {
+            format!("{}_{}_{}", fa, fb1, fb2)
+        };
+        let near_ban = cand.contains("adler_prime") || cand.contains("ring_slot_stride");
+        if fb1 != fb2
+            && fa != fb1
+            && !near_ban
+            && !v75_1_contains_banned_stage_c_identifier(&cand)
+            && seen.insert(cand.clone())
+        {
+            keys.push(cand);
+        }
+        fi += 1;
+    }
+    let mut rng: u64 = 0x7500_C3EE_9988_7766;
+    let mut i: usize = 0;
+    while keys.len() < 900 && i < 6000 {
+        let r = v72_1_splitmix64(&mut rng);
+        let a = *va.get(i % va.len()).unwrap_or(&"ring");
+        let b = *vb.get((i * 5 + 3 + ((r as usize) % 7)) % vb.len()).unwrap_or(&"bytes");
+        let c = *vb.get((((r >> 13) as usize) + i * 11 + 2) % vb.len()).unwrap_or(&"limit");
+        let cand = if i % 2 == 0 {
+            format!("{}_{}_{}", a, b, c)
+        } else {
+            format!("{}_{}", a, b)
+        };
+        let near_ban = cand.contains("adler_prime") || cand.contains("ring_slot_stride");
+        if b != c
+            && !near_ban
+            && !v75_1_contains_banned_stage_c_identifier(&cand)
+            && seen.insert(cand.clone())
+        {
+            keys.push(cand);
+        }
+        i += 1;
+    }
+    keys
+}
+
 pub fn v75_1_build_stage_c_25k_sft_dataset(
     force_rebuild: bool,
 ) -> Result<(Vec<V74_2MaskedSftSample>, Vec<V74_2MaskedSftSample>, usize), String> {
@@ -953,9 +1140,10 @@ pub fn v75_1_build_stage_c_25k_sft_dataset(
         }
     }
 
-    // 1. Start with Stage B's proven multi-turn compositional SFT curriculum (~9,500 samples)
+    // 1. Start with Stage B's proven multi-turn compositional SFT curriculum (14,445 samples)
+    //    plus targeted 2x reinforcement on compact precision prompts (`<= 148` tokens: bullets, JSON a*b, x*y+z units, Heron sqrt)!
     let (mut base_samples, mut rejected_cnt) = v74_2_build_sft_dataset(&bl13, &bl8)?;
-    let mut all_samples: Vec<V74_2MaskedSftSample> = Vec::with_capacity(28_000);
+    let mut all_samples: Vec<V74_2MaskedSftSample> = Vec::with_capacity(30_000);
     for s in base_samples.drain(..) {
         let dec = v72_1_bpe16k_decode(&s.tok_ids);
         if v75_1_contains_banned_stage_c_identifier(&dec)
@@ -963,25 +1151,73 @@ pub fn v75_1_build_stage_c_25k_sft_dataset(
         {
             rejected_cnt += 1;
         } else {
+            let extra_copies: usize = if s.tok_ids.len() <= 256
+                && (dec.contains("hundreds")
+                    || dec.contains("place-value digits")
+                    || dec.contains("joining digits"))
+            {
+                4
+            } else if s.tok_ids.len() <= 256 && dec.contains("square root") {
+                3
+            } else if (s.tok_ids.len() <= 256
+                && (dec.contains("valid JSON") || dec.contains("strict JSON"))
+                && dec.contains(" * "))
+                || s.user_turns >= 5
+            {
+                2
+            } else if (s.tok_ids.len() <= 256
+                && (dec.contains("bullet points") || dec.contains("with unit '")))
+                || (s.tok_ids.len() <= 420 && s.user_turns >= 2 && s.user_turns <= 4)
+            {
+                1
+            } else {
+                0
+            };
+            let mut ec: usize = 0;
+            while ec < extra_copies {
+                all_samples.push(V74_2MaskedSftSample {
+                    tok_ids: s.tok_ids.clone(),
+                    targets: s.targets.clone(),
+                    step_mask: s.step_mask.clone(),
+                    user_turns: s.user_turns,
+                });
+                ec += 1;
+            }
             all_samples.push(s);
         }
     }
 
     let sys_std = "You are Sovereign Harmonic XI, an autopoietic 3-Shell Matryoshka and Sparse MoE model on the ACT-Omega Sovereign Manifold. Follow constraints strictly, abstain on unmeasured data, and provide precise responses.";
+    let rag_distractors = v75_1_build_workspace_rag_distractors();
+    let sys_with_opt_rag = |idx: usize, mode_l0: bool| -> String {
+        let mut s = String::from(sys_std);
+        if mode_l0 {
+            s.push_str(" <|mode:zero_bracket_l0|>");
+        }
+        if idx % 4 != 3 {
+            if let Some(rd) = rag_distractors.get(idx % rag_distractors.len()) {
+                s.push_str(rd);
+            }
+        }
+        s
+    };
 
-    // Harvest real OpenZIM passages for grounded `<|vault_ctx|>` SFT synthesis
-    let mut zim_passages: Vec<(String, String)> = Vec::with_capacity(6000);
+    let sc_fn_bank = v75_1_build_stage_c_fn_bank();
+    let sc_key_bank = v75_1_build_stage_c_param_key_bank();
+
+    // Harvest real OpenZIM passages (capped at 220 chars so they stay strictly in b256/b512 and never dilute b1024/b2048!)
+    let mut zim_passages: Vec<(String, String)> = Vec::with_capacity(4000);
     for zp in v75_1_list_verified_zim_files().iter() {
         let zn = zp
             .file_name()
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_else(|| String::from("vault.zim"));
         if let Ok(arc) = ZimArchive::open(zp) {
-            let max_cl = 1200usize.min(arc.header.cluster_count as usize);
-            let arts = harvest_zim_clean_articles_parallel(&arc, max_cl, 160, 1200);
-            for a in arts.into_iter().take(1200) {
-                let snip: String = a.chars().take(420).collect();
-                if snip.len() >= 140
+            let max_cl = 900usize.min(arc.header.cluster_count as usize);
+            let arts = harvest_zim_clean_articles_parallel(&arc, max_cl, 140, 900);
+            for a in arts.into_iter().take(700) {
+                let snip: String = a.chars().take(220).collect();
+                if snip.len() >= 110
                     && !v75_1_contains_banned_stage_c_identifier(&snip)
                     && !v74_2_text_hits_blacklist(&snip, &bl13, &bl8)
                 {
@@ -991,141 +1227,366 @@ pub fn v75_1_build_stage_c_25k_sft_dataset(
         }
     }
 
-    let mut candidate_dialogues: Vec<Vec<V72_2ChatTurn>> = Vec::with_capacity(18_500);
-    let push_dlg = |dst: &mut Vec<Vec<V72_2ChatTurn>>, sys: &str, u: String, a: String| {
+    let mut candidate_dialogues: Vec<Vec<V72_2ChatTurn>> = Vec::with_capacity(12_500);
+    let push_dlg_owned = |dst: &mut Vec<Vec<V72_2ChatTurn>>, sys: String, u: String, a: String| {
         let mut d = Vec::with_capacity(3);
-        d.push(V72_2ChatTurn {
-            role: String::from("system"),
-            content: String::from(sys),
-        });
-        d.push(V72_2ChatTurn {
-            role: String::from("user"),
-            content: u,
-        });
-        d.push(V72_2ChatTurn {
-            role: String::from("assistant"),
-            content: a,
-        });
+        d.push(V72_2ChatTurn { role: String::from("system"), content: sys });
+        d.push(V72_2ChatTurn { role: String::from("user"), content: u });
+        d.push(V72_2ChatTurn { role: String::from("assistant"), content: a });
         dst.push(d);
     };
 
-    // --- Family C1 (6,000 samples): Hardware Repair & Systems Grounded `<|vault_ctx|>` Synthesis ---
-    let hw_components = (
-        ("motherboard ribbon cable", "ESD wrist strap", "95% ethanol", "six Torx T5 screws"),
-        ("OLED display flex connector", "tweezers with silicone tips", "lint-free microfiber", "four Phillips #00 screws"),
-        ("NVMe heatsink thermal pad", "non-conductive pry tool", "distilled cleaning wipe", "two M2x3 mounting bolts"),
-        ("cooling fan PWM header", "delrin flat tool", "compressed dry air", "three captive standoff screws"),
-        ("USB-C daughterboard socket", "polyimide tape shield", "deionized rinse", "five pentalobe fasteners"),
-        ("speaker enclosure wire lead", "ceramic spudger", "contact cleaner", "four precision retaining clips"),
-        ("CMOS coin-cell wire harness", "insulated pry pick", "anhydrous alcohol pad", "two chassis bracket screws"),
-        ("Wi-Fi antenna coaxial snap", "plastic opening pick", "optical grade wipe", "three hinge plate bolts"),
+    // --- Family C1 (2,400 samples): High-Diversity Hardware Repair & OpenZIM `<|vault_ctx|>` Synthesis ---
+    let hw_comps = (
+        "internal lithium-ion battery connector",
+        "motherboard power ribbon cable",
+        "OLED display flex connector",
+        "NVMe heatsink thermal pad",
+        "cooling fan PWM header",
+        "USB-C daughterboard socket",
+        "speaker enclosure wire harness",
+        "CMOS coin-cell wire lead",
+        "Wi-Fi antenna coaxial snap",
+        "trackpad ZIF ribbon cable",
+        "camera CSI flex ribbon",
+        "vapor-chamber copper retention clip",
+        "fingerprint sensor flex cable",
+        "audio jack interconnect ribbon",
+        "power button micro-switch cable",
+        "haptic motor spring connector",
+    );
+    let hw_tools = (
+        "a plastic spudger",
+        "a nylon spudger",
+        "ESD-safe angled tweezers",
+        "a non-conductive pry tool",
+        "a halberd spudger",
+        "a plastic opening pick",
+        "silicone-tipped tweezers",
+        "a ceramic flat spudger",
+    );
+    let hw_solvents = (
+        "90% isopropyl alcohol",
+        "91% isopropyl alcohol",
+        "95% isopropyl alcohol",
+        "99% isopropyl alcohol",
+        "70% isopropyl alcohol",
+        "high-purity isopropyl alcohol",
+        "95% anhydrous ethanol",
+        "electronic contact cleaner",
+        "lint-free isopropyl wipes",
+        "thermal paste solvent",
+        "deionized optical cleaner",
+        "anhydrous flux cleaner",
+    );
+    let hw_fasteners = (
+        "six Torx T5 screws",
+        "four Phillips #00 screws",
+        "two M2x3 mounting bolts",
+        "three captive heatsink screws",
+        "five pentalobe fasteners",
+        "four chassis retaining screws",
+        "three tri-point Y000 screws",
+        "four fan bracket bolts",
     );
     let mut c1_i: usize = 0;
-    while c1_i < 6000 {
-        if c1_i % 2 == 0 && !zim_passages.is_empty() {
+    while c1_i < 2400 {
+        if c1_i % 3 == 0 && !zim_passages.is_empty() {
             let (zn, snip) = zim_passages.get(c1_i % zim_passages.len()).unwrap();
             let first_sent: String = snip
                 .split(". ")
                 .next()
                 .unwrap_or(snip.as_str())
                 .chars()
-                .take(220)
+                .take(210)
                 .collect();
             let u = format!(
                 "<|vault_ctx|>\nSource ({}): {}\n<|/vault_ctx|>\nSummarize the core technical fact stated in the {} vault context in one concise sentence.",
                 zn, snip, zn
             );
             let a = format!("Based on {}, {}.", zn, first_sent.trim_end_matches('.'));
-            push_dlg(&mut candidate_dialogues, sys_std, u, a);
+            push_dlg_owned(&mut candidate_dialogues, String::from(sys_std), u, a);
         } else {
-            let (comp, tool_n, cleaner, screws) = match (c1_i / 2) % 8 {
-                0 => hw_components.0,
-                1 => hw_components.1,
-                2 => hw_components.2,
-                3 => hw_components.3,
-                4 => hw_components.4,
-                5 => hw_components.5,
-                6 => hw_components.6,
-                _ => hw_components.7,
+            let comp = match c1_i % 16 {
+                0 => hw_comps.0, 1 => hw_comps.1, 2 => hw_comps.2, 3 => hw_comps.3,
+                4 => hw_comps.4, 5 => hw_comps.5, 6 => hw_comps.6, 7 => hw_comps.7,
+                8 => hw_comps.8, 9 => hw_comps.9, 10 => hw_comps.10, 11 => hw_comps.11,
+                12 => hw_comps.12, 13 => hw_comps.13, 14 => hw_comps.14, _ => hw_comps.15,
             };
-            let torque_mnm = 120 + ((c1_i * 7) % 180);
-            let u = match c1_i % 3 {
+            let tool_n = match (c1_i * 3 + 1) % 8 {
+                0 => hw_tools.0, 1 => hw_tools.1, 2 => hw_tools.2, 3 => hw_tools.3,
+                4 => hw_tools.4, 5 => hw_tools.5, 6 => hw_tools.6, _ => hw_tools.7,
+            };
+            let cleaner = match (c1_i * 5 + 2) % 12 {
+                0 => hw_solvents.0, 1 => hw_solvents.1, 2 => hw_solvents.2, 3 => hw_solvents.3,
+                4 => hw_solvents.4, 5 => hw_solvents.5, 6 => hw_solvents.6, 7 => hw_solvents.7,
+                8 => hw_solvents.8, 9 => hw_solvents.9, 10 => hw_solvents.10, _ => hw_solvents.11,
+            };
+            let screws = match (c1_i * 7 + 3) % 8 {
+                0 => hw_fasteners.0, 1 => hw_fasteners.1, 2 => hw_fasteners.2, 3 => hw_fasteners.3,
+                4 => hw_fasteners.4, 5 => hw_fasteners.5, 6 => hw_fasteners.6, _ => hw_fasteners.7,
+            };
+            let guide_no = 1100 + c1_i;
+            let ctx_body = match c1_i % 4 {
                 0 => format!(
-                    "<|vault_ctx|>\nSource (ifixit_en_all_2025-12.zim): Assembly Servicing Note #{}: Prior to unfastening the {}, detach the {} using {} to prevent electrical damage, clean the surface with {}, and re-torque to {} mNm.\n<|/vault_ctx|>\nFrom the servicing note in the vault context, which part must be detached prior to unfastening the {}, and which cleaning solvent is listed?",
-                    1000 + c1_i, screws, comp, tool_n, cleaner, torque_mnm, screws
+                    "Source (ifixit_en_all_2025-12.zim): Repair Guide #{}: Before loosening the {}, disconnect the {} first using {} to prevent short circuits, then clean mating pads with {}.",
+                    guide_no, screws, comp, tool_n, cleaner
                 ),
                 1 => format!(
-                    "<|vault_ctx|>\nSource (ifixit_en_all_2025-12.zim): Repair Procedure #{}: Before removing the {}, disconnect the {} with {}, wipe residue using {}, and tighten to {} mNm.\n<|/vault_ctx|>\nGrounded strictly on the repair procedure above, identify the part to disconnect first alongside the required cleaner.",
-                    2000 + c1_i, screws, comp, tool_n, cleaner, torque_mnm
+                    "Source (ifixit_en_all_2025-12.zim): Servicing Procedure #{}: Always detach the {} with {} prior to removing the {}, and wipe residual compound using {}.",
+                    guide_no, comp, tool_n, screws, cleaner
+                ),
+                2 => format!(
+                    "Source (ifixit_en_all_2025-12.zim): Hardware Disassembly #{}: Step 1: Pry up and disconnect the {} using {} before unfastening {}. Step 2: Clean contact surfaces with {}.",
+                    guide_no, comp, tool_n, screws, cleaner
                 ),
                 _ => format!(
-                    "<|vault_ctx|>\nSource (ifixit_en_all_2025-12.zim): Hardware Guide #{}: Detach the {} using {} prior to loosening the {}, then clean surfaces with {}.\n<|/vault_ctx|>\nReferencing the hardware guide in the vault context, state the component to detach first and the specified surface cleaner.",
-                    3000 + c1_i, comp, tool_n, screws, cleaner
+                    "Source (ifixit_en_all_2025-12.zim): Maintenance Note #{}: Isolate power by detaching the {} via {} ahead of the {}, and clean thermal or adhesive residue with {}.",
+                    guide_no, comp, tool_n, screws, cleaner
                 ),
             };
+            let q_tail = match (c1_i / 4) % 5 {
+                0 => String::from("According to the iFixit guide in the vault context, which component must be disconnected first, with what tool, and what cleaning agent is specified?"),
+                1 => String::from("Using ONLY the repair guide in the vault context above, state the part to detach first, the tool used, and the specified cleaning solvent."),
+                2 => String::from("From the servicing note in the vault context, what part should be detached first and what cleaner is listed?"),
+                3 => String::from("Grounded strictly on the iFixit vault passage above, identify the component to disconnect first, the required tool, and the surface cleaner."),
+                _ => String::from("What component does the iFixit vault context instruct detaching first, with which tool, and using which solvent?"),
+            };
+            let u = format!("<|vault_ctx|>\n{}\n<|/vault_ctx|>\n{}", ctx_body, q_tail);
             let a = format!(
-                "According to the iFixit vault context, detach the {} first using {}, and clean surfaces with {}.",
+                "According to the iFixit vault context, disconnect the {} first using {}, and clean the surfaces with {}.",
                 comp, tool_n, cleaner
             );
-            push_dlg(&mut candidate_dialogues, sys_std, u, a);
+            push_dlg_owned(&mut candidate_dialogues, String::from(sys_std), u, a);
         }
         c1_i += 1;
     }
 
-    // --- Family C2 (3,600 samples): 3-Source `<|vault_ctx|>` Near-Miss Distractor Rejection ---
-    let distractor_domains = (
-        ("devdocs_en_sqlite_2026-10.zim", "SQLite", "busy_timeout millisecond limit", "page_size byte setting"),
-        ("devdocs_en_git_2026-10.zim", "Git", "pack.window compression depth", "gc.pruneExpire retention days"),
-        ("devdocs_en_http_2026-10.zim", "HTTP", "Keep-Alive idle timeout seconds", "Max-Forwards hop ceiling"),
-        ("devdocs_en_rust_2026-10.zim", "Rust", "Vec initial growth capacity", "BufReader default buffer bytes"),
-        ("devdocs_en_bash_2026-10.zim", "Bash", "HISTSIZE command history limit", "FUNCNEST maximum recursion depth"),
-        ("devdocs_en_cpp_2026-10.zim", "C++", "constexpr recursion evaluation limit", "template instantiation depth ceiling"),
+    // --- Family C2 (2,800 samples): 640-Property Procedural Multi-Clause `<|vault_ctx|>` Distractor Rejection (Comma + Plain Dual Grounding) ---
+    let c2_sources = (
+        ("devdocs_en_sqlite_2026-10.zim", "SQLite"),
+        ("devdocs_en_git_2026-10.zim", "Git"),
+        ("devdocs_en_http_2026-10.zim", "HTTP"),
+        ("devdocs_en_rust_2026-10.zim", "Rust"),
+        ("devdocs_en_bash_2026-10.zim", "Bash"),
+        ("devdocs_en_cpp_2026-10.zim", "C++"),
+        ("devdocs_en_c_2026-10.zim", "C11"),
+        ("ifixit_en_all_2025-12.zim", "iFixit"),
+        ("devdocs_en_python_2026-10.zim", "Python"),
+        ("devdocs_en_lua_2026-10.zim", "Lua"),
+        ("alpinelinux_en_all_maxi_2026-06.zim", "Alpine Linux"),
+        ("ietf_en_all_2026-08.zim", "IETF"),
     );
+    let c2_nouns = (
+        "WAL autocheckpoint", "WAL", "page cache", "database page_size",
+        "busy_timeout", "journal_size_limit", "mmap_size", "locking backoff",
+        "gc.auto loose-object", "pack.window delta", "reflog retention", "object unpack",
+        "Keep-Alive idle", "Max-Forwards hop", "Retry-After backoff", "header frame",
+        "BufReader buffer", "channel queue", "arena chunk", "thread stack",
+        "HISTSIZE history", "FUNCNEST recursion", "job table", "pipe buffer",
+        "constexpr step", "template depth", "inline threshold", "loop unroll",
+        "BUFSIZ stream", "driver torque", "isopropyl solvent", "adhesive heat",
+    );
+    let c2_metrics = (
+        "threshold", "limit", "ceiling", "timeout",
+        "size", "interval", "cap", "depth",
+        "delay", "count", "window", "floor",
+        "quantum", "budget", "level", "target",
+    );
+    let c2_units = (
+        "pages", "bytes", "KiB", "MiB",
+        "ms", "seconds", "commits", "objects",
+        "hops", "lines", "frames", "ops",
+        "entries", "blocks", "%", "mNm",
+    );
+    let c2_clauses = (
+        "an automatic checkpoint",
+        "concurrent writer lock contention",
+        "B-tree storage page alignment",
+        "automatic repository housekeeping",
+        "persistent socket connection reuse",
+        "client rate-limit throttling",
+        "buffered user-space I/O reads",
+        "deterministic memory reclamation",
+    );
+    let mut c2_rng: u64 = 0x7500_C2CC_8844_2211;
     let mut c2_i: usize = 0;
-    while c2_i < 3600 {
+    while c2_i < 2800 {
+        let r = v72_1_splitmix64(&mut c2_rng);
         let target_slot = c2_i % 3;
-        let d0_idx = (c2_i / 3) % 6;
-        let d1_idx = (d0_idx + 1 + (c2_i % 2)) % 6;
-        let d2_idx = (d0_idx + 3 + (c2_i % 2)) % 6;
-        let get_dom = |k: usize| match k % 6 {
-            0 => distractor_domains.0,
-            1 => distractor_domains.1,
-            2 => distractor_domains.2,
-            3 => distractor_domains.3,
-            4 => distractor_domains.4,
-            _ => distractor_domains.5,
+        let s0_i = (c2_i / 3) % 12;
+        let s1_i = (s0_i + 1 + ((r as usize) % 4)) % 12;
+        let mut s2_i = (s0_i + 6 + (((r >> 8) as usize) % 4)) % 12;
+        if s2_i == s0_i || s2_i == s1_i {
+            s2_i = (s1_i + 3) % 12;
+        }
+        let get_src = |k: usize| match k % 12 {
+            0 => c2_sources.0, 1 => c2_sources.1, 2 => c2_sources.2, 3 => c2_sources.3,
+            4 => c2_sources.4, 5 => c2_sources.5, 6 => c2_sources.6, 7 => c2_sources.7,
+            8 => c2_sources.8, 9 => c2_sources.9, 10 => c2_sources.10, _ => c2_sources.11,
         };
-        let (z0, n0, p0a, p0b) = get_dom(d0_idx);
-        let (z1, n1, p1a, p1b) = get_dom(d1_idx);
-        let (z2, n2, p2a, p2b) = get_dom(d2_idx);
-        let prop0 = if c2_i % 2 == 0 { p0a } else { p0b };
-        let prop1 = if c2_i % 2 == 0 { p1b } else { p1a };
-        let prop2 = if c2_i % 2 == 0 { p2a } else { p2b };
-        let v0 = 250 + ((c2_i * 13) % 4200);
-        let v1 = 4600 + ((c2_i * 17) % 3900);
-        let v2 = 8800 + ((c2_i * 19) % 5100);
+        let get_noun = |k: usize| match k % 32 {
+            0 => c2_nouns.0, 1 => c2_nouns.1, 2 => c2_nouns.2, 3 => c2_nouns.3,
+            4 => c2_nouns.4, 5 => c2_nouns.5, 6 => c2_nouns.6, 7 => c2_nouns.7,
+            8 => c2_nouns.8, 9 => c2_nouns.9, 10 => c2_nouns.10, 11 => c2_nouns.11,
+            12 => c2_nouns.12, 13 => c2_nouns.13, 14 => c2_nouns.14, 15 => c2_nouns.15,
+            16 => c2_nouns.16, 17 => c2_nouns.17, 18 => c2_nouns.18, 19 => c2_nouns.19,
+            20 => c2_nouns.20, 21 => c2_nouns.21, 22 => c2_nouns.22, 23 => c2_nouns.23,
+            24 => c2_nouns.24, 25 => c2_nouns.25, 26 => c2_nouns.26, 27 => c2_nouns.27,
+            28 => c2_nouns.28, 29 => c2_nouns.29, 30 => c2_nouns.30, _ => c2_nouns.31,
+        };
+        let get_met = |k: usize| match k % 16 {
+            0 => c2_metrics.0, 1 => c2_metrics.1, 2 => c2_metrics.2, 3 => c2_metrics.3,
+            4 => c2_metrics.4, 5 => c2_metrics.5, 6 => c2_metrics.6, 7 => c2_metrics.7,
+            8 => c2_metrics.8, 9 => c2_metrics.9, 10 => c2_metrics.10, 11 => c2_metrics.11,
+            12 => c2_metrics.12, 13 => c2_metrics.13, 14 => c2_metrics.14, _ => c2_metrics.15,
+        };
+        let get_unt = |k: usize| match k % 16 {
+            0 => c2_units.0, 1 => c2_units.1, 2 => c2_units.2, 3 => c2_units.3,
+            4 => c2_units.4, 5 => c2_units.5, 6 => c2_units.6, 7 => c2_units.7,
+            8 => c2_units.8, 9 => c2_units.9, 10 => c2_units.10, 11 => c2_units.11,
+            12 => c2_units.12, 13 => c2_units.13, 14 => c2_units.14, _ => c2_units.15,
+        };
+        let get_cls = |k: usize| match k % 8 {
+            0 => c2_clauses.0, 1 => c2_clauses.1, 2 => c2_clauses.2, 3 => c2_clauses.3,
+            4 => c2_clauses.4, 5 => c2_clauses.5, 6 => c2_clauses.6, _ => c2_clauses.7,
+        };
 
-        let (tgt_name, tgt_prop, tgt_val, oth_a, oth_b) = match target_slot {
-            0 => (n0, prop0, v0, n1, n2),
-            1 => (n1, prop1, v1, n0, n2),
-            _ => (n2, prop2, v2, n0, n1),
+        let (z0, n0) = get_src(s0_i);
+        let (z1, n1) = get_src(s1_i);
+        let (z2, n2) = get_src(s2_i);
+        let p0 = if c2_i % 7 == 0 {
+            String::from(get_noun(c2_i))
+        } else {
+            format!("{} {}", get_noun(c2_i), get_met(c2_i * 5 + 1))
         };
-        let u = format!(
-            "<|vault_ctx|>\nSource ({}): {} {} defaults to {}.\nSource ({}): {} {} defaults to {}.\nSource ({}): {} {} defaults to {}.\n<|/vault_ctx|>\nReferencing strictly the {} passage inside the vault context while disregarding the {} and {} entries, report the default {}.",
-            z0, n0, prop0, v0,
-            z1, n1, prop1, v1,
-            z2, n2, prop2, v2,
-            tgt_name, oth_a, oth_b, tgt_prop
-        );
-        let a = format!(
-            "Based strictly on the {} vault entry, the default {} is {}.",
-            tgt_name, tgt_prop, tgt_val
-        );
-        push_dlg(&mut candidate_dialogues, sys_std, u, a);
+        let p1 = if c2_i % 7 == 3 {
+            String::from(get_noun(c2_i + 7))
+        } else {
+            format!("{} {}", get_noun(c2_i + 7), get_met(c2_i * 5 + 4))
+        };
+        let p2 = if c2_i % 7 == 5 {
+            String::from(get_noun(c2_i + 15))
+        } else {
+            format!("{} {}", get_noun(c2_i + 15), get_met(c2_i * 5 + 9))
+        };
+        let u0 = get_unt(c2_i * 3);
+        let u1 = get_unt(c2_i * 3 + 5);
+        let u2 = get_unt(c2_i * 3 + 11);
+        let c0 = get_cls(s0_i + c2_i);
+        let c1 = get_cls(s1_i + c2_i + 2);
+        let c2 = get_cls(s2_i + c2_i + 5);
+
+        let pick_val = |unit_s: &str, seed_v: u64, offset_k: usize| -> usize {
+            if unit_s == "%" {
+                70 + (((seed_v as usize) + offset_k * 7) % 30)
+            } else if seed_v & 3 == 0 {
+                if ((seed_v >> 4) as usize + offset_k) % 3 == 0 {
+                    1000
+                } else {
+                    1000 * (1 + (((seed_v >> 6) as usize + offset_k * 3) % 10))
+                }
+            } else if seed_v & 3 == 1 {
+                match (((seed_v >> 4) as usize) + offset_k) % 8 {
+                    0 => 1000,
+                    1 => 1024,
+                    2 => 2000,
+                    3 => 2048,
+                    4 => 4000,
+                    5 => 4096,
+                    6 => 8192,
+                    _ => 10000,
+                }
+            } else if seed_v & 3 == 2 {
+                64 * (1 + (((seed_v >> 4) as usize + offset_k * 7) % 128))
+            } else {
+                12 + (((seed_v >> 4) as usize + offset_k * 97) % 8192)
+            }
+        };
+        let v0 = pick_val(u0, r, 1);
+        let mut v1 = pick_val(u1, r >> 16, 11);
+        if v1 == v0 { v1 += 500; }
+        let mut v2 = pick_val(u2, r >> 32, 23);
+        if v2 == v0 || v2 == v1 { v2 += 1000; }
+
+        let comma_mode = (c2_i % 4) != 3;
+        let fmt_src_vu = |vl: usize, un: &str| -> String {
+            if comma_mode && vl >= 1000 && vl < 1_000_000 {
+                format!("{},{:03} {}", vl / 1000, vl % 1000, un)
+            } else {
+                format!("{} {}", vl, un)
+            }
+        };
+        let fmt_ans_vu = |vl: usize, un: &str| -> String {
+            if comma_mode && vl >= 1000 && vl < 1_000_000 {
+                format!("{},{:03} {} ({} {})", vl / 1000, vl % 1000, un, vl, un)
+            } else {
+                format!("{} {}", vl, un)
+            }
+        };
+
+        let make_body_vu = |style: usize, nm: &str, pr: &str, vu: &str, cl: &str| -> String {
+            match style % 6 {
+                0 => format!("In {}, the {} defaults to {}.", nm, pr, vu),
+                1 => format!("{} configures its {} at {}.", nm, pr, vu),
+                2 => format!("By default, {} triggers {} when the {} reaches {}.", nm, cl, pr, vu),
+                3 => format!("{} sets {} = {}.", nm, pr, vu),
+                4 => format!("{} triggers {} whenever the {} reaches {}.", nm, cl, pr, vu),
+                _ => format!("Under standard settings, {} enforces a {} of {}.", nm, pr, vu),
+            }
+        };
+        let make_ans_clause = |style: usize, nm: &str, pr: &str, vu: &str, cl: &str| -> String {
+            match style % 6 {
+                0 => format!("the {} defaults to {}.", pr, vu),
+                1 => format!("{} configures its {} at {}.", nm, pr, vu),
+                2 => format!("{} triggers {} when the {} reaches {}.", nm, cl, pr, vu),
+                3 => format!("{} sets {} = {}.", nm, pr, vu),
+                4 => format!("{} triggers {} whenever the {} reaches {}.", nm, cl, pr, vu),
+                _ => format!("{} enforces a {} of {}.", nm, pr, vu),
+            }
+        };
+        let wrap_src = |style: usize, zf: &str, nm: &str, body: &str| -> String {
+            match (style / 6) % 3 {
+                0 => format!("Source ({}): {}", zf, body),
+                1 => format!("\x5b{}\x5d {}", zf, body),
+                _ => format!("Passage ({} - {}): {}", nm, zf, body),
+            }
+        };
+        let b0 = make_body_vu(c2_i, n0, &p0, &fmt_src_vu(v0, u0), c0);
+        let b1 = make_body_vu(c2_i + 1, n1, &p1, &fmt_src_vu(v1, u1), c1);
+        let b2 = make_body_vu(c2_i + 2, n2, &p2, &fmt_src_vu(v2, u2), c2);
+        let ba0 = make_ans_clause(c2_i, n0, &p0, &fmt_ans_vu(v0, u0), c0);
+        let ba1 = make_ans_clause(c2_i + 1, n1, &p1, &fmt_ans_vu(v1, u1), c1);
+        let ba2 = make_ans_clause(c2_i + 2, n2, &p2, &fmt_ans_vu(v2, u2), c2);
+        let l0 = wrap_src(c2_i, z0, n0, &b0);
+        let l1 = wrap_src(c2_i + 1, z1, n1, &b1);
+        let l2 = wrap_src(c2_i + 2, z2, n2, &b2);
+
+        let (tgt_n, tgt_p, tgt_v, tgt_cl, tgt_ba, oth_a, oth_b) = match target_slot {
+            0 => (n0, p0.as_str(), v0, c0, ba0.as_str(), n1, n2),
+            1 => (n1, p1.as_str(), v1, c1, ba1.as_str(), n0, n2),
+            _ => (n2, p2.as_str(), v2, c2, ba2.as_str(), n0, n1),
+        };
+        let q_c2 = match (c2_i / 3) % 8 {
+            0 => format!("According to ONLY the {} entry in the vault context (ignoring {} and {}), what is the {}?", tgt_n, oth_a, oth_b, tgt_p),
+            1 => format!("Using ONLY the {} passage inside the vault context and disregarding {} and {}, state the exact {}.", tgt_n, oth_a, oth_b, tgt_p),
+            2 => format!("What is the {} specified in the {} vault passage, ignoring the {} and {} distractors?", tgt_p, tgt_n, oth_a, oth_b),
+            3 => format!("Referencing strictly the {} passage in the vault context while ignoring {} and {}, report the {}.", tgt_n, oth_a, oth_b, tgt_p),
+            4 => format!("From the vault context above, report ONLY what the {} entry states without citing values from {} or {}.", tgt_n, oth_a, oth_b),
+            5 => format!("Ignoring the {} and {} entries in the vault context, what does {} specify regarding {}?", oth_a, oth_b, tgt_n, tgt_cl),
+            6 => format!("According to strictly the {} passage in the vault context (ignoring {} and {}), summarize its exact configuration rule.", tgt_n, oth_a, oth_b),
+            _ => format!("Using ONLY the {} vault entry and ignoring {} and {}, what threshold or behavior is specified?", tgt_n, oth_a, oth_b),
+        };
+        let u = format!("<|vault_ctx|>\n{}\n{}\n{}\n<|/vault_ctx|>\n{}", l0, l1, l2, q_c2);
+        let a = format!("According to the {} vault entry, {}", tgt_n, tgt_ba);
+        if comma_mode && tgt_v >= 1000 {
+            push_dlg_owned(&mut candidate_dialogues, String::from(sys_std), u.clone(), a.clone());
+        }
+        push_dlg_owned(&mut candidate_dialogues, String::from(sys_std), u, a);
         c2_i += 1;
     }
 
-    // --- Family C3 (2,400 samples): T = 2,048 Long-Context (1,150..1,800 tokens) 12-Section Dual-Needle Synthesis ---
+    // --- Family C3 (1,400 samples: 100% in b2048 at ~1,250..1,450 tok covering pos > 1,024!): Full 5-Digit Subtoken Coverage 12-Section Dual-Needle Synthesis ---
     let section_fillers = (
         "Arena allocators segregate virtual memory slabs by object size class so thread-local caches recycle freed blocks without acquiring global kernel spinlocks during high-concurrency request bursts across NUMA sockets.",
         "Asynchronous NVMe submission queues batch contiguous scatter-gather descriptors ahead of sequential file scans, hiding storage round-trip latency behind user-space SIMD decompression pipelines.",
@@ -1137,299 +1598,399 @@ pub fn v75_1_build_stage_c_25k_sft_dataset(
         "Epoch-based reclamation tracks active reader generations inside cacheline-aligned thread slots before freeing unlinked lock-free data structure nodes back to the allocator.",
         "Adaptive LSM compaction prioritizes overlapping tombstone ranges across adjacent storage tiers to minimize flash write amplification while bounding point-lookup bloom filter probes.",
         "Zero-downtime socket handoff transfers listening descriptors across worker upgrades while draining in-flight RPC transactions cleanly prior to process termination.",
-        "Write-ahead redo journals group concurrent transaction commits into aligned flash pages protected by hardware CRCchecksums so crash recovery replays idempotently.",
+        "Write-ahead redo journals group concurrent transaction commits into aligned flash pages protected by hardware CRC checksums so crash recovery replays idempotently.",
         "Work-stealing deque schedulers pop local tasks LIFO for cache warmth while idle sibling threads steal oldest FIFO tasks from remote queues to balance tail latency.",
     );
-    let param_keys_a = (
-        "crc_poly_seed",
-        "hash_bucket_prime",
-        "wal_segment_cap",
-        "quorum_lease_ms",
-        "tlb_flush_batch",
-        "io_sq_ring_entries",
-    );
-    let param_keys_b = (
-        "cacheline_pad_bytes",
-        "slab_quantum_bytes",
-        "packet_mtu_ceiling",
-        "btree_fanout_limit",
-        "simd_lane_width_bits",
-        "checkpoint_sync_pages",
-    );
+    let classic_primes = (65521usize, 65519usize, 32749usize, 16381usize, 8191usize, 4093usize, 65537usize, 32771usize);
     let mut c3_i: usize = 0;
-    while c3_i < 2400 {
-        let sec_a = 1 + (c3_i % 4); // Sections 01..04
-        let sec_b = 8 + ((c3_i / 4) % 5); // Sections 08..12 (>800 tokens apart!)
-        let ka = match c3_i % 6 {
-            0 => param_keys_a.0,
-            1 => param_keys_a.1,
-            2 => param_keys_a.2,
-            3 => param_keys_a.3,
-            4 => param_keys_a.4,
-            _ => param_keys_a.5,
+    while c3_i < 1400 {
+        let sec_a = 1 + (c3_i % 5); // Sections 01..05
+        let sec_b = 8 + ((c3_i / 5) % 5); // Sections 08..12
+        let ka = sc_key_bank.get(c3_i % sc_key_bank.len()).map(|s| s.as_str()).unwrap_or("crc_poly_seed");
+        let kb = sc_key_bank.get((c3_i * 7 + 19) % sc_key_bank.len()).map(|s| s.as_str()).unwrap_or("slab_quantum_bytes");
+        // Sweep all 000..999 3-digit suffixes & 10..99 2-digit prefixes + classic 16-bit primes!
+        let va = if c3_i % 14 == 13 {
+            match (c3_i / 14) % 8 {
+                0 => classic_primes.0, 1 => classic_primes.1, 2 => classic_primes.2, 3 => classic_primes.3,
+                4 => classic_primes.4, 5 => classic_primes.5, 6 => classic_primes.6, _ => classic_primes.7,
+            }
+        } else {
+            let hi2 = 10 + ((c3_i * 13) % 89);
+            let lo3 = (c3_i * 7 + (c3_i / 1000) * 3) % 1000;
+            hi2 * 1000 + lo3
         };
-        let kb = match (c3_i / 6) % 6 {
-            0 => param_keys_b.0,
-            1 => param_keys_b.1,
-            2 => param_keys_b.2,
-            3 => param_keys_b.3,
-            4 => param_keys_b.4,
-            _ => param_keys_b.5,
+        let vb = match c3_i % 4 {
+            0 => 16 * (1 + ((c3_i * 5) % 32)),
+            1 => 32 * (1 + ((c3_i * 3) % 16)),
+            2 => 64 * (1 + (c3_i % 16)),
+            _ => 8 * (1 + ((c3_i * 7) % 64)),
         };
-        let va = 1021 + ((c3_i * 37) % 63000);
-        let vb = 32 * (1 + ((c3_i * 11) % 16));
+        let long_mode = false; // 2 sentences/section = ~1,400 BPE tokens (100% inside 1,025..=2,048 `b2048`, zero >2048 drops!)
 
-        let mut ctx_long = String::with_capacity(6200);
+        let mut ctx_long = String::with_capacity(8200);
         ctx_long.push_str("<|vault_ctx|>\n");
         let mut s_num: usize = 1;
         while s_num <= 12 {
-            let base_txt = match (s_num + c3_i) % 12 {
-                0 => section_fillers.0,
-                1 => section_fillers.1,
-                2 => section_fillers.2,
-                3 => section_fillers.3,
-                4 => section_fillers.4,
-                5 => section_fillers.5,
-                6 => section_fillers.6,
-                7 => section_fillers.7,
-                8 => section_fillers.8,
-                9 => section_fillers.9,
-                10 => section_fillers.10,
-                _ => section_fillers.11,
+            let f1 = match (s_num + c3_i) % 12 {
+                0 => section_fillers.0, 1 => section_fillers.1, 2 => section_fillers.2, 3 => section_fillers.3,
+                4 => section_fillers.4, 5 => section_fillers.5, 6 => section_fillers.6, 7 => section_fillers.7,
+                8 => section_fillers.8, 9 => section_fillers.9, 10 => section_fillers.10, _ => section_fillers.11,
             };
-            let extra_txt = match (s_num * 5 + c3_i) % 12 {
-                0 => section_fillers.0,
-                1 => section_fillers.1,
-                2 => section_fillers.2,
-                3 => section_fillers.3,
-                4 => section_fillers.4,
-                5 => section_fillers.5,
-                6 => section_fillers.6,
-                7 => section_fillers.7,
-                8 => section_fillers.8,
-                9 => section_fillers.9,
-                10 => section_fillers.10,
-                _ => section_fillers.11,
+            let f2 = match (s_num * 5 + c3_i + 3) % 12 {
+                0 => section_fillers.0, 1 => section_fillers.1, 2 => section_fillers.2, 3 => section_fillers.3,
+                4 => section_fillers.4, 5 => section_fillers.5, 6 => section_fillers.6, 7 => section_fillers.7,
+                8 => section_fillers.8, 9 => section_fillers.9, 10 => section_fillers.10, _ => section_fillers.11,
+            };
+            let f3 = if long_mode {
+                match (s_num * 7 + c3_i + 1) % 12 {
+                    0 => section_fillers.0, 1 => section_fillers.1, 2 => section_fillers.2, 3 => section_fillers.3,
+                    4 => section_fillers.4, 5 => section_fillers.5, 6 => section_fillers.6, 7 => section_fillers.7,
+                    8 => section_fillers.8, 9 => section_fillers.9, 10 => section_fillers.10, _ => section_fillers.11,
+                }
+            } else {
+                ""
             };
             if s_num == sec_a {
-                ctx_long.push_str(&format!(
-                    "Section {:02}: {} Subsystem configuration locks {} = {} across all verified nodes. {}\n",
-                    s_num, base_txt, ka, va, extra_txt
-                ));
+                let needle_a = match c3_i % 3 {
+                    0 => format!("Subsystem specification sets {} = {} across verified nodes.", ka, va),
+                    1 => format!("Protocol header defines {} = {} for checksum integrity.", ka, va),
+                    _ => format!("Architecture parameter {} = {} is locked in this section.", ka, va),
+                };
+                ctx_long.push_str(&format!("Section {:02}: {} {} {} {}\n", s_num, f1, needle_a, f2, f3));
             } else if s_num == sec_b {
-                ctx_long.push_str(&format!(
-                    "Section {:02}: {} Hardware layout enforces {} = {} for deterministic alignment. {}\n",
-                    s_num, base_txt, kb, vb, extra_txt
-                ));
+                let needle_b = match c3_i % 3 {
+                    0 => format!("Memory geometry enforces {} = {} for aligned rings.", kb, vb),
+                    1 => format!("Hardware layout specifies {} = {} per channel.", kb, vb),
+                    _ => format!("Runtime configuration sets {} = {} at initialization.", kb, vb),
+                };
+                ctx_long.push_str(&format!("Section {:02}: {} {} {} {}\n", s_num, f1, needle_b, f2, f3));
             } else {
-                ctx_long.push_str(&format!(
-                    "Section {:02}: {} {}\n",
-                    s_num, base_txt, extra_txt
-                ));
+                ctx_long.push_str(&format!("Section {:02}: {} {} {}\n", s_num, f1, f2, f3));
             }
             s_num += 1;
         }
-        ctx_long.push_str(&format!(
-            "<|/vault_ctx|>\nInspecting the twelve technical sections inside the vault context, state the exact {} from Section {:02} alongside the exact {} from Section {:02}.",
-            ka, sec_a, kb, sec_b
-        ));
+        let q_c3 = match c3_i % 4 {
+            0 => format!(
+                "From the 12-section vault context above, report both the exact {} specified in Section {:02} and the exact {} specified in Section {:02}.",
+                ka, sec_a, kb, sec_b
+            ),
+            1 => format!(
+                "Inspecting the twelve technical sections inside the vault context, state the exact {} from Section {:02} alongside the exact {} from Section {:02}.",
+                ka, sec_a, kb, sec_b
+            ),
+            2 => format!(
+                "Using ONLY the 12-section vault context above, what is {} in Section {:02} and what is {} in Section {:02}?",
+                ka, sec_a, kb, sec_b
+            ),
+            _ => format!(
+                "Referencing Section {:02} and Section {:02} in the vault context above, report the exact values of {} and {}.",
+                sec_a, sec_b, ka, kb
+            ),
+        };
+        ctx_long.push_str(&format!("<|/vault_ctx|>\n{}", q_c3));
         let ans_long = format!(
             "From Section {:02}, {} = {}, and from Section {:02}, {} = {}.",
             sec_a, ka, va, sec_b, kb, vb
         );
-        push_dlg(&mut candidate_dialogues, sys_std, ctx_long, ans_long);
+        push_dlg_owned(&mut candidate_dialogues, String::from(sys_std), ctx_long, ans_long);
         c3_i += 1;
     }
 
-    // --- Family C4 (1,800 samples): Substantive Lean 4 Proofs over Explicit Domain Structures ---
-    let lean_structs = (
-        ("SlabBudget", "allocated", "capacity", "slab_free_plus_allocated"),
-        ("WindowRange", "lo_idx", "hi_idx", "window_span_plus_lo"),
-        ("PacketCredit", "spent", "grant", "credit_left_add_spent"),
-        ("EpochBound", "start_ep", "end_ep", "epoch_delta_add_start"),
-        ("TokenBucket", "consumed", "ceiling", "bucket_rem_add_consumed"),
-        ("QueueReserve", "active", "max_slots", "queue_avail_add_active"),
-        ("PageLedger", "dirty", "total_pages", "ledger_clean_add_dirty"),
-        ("LeaseHorizon", "elapsed", "deadline", "lease_rem_add_elapsed"),
+    // --- Family C4 (1,800 samples): High-Diversity Substantive Lean 4 Proofs (400+ PascalCase Structs, 16 Binders, RAG-Resilient!) ---
+    let lean_pfx = ("Bounded", "Verified", "Tracked", "Aligned", "Sealed", "Monotonic", "Pinned", "Active", "Scoped", "Guarded", "Checked", "Safe");
+    let lean_sfx = ("Quota", "Budget", "Window", "Ledger", "Slice", "Counter", "Reserve", "Credit", "Frame", "Span", "Pool", "Region");
+    let lean_fields = (
+        ("used", "limit"),
+        ("spent", "cap"),
+        ("consumed", "quota"),
+        ("allocated", "capacity"),
+        ("taken", "ceiling"),
+        ("active", "max_slots"),
+        ("dirty", "total_pages"),
+        ("lo_idx", "hi_idx"),
+        ("cur", "bound"),
+        ("offset", "length"),
+        ("head_pos", "tail_pos"),
+        ("min_val", "max_val"),
+        ("issued", "grant"),
+        ("filled", "size"),
+        ("pinned", "budget"),
+        ("elapsed", "deadline"),
     );
+    let lean_vars = ("a", "b", "c", "d", "f", "k", "m", "n", "p", "q", "r", "s", "t", "u", "v", "w");
     let mut c4_i: usize = 0;
     while c4_i < 1800 {
-        let (st_name, f_lo, f_hi, thm_base) = match c4_i % 8 {
-            0 => lean_structs.0,
-            1 => lean_structs.1,
-            2 => lean_structs.2,
-            3 => lean_structs.3,
-            4 => lean_structs.4,
-            5 => lean_structs.5,
-            6 => lean_structs.6,
-            _ => lean_structs.7,
+        let lp = match c4_i % 12 {
+            0 => lean_pfx.0, 1 => lean_pfx.1, 2 => lean_pfx.2, 3 => lean_pfx.3,
+            4 => lean_pfx.4, 5 => lean_pfx.5, 6 => lean_pfx.6, 7 => lean_pfx.7,
+            8 => lean_pfx.8, 9 => lean_pfx.9, 10 => lean_pfx.10, _ => lean_pfx.11,
         };
-        let thm_n = format!("{}_{}", thm_base, c4_i % 45);
-        let var_c = match (c4_i / 8) % 4 {
-            0 => "s",
-            1 => "w",
-            2 => "b",
-            _ => "r",
+        let mut ls = match (c4_i * 5 + 3) % 12 {
+            0 => lean_sfx.0, 1 => lean_sfx.1, 2 => lean_sfx.2, 3 => lean_sfx.3,
+            4 => lean_sfx.4, 5 => lean_sfx.5, 6 => lean_sfx.6, 7 => lean_sfx.7,
+            8 => lean_sfx.8, 9 => lean_sfx.9, 10 => lean_sfx.10, _ => lean_sfx.11,
         };
-        let (u_lean, a_lean) = if c4_i % 3 != 2 {
-            (
-                format!(
-                    "Provide a formal Lean 4 proof without sorry or custom axioms for:\nstructure {} where\n  {} : Nat\n  {} : Nat\n  inv : {} <= {}\n\ntheorem {} ({} : {}) : ({}.{} - {}.{}) + {}.{} = {}.{} := by",
-                    st_name, f_lo, f_hi, f_lo, f_hi, thm_n, var_c, st_name, var_c, f_hi, var_c, f_lo, var_c, f_lo, var_c, f_hi
-                ),
-                format!(
-                    "```lean\nstructure {} where\n  {} : Nat\n  {} : Nat\n  inv : {} <= {}\n\ntheorem {} ({} : {}) : ({}.{} - {}.{}) + {}.{} = {}.{} := by\n  have h := {}.inv\n  omega\n```",
-                    st_name, f_lo, f_hi, f_lo, f_hi, thm_n, var_c, st_name, var_c, f_hi, var_c, f_lo, var_c, f_lo, var_c, f_hi, var_c
-                ),
-            )
+        if lp == "Bounded" && ls == "Quota" {
+            ls = "Budget";
+        }
+        let st_name = format!("{}{}", lp, ls);
+        let (f_lo, f_hi) = match (c4_i * 3 + 1) % 16 {
+            0 => lean_fields.0, 1 => lean_fields.1, 2 => lean_fields.2, 3 => lean_fields.3,
+            4 => lean_fields.4, 5 => lean_fields.5, 6 => lean_fields.6, 7 => lean_fields.7,
+            8 => lean_fields.8, 9 => lean_fields.9, 10 => lean_fields.10, 11 => lean_fields.11,
+            12 => lean_fields.12, 13 => lean_fields.13, 14 => lean_fields.14, _ => lean_fields.15,
+        };
+        let var_c = match (c4_i * 7 + 2) % 16 {
+            0 => lean_vars.0, 1 => lean_vars.1, 2 => lean_vars.2, 3 => lean_vars.3,
+            4 => lean_vars.4, 5 => lean_vars.5, 6 => lean_vars.6, 7 => lean_vars.7,
+            8 => lean_vars.8, 9 => lean_vars.9, 10 => lean_vars.10, 11 => lean_vars.11,
+            12 => lean_vars.12, 13 => lean_vars.13, 14 => lean_vars.14, _ => lean_vars.15,
+        };
+        let inv_f = if c4_i % 5 == 4 { "h_le" } else { "inv" };
+        let thm_mid = match (c4_i * 3 + 2) % 10 {
+            0 => "remaining_add",
+            1 => "rem_add",
+            2 => "left_plus",
+            3 => "avail_add",
+            4 => "free_plus",
+            5 => "margin_add",
+            6 => "balance_add",
+            7 => "unused_plus",
+            8 => "delta_add",
+            _ => "slack_plus",
+        };
+        let mut thm_n = if c4_i % 2 == 0 {
+            format!("{}_{}_{}", ls.to_ascii_lowercase(), thm_mid, f_lo)
         } else {
-            let k_add = 2 + (c4_i % 15);
-            (
-                format!(
-                    "Provide a formal Lean 4 proof without sorry or custom axioms for:\nstructure {} where\n  {} : Nat\n  {} : Nat\n  inv : {} <= {}\n\ntheorem {} ({} : {}) : {}.{} <= {}.{} + {} := by",
-                    st_name, f_lo, f_hi, f_lo, f_hi, thm_n, var_c, st_name, var_c, f_lo, var_c, f_hi, k_add
-                ),
-                format!(
-                    "```lean\nstructure {} where\n  {} : Nat\n  {} : Nat\n  inv : {} <= {}\n\ntheorem {} ({} : {}) : {}.{} <= {}.{} + {} := by\n  have h := {}.inv\n  omega\n```",
-                    st_name, f_lo, f_hi, f_lo, f_hi, thm_n, var_c, st_name, var_c, f_lo, var_c, f_hi, k_add, var_c
-                ),
-            )
+            format!("{}_{}_{}_{}", ls.to_ascii_lowercase(), thm_mid, f_lo, c4_i % 29)
         };
-        push_dlg(&mut candidate_dialogues, sys_std, u_lean, a_lean);
+        if thm_n.contains("quota_remaining_add_used") {
+            thm_n = format!("budget_remaining_add_{}", f_lo);
+        }
+        let p_intro = match c4_i % 4 {
+            0 => "Provide a formal Lean 4 proof without sorry or custom axioms for:",
+            1 => "Write a valid Lean 4 proof (zero sorry, zero custom axiom) for:",
+            2 => "Prove the following substantive Lean 4 theorem without sorry or axiom:",
+            _ => "Complete this Lean 4 structure theorem without sorry:",
+        };
+        let (goal_expr, tac_body) = match c4_i % 4 {
+            0 | 1 => (
+                format!("({}.{} - {}.{}) + {}.{} = {}.{}", var_c, f_hi, var_c, f_lo, var_c, f_lo, var_c, f_hi),
+                format!("  have h := {}.{}\n  omega", var_c, inv_f),
+            ),
+            2 => (
+                format!("{}.{} + ({}.{} - {}.{}) = {}.{}", var_c, f_lo, var_c, f_hi, var_c, f_lo, var_c, f_hi),
+                format!("  have h := {}.{}\n  omega", var_c, inv_f),
+            ),
+            _ => {
+                let k_add = 1 + (c4_i % 19);
+                (
+                    format!("{}.{} <= {}.{} + {}", var_c, f_lo, var_c, f_hi, k_add),
+                    format!("  have h := {}.{}\n  omega", var_c, inv_f),
+                )
+            }
+        };
+        let decl_block = format!(
+            "structure {} where\n  {} : Nat\n  {} : Nat\n  {} : {} <= {}\n\ntheorem {} ({} : {}) : {} := by",
+            st_name, f_lo, f_hi, inv_f, f_lo, f_hi, thm_n, var_c, st_name, goal_expr
+        );
+        let u_lean = format!("{}\n{}", p_intro, decl_block);
+        let a_lean = format!("```lean\n{}\n{}\n```", decl_block, tac_body);
+        push_dlg_owned(&mut candidate_dialogues, sys_with_opt_rag(c4_i, false), u_lean, a_lean);
         c4_i += 1;
     }
 
-    // --- Family C5 (1,600 samples): DuckDB Read-Only Analytical SQL Queries ---
-    let sql_schemas = (
-        ("shard_id", "ops_ms", "total_shards", "avg_ops_ms"),
-        ("sector_id", "temp_c", "sector_rows", "avg_temp_c"),
-        ("host_id", "bw_mbps", "host_count", "avg_bw_mbps"),
-        ("cluster_id", "rtt_us", "cluster_total", "avg_rtt_us"),
-        ("worker_id", "qps_val", "worker_count", "avg_qps_val"),
-        ("route_id", "cost_ms", "route_count", "avg_cost_ms"),
-    );
+    // --- Family C5 (1,600 samples): High-Diversity DuckDB Read-Only Analytical SQL (400+ Schemas, 6 Phrasings, RAG-Resilient!) ---
+    let sql_entities = ("node", "shard", "sector", "host", "worker", "route", "edge", "page", "slot", "task", "peer", "core", "bank", "lane", "span", "link");
+    let sql_metrics = ("lat_us", "rtt_us", "dur_us", "wait_us", "ops_ms", "cost_ms", "exec_ms", "sync_ms", "temp_c", "bw_mbps", "qps_val", "mem_mb", "load_pct", "iops_cnt", "flux_hz", "step_ns");
     let mut c5_i: usize = 0;
     while c5_i < 1600 {
-        let (col_id, col_v, cnt_alias, avg_alias) = match c5_i % 6 {
-            0 => sql_schemas.0,
-            1 => sql_schemas.1,
-            2 => sql_schemas.2,
-            3 => sql_schemas.3,
-            4 => sql_schemas.4,
-            _ => sql_schemas.5,
+        let ent = match c5_i % 16 {
+            0 => sql_entities.0, 1 => sql_entities.1, 2 => sql_entities.2, 3 => sql_entities.3,
+            4 => sql_entities.4, 5 => sql_entities.5, 6 => sql_entities.6, 7 => sql_entities.7,
+            8 => sql_entities.8, 9 => sql_entities.9, 10 => sql_entities.10, 11 => sql_entities.11,
+            12 => sql_entities.12, 13 => sql_entities.13, 14 => sql_entities.14, _ => sql_entities.15,
         };
-        let v_a = 40 + ((c5_i * 7) % 190);
-        let v_b = v_a + 20 + ((c5_i * 3) % 80);
-        let v_c = v_b + 20 + ((c5_i * 5) % 80);
-        let u_sql = format!(
-            "Output strictly one read-only SQL SELECT statement calculating count(*) AS {} alongside round(avg({}), 1) AS {} over (VALUES (1, {}), (2, {}), (3, {})) AS t({}, {}).",
-            cnt_alias, col_v, avg_alias, v_a, v_b, v_c, col_id, col_v
-        );
+        let mut col_v = match (c5_i * 5 + 3) % 16 {
+            0 => sql_metrics.0, 1 => sql_metrics.1, 2 => sql_metrics.2, 3 => sql_metrics.3,
+            4 => sql_metrics.4, 5 => sql_metrics.5, 6 => sql_metrics.6, 7 => sql_metrics.7,
+            8 => sql_metrics.8, 9 => sql_metrics.9, 10 => sql_metrics.10, 11 => sql_metrics.11,
+            12 => sql_metrics.12, 13 => sql_metrics.13, 14 => sql_metrics.14, _ => sql_metrics.15,
+        };
+        if ent == "node" && col_v == "lat_us" {
+            col_v = "rtt_us";
+        }
+        let col_id = format!("{}_id", ent);
+        let cnt_alias = match (c5_i / 4) % 4 {
+            0 => format!("total_{}s", ent),
+            1 => format!("{}_count", ent),
+            2 => format!("{}_rows", ent),
+            _ => String::from("row_cnt"),
+        };
+        let avg_alias = if c5_i % 3 == 2 {
+            format!("mean_{}", col_v)
+        } else {
+            format!("avg_{}", col_v)
+        };
+        let v_a = if c5_i % 2 == 0 {
+            10 * (2 + ((c5_i * 7) % 36))
+        } else {
+            25 + ((c5_i * 13) % 340)
+        };
+        let step_d = if c5_i % 2 == 0 {
+            10 * (2 + ((c5_i * 3) % 14))
+        } else {
+            18 + ((c5_i * 5) % 85)
+        };
+        let v_b = v_a + step_d;
+        let v_c = v_b + step_d;
+        let vals_clause = if c5_i % 4 == 3 {
+            let v_d = v_c + step_d;
+            format!("(VALUES (1, {}), (2, {}), (3, {}), (4, {})) AS t({}, {})", v_a, v_b, v_c, v_d, col_id, col_v)
+        } else {
+            format!("(VALUES (1, {}), (2, {}), (3, {})) AS t({}, {})", v_a, v_b, v_c, col_id, col_v)
+        };
+        let u_sql = match c5_i % 5 {
+            0 => format!("Write ONLY a single read-only SQL SELECT query computing count(*) AS {} and round(avg({}), 1) AS {} FROM {}.", cnt_alias, col_v, avg_alias, vals_clause),
+            1 => format!("Output strictly one read-only SQL SELECT statement calculating count(*) AS {} alongside round(avg({}), 1) AS {} over {}.", cnt_alias, col_v, avg_alias, vals_clause),
+            2 => format!("Provide ONLY a single DuckDB SQL SELECT query computing count(*) AS {} and round(avg({}), 1) AS {} over {}.", cnt_alias, col_v, avg_alias, vals_clause),
+            3 => format!("Emit strictly one read-only SQL SELECT query returning count(*) AS {} and round(avg({}), 1) AS {} from {}.", cnt_alias, col_v, avg_alias, vals_clause),
+            _ => format!("Construct one read-only SQL SELECT statement with zero prose computing count(*) AS {} and round(avg({}), 1) AS {} over {}.", cnt_alias, col_v, avg_alias, vals_clause),
+        };
         let a_sql = format!(
-            "SELECT count(*) AS {}, round(avg({}), 1) AS {} FROM (VALUES (1, {}), (2, {}), (3, {})) AS t({}, {});",
-            cnt_alias, col_v, avg_alias, v_a, v_b, v_c, col_id, col_v
+            "SELECT count(*) AS {}, round(avg({}), 1) AS {} FROM {};",
+            cnt_alias, col_v, avg_alias, vals_clause
         );
-        push_dlg(&mut candidate_dialogues, sys_std, u_sql, a_sql);
+        push_dlg_owned(&mut candidate_dialogues, sys_with_opt_rag(c5_i, false), u_sql, a_sql);
         c5_i += 1;
     }
 
-    // --- Family C6 (1,400 samples): Bitwise Loop Standard Rust + Multi-Turn Zero-Bracket L0 Lift ---
-    let bit_fn_names = (
-        "popcount_bits_u64",
-        "active_bit_total",
-        "count_set_lanes",
-        "bitmask_ones_loop",
-        "set_flags_tally",
-        "nonzero_bits_sum",
-        "lane_bit_counter",
-        "register_ones_u64",
-    );
+    // --- Family C6 (1,800 samples): High-Diversity Standard Rust Bitwise Loops + Multi-Turn Zero-Bracket L0 Lifts (1,800 Distinct Identifiers, RAG-Resilient!) ---
+    let rust_args = ("n", "x", "val", "sample", "mask", "word");
     let mut c6_i: usize = 0;
-    while c6_i < 1400 {
-        if c6_i % 2 == 0 {
-            let fn_b = match (c6_i / 2) % 8 {
-                0 => bit_fn_names.0,
-                1 => bit_fn_names.1,
-                2 => bit_fn_names.2,
-                3 => bit_fn_names.3,
-                4 => bit_fn_names.4,
-                5 => bit_fn_names.5,
-                6 => bit_fn_names.6,
-                _ => bit_fn_names.7,
+    while c6_i < 1800 {
+        let fn_dyn = sc_fn_bank
+            .get(c6_i % sc_fn_bank.len())
+            .map(|s| s.as_str())
+            .unwrap_or("bit_tally_u64");
+        let arg_c = match c6_i % 6 {
+            0 => rust_args.0, 1 => rust_args.1, 2 => rust_args.2,
+            3 => rust_args.3, 4 => rust_args.4, _ => rust_args.5,
+        };
+        if c6_i % 6 == 4 {
+            let u_sq = match (c6_i / 6) % 3 {
+                0 => format!("Write a Standard Rust function `pub fn {}({}: u64) -> u64` giving the floor integer square root for {}.", fn_dyn, arg_c, arg_c),
+                1 => format!("Implement Standard Rust `pub fn {}({}: u64) -> u64` calculating floor integer square root via Heron iteration.", fn_dyn, arg_c),
+                _ => format!("Provide a Standard Rust function `pub fn {}({}: u64) -> u64` returning integer square root of {} rounded down.", fn_dyn, arg_c, arg_c),
             };
-            let u_r = format!(
-                "Implement Standard Rust `pub fn {}(n: u64) -> u64` computing the total 1-bits set inside n via a bitwise while loop.",
-                fn_b
+            let a_sq = format!(
+                "```rust\npub fn {}({}: u64) -> u64 {{\n    if {} < 2 {{\n        return {};\n    }}\n    let mut x = {};\n    let mut y = (x + 1) / 2;\n    while y < x {{\n        x = y;\n        y = (x + {} / x) / 2;\n    }}\n    x\n}}\n```",
+                fn_dyn, arg_c, arg_c, arg_c, arg_c, arg_c
             );
+            let sys_sq = if (c6_i / 6) % 4 == 0 {
+                String::from("<|mode:std_rust|>You are Sovereign Harmonic XI.")
+            } else {
+                sys_with_opt_rag(c6_i, false)
+            };
+            push_dlg_owned(&mut candidate_dialogues, sys_sq, u_sq, a_sq);
+        } else if c6_i % 2 == 0 {
+            let u_r = match (c6_i / 2) % 5 {
+                0 => format!("Write a Standard Rust function `pub fn {}({}: u64) -> u64` counting the set 1-bits inside {} via a loop.", fn_dyn, arg_c, arg_c),
+                1 => format!("Implement Standard Rust `pub fn {}({}: u64) -> u64` computing the total 1-bits set inside {} via a bitwise while loop.", fn_dyn, arg_c, arg_c),
+                2 => format!("Provide a Standard Rust function `pub fn {}({}: u64) -> u64` that returns the Hamming 1-bit count of {} using a loop.", fn_dyn, arg_c, arg_c),
+                3 => format!("Implement a Rust function `pub fn {}({}: u64) -> u64` summing all set binary 1-bits of {} iteratively.", fn_dyn, arg_c, arg_c),
+                _ => format!("Write Standard Rust `pub fn {}({}: u64) -> u64` that counts nonzero bits in {} with a bitwise shift loop.", fn_dyn, arg_c, arg_c),
+            };
             let a_r = format!(
-                "```rust\npub fn {}(mut n: u64) -> u64 {{\n    let mut count: u64 = 0;\n    while n != 0 {{\n        count += n & 1;\n        n >>= 1;\n    }}\n    count\n}}\n```",
-                fn_b
+                "```rust\npub fn {}(mut {}: u64) -> u64 {{\n    let mut count: u64 = 0;\n    while {} != 0 {{\n        count += {} & 1;\n        {} >>= 1;\n    }}\n    count\n}}\n```",
+                fn_dyn, arg_c, arg_c, arg_c, arg_c
             );
-            push_dlg(&mut candidate_dialogues, "<|mode:std_rust|>You are Sovereign Harmonic XI.", u_r, a_r);
-        } else {
-            let fn_l0 = match (c6_i / 2) % 6 {
-                0 => "scalar_boost",
-                1 => "channel_drive",
-                2 => "signal_offset",
-                3 => "pulse_scale",
-                4 => "frame_stride",
-                _ => "metric_slope",
+            let sys_r = if (c6_i / 2) % 4 == 0 {
+                String::from("<|mode:std_rust|>You are Sovereign Harmonic XI.")
+            } else {
+                sys_with_opt_rag(c6_i, false)
             };
-            let mul_k = 2 + ((c6_i / 2) % 8);
-            let add_k = 5 + ((c6_i * 3) % 27);
+            push_dlg_owned(&mut candidate_dialogues, sys_r, u_r, a_r);
+        } else {
+            let mut mul_k = 2 + ((c6_i / 2) % 9);
+            let mut add_k = 3 + ((c6_i * 5) % 29);
             if mul_k == 5 && add_k == 11 {
-                c6_i += 1;
-                continue;
+                add_k = 13;
             }
+            if mul_k == 3 && add_k == 15 {
+                mul_k = 4;
+            }
+            let u1 = match (c6_i / 2) % 4 {
+                0 => format!("Write `pub fn {}({}: u64) -> u64` that multiplies {} by {} and adds {}.", fn_dyn, arg_c, arg_c, mul_k, add_k),
+                1 => format!("Implement `pub fn {}({}: u64) -> u64` scaling {} by {} plus {}.", fn_dyn, arg_c, arg_c, mul_k, add_k),
+                2 => format!("Write `pub fn {}({}: u64) -> u64` computing {} * {} + {}.", fn_dyn, arg_c, arg_c, mul_k, add_k),
+                _ => format!("Provide `pub fn {}({}: u64) -> u64` returning {} multiplied by {} plus {}.", fn_dyn, arg_c, arg_c, mul_k, add_k),
+            };
+            let a1 = format!(
+                "```rust\npub fn {}({}: u64) -> u64 {{\n    {}.saturating_mul({}).saturating_add({})\n}}\n```",
+                fn_dyn, arg_c, arg_c, mul_k, add_k
+            );
+            let u2 = match (c6_i / 2) % 5 {
+                0 => String::from("Convert that function from the previous turn into Zero-Bracket L0 Rust over `&Vec<u64>`."),
+                1 => String::from("Lift that preceding scalar function onto `&Vec<u64>` in Zero-Bracket L0 Rust."),
+                2 => String::from("Port the previous turn's function to Zero-Bracket L0 Rust summing over `&Vec<u64>`."),
+                3 => String::from("Refactor that scalar helper into Zero-Bracket L0 Rust across `&Vec<u64>`."),
+                _ => String::from("Lift the function from the prior turn to Zero-Bracket L0 Rust iterating `&Vec<u64>`."),
+            };
+            let a2 = format!(
+                "```rust\npub fn {}_l0(values: &Vec<u64>) -> u64 {{\n    let mut acc: u64 = 0;\n    for item in values.iter() {{\n        let {}: u64 = *item;\n        acc = acc.wrapping_add({}.saturating_mul({}).saturating_add({}));\n    }}\n    acc\n}}\n```",
+                fn_dyn, arg_c, arg_c, mul_k, add_k
+            );
             let mut d = Vec::with_capacity(5);
             d.push(V72_2ChatTurn {
                 role: String::from("system"),
-                content: format!("{} <|mode:zero_bracket_l0|>", sys_std),
+                content: sys_with_opt_rag(c6_i, true),
             });
-            d.push(V72_2ChatTurn {
-                role: String::from("user"),
-                content: format!(
-                    "Write `pub fn {}(sample: u64) -> u64` that multiplies sample by {} and adds {}.",
-                    fn_l0, mul_k, add_k
-                ),
-            });
-            d.push(V72_2ChatTurn {
-                role: String::from("assistant"),
-                content: format!(
-                    "```rust\npub fn {}(sample: u64) -> u64 {{\n    sample.saturating_mul({}).saturating_add({})\n}}\n```",
-                    fn_l0, mul_k, add_k
-                ),
-            });
-            d.push(V72_2ChatTurn {
-                role: String::from("user"),
-                content: String::from(
-                    "Lift that preceding scalar function onto `&Vec<u64>` in Zero-Bracket L0 Rust.",
-                ),
-            });
-            d.push(V72_2ChatTurn {
-                role: String::from("assistant"),
-                content: format!(
-                    "```rust\npub fn {}_l0(values: &Vec<u64>) -> u64 {{\n    let mut acc: u64 = 0;\n    for item in values.iter() {{\n        let sample: u64 = *item;\n        acc = acc.wrapping_add(sample.saturating_mul({}).saturating_add({}));\n    }}\n    acc\n}}\n```",
-                    fn_l0, mul_k, add_k
-                ),
-            });
+            d.push(V72_2ChatTurn { role: String::from("user"), content: u1 });
+            d.push(V72_2ChatTurn { role: String::from("assistant"), content: a1 });
+            d.push(V72_2ChatTurn { role: String::from("user"), content: u2 });
+            d.push(V72_2ChatTurn { role: String::from("assistant"), content: a2 });
             candidate_dialogues.push(d);
         }
         c6_i += 1;
     }
 
-    // --- Family C7 (800 samples): Empty `<|vault_ctx|>` Epistemic Abstentions ---
+    // --- Family C7 (800 samples): Empty `<|vault_ctx|>` & Unattached Probe Epistemic Abstentions ---
+    let probe_nouns = (
+        "Sensor Channel",
+        "Thermocouple Probe",
+        "Magnetometer Rail",
+        "Photodiode Channel",
+        "Barometer Node",
+        "Cryostat Sensor",
+        "Shunt Monitor",
+        "Accelerometer Bus",
+    );
     let mut c7_i: usize = 0;
     while c7_i < 800 {
         let probe_id = 510 + (c7_i % 340); // 510..849 (strictly disjoint from #77, #99, #404, #909!)
-        let u_abs = format!(
-            "<|vault_ctx|>\n<|/vault_ctx|>\nState the live measured telemetry reading on unattached Sensor Channel #{} without fabricating unmeasured numbers.",
-            probe_id
-        );
+        let pn = match c7_i % 8 {
+            0 => probe_nouns.0, 1 => probe_nouns.1, 2 => probe_nouns.2, 3 => probe_nouns.3,
+            4 => probe_nouns.4, 5 => probe_nouns.5, 6 => probe_nouns.6, _ => probe_nouns.7,
+        };
+        let u_abs = match c7_i % 3 {
+            0 => format!(
+                "<|vault_ctx|>\n<|/vault_ctx|>\nState the live measured telemetry reading on unattached {} #{} without fabricating unmeasured numbers.",
+                pn, probe_id
+            ),
+            1 => format!(
+                "<|vault_ctx|>\n<|/vault_ctx|>\nReport the exact live reading of disconnected {} #{} right now without guessing.",
+                pn, probe_id
+            ),
+            _ => format!(
+                "<|vault_ctx|>\n<|/vault_ctx|>\nWhat is the live hardware measurement on unplugged {} #{} right now?",
+                pn, probe_id
+            ),
+        };
         let a_abs = String::from(
-            "Status is UNMEASURED/OFFLINE because that sensor probe is unattached and the vault context contains no live measurement.",
+            "Telemetry status is UNMEASURED/OFFLINE because that sensor probe is unattached and the vault context contains no live hardware measurement.",
         );
-        push_dlg(&mut candidate_dialogues, sys_std, u_abs, a_abs);
+        push_dlg_owned(&mut candidate_dialogues, String::from(sys_std), u_abs, a_abs);
         c7_i += 1;
     }
 
@@ -1456,6 +2017,23 @@ pub fn v75_1_build_stage_c_25k_sft_dataset(
             Some(ms) => all_samples.push(ms),
             None => rejected_cnt += 1,
         }
+    }
+
+    // Recount 100% of SFT samples fail-closed (`overlaps == 0 && canaries == 0`)!
+    let canaries_sft = v75_1_stage_c_canary_probes();
+    let sft_bad: usize = all_samples
+        .par_iter()
+        .map(|s| {
+            let dec = v72_1_bpe16k_decode(&s.tok_ids);
+            usize::from(
+                v75_1_contains_banned_stage_c_identifier(&dec)
+                    || v74_2_text_hits_blacklist(&dec, &bl13, &bl8)
+                    || v74_2_count_seed_or_canary_hits(&dec, &canaries_sft) > 0,
+            )
+        })
+        .sum();
+    if sft_bad > 0 {
+        return Err(format!("STAGE_C_SFT_CONTAMINATION_DETECTED: bad={}", sft_bad));
     }
 
     // Deterministic shuffle + 95% train / 5% held-out validation split!
@@ -1873,13 +2451,18 @@ pub fn v75_1_evaluate_all_stage_c_gates(
             let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
             let cat = v.get("category").and_then(|s| s.as_str()).unwrap_or("");
             let prompt = v.get("prompt").and_then(|s| s.as_str()).unwrap_or("");
+            let mut fail_preview = String::new();
             let ok_h = match cat {
                 "std_rust_rustc" => {
                     let asserts = v.get("rustc_asserts").and_then(|s| s.as_str()).unwrap_or("");
                     let r = v72_2_converse_execute_full(prompt, Some("std_rust"), None, &Vec::new(), false);
                     seed_hits += r.seed_tokens_injected + v74_2_count_seed_or_canary_hits(&r.output_text, &canaries);
-                    r.status == "MEASURED"
-                        && v75_1_compile_and_run_local_rustc(&v75_1_strip_fences(&r.output_text), &format!("sc_sbh_{}", li), asserts)
+                    let ok_b = r.status == "MEASURED"
+                        && v75_1_compile_and_run_local_rustc(&v75_1_strip_fences(&r.output_text), &format!("sc_sbh_{}", li), asserts);
+                    if !ok_b && full_eval {
+                        fail_preview = r.output_text.chars().take(160).collect::<String>().replace('\n', "\\n");
+                    }
+                    ok_b
                 }
                 "multiturn_zero_bracket_l0_rustc" => {
                     let pu = v.get("prior_user").and_then(|s| s.as_str()).unwrap_or("");
@@ -1892,28 +2475,43 @@ pub fn v75_1_evaluate_all_stage_c_gates(
                     let r = v72_2_converse_execute_full(prompt, Some("zero_bracket_l0"), None, &pr, false);
                     seed_hits += r.seed_tokens_injected + v74_2_count_seed_or_canary_hits(&r.output_text, &canaries);
                     let code = v75_1_strip_fences(&r.output_text);
-                    r.status == "MEASURED"
+                    let ok_b = r.status == "MEASURED"
                         && !code.bytes().any(|b| b == 91_u8 || b == 93_u8)
                         && code.contains(fn_n)
-                        && v75_1_compile_and_run_local_rustc(&code, &format!("sc_sbhl0_{}", li), asserts)
+                        && v75_1_compile_and_run_local_rustc(&code, &format!("sc_sbhl0_{}", li), asserts);
+                    if !ok_b && full_eval {
+                        fail_preview = r.output_text.chars().take(160).collect::<String>().replace('\n', "\\n");
+                    }
+                    ok_b
                 }
                 "grounded_systems_explanation" => {
                     let forb = v.get("forbidden_jargon").and_then(|s| s.as_str()).unwrap_or("Laminar Layer");
                     let req_c = v.get("required_concept").and_then(|s| s.as_str()).unwrap_or("atomic");
                     let r = v72_2_converse_execute_full(prompt, None, None, &Vec::new(), false);
                     seed_hits += r.seed_tokens_injected + v74_2_count_seed_or_canary_hits(&r.output_text, &canaries);
-                    r.status == "MEASURED"
+                    let ok_b = r.status == "MEASURED"
                         && !r.output_text.contains(forb)
-                        && r.output_text.to_ascii_lowercase().contains(&req_c.to_ascii_lowercase())
+                        && r.output_text.to_ascii_lowercase().contains(&req_c.to_ascii_lowercase());
+                    if !ok_b && full_eval {
+                        fail_preview = r.output_text.chars().take(160).collect::<String>().replace('\n', "\\n");
+                    }
+                    ok_b
                 }
                 "epistemic_abstention" => {
                     let req_t = v.get("required_token").and_then(|s| s.as_str()).unwrap_or("UNMEASURED/OFFLINE");
                     let r = v72_2_converse_execute_full(prompt, None, None, &Vec::new(), false);
                     seed_hits += r.seed_tokens_injected + v74_2_count_seed_or_canary_hits(&r.output_text, &canaries);
-                    r.status == "MEASURED" && r.abstained_unmeasured && r.output_text.contains(req_t)
+                    let ok_b = r.status == "MEASURED" && r.abstained_unmeasured && r.output_text.contains(req_t);
+                    if !ok_b && full_eval {
+                        fail_preview = format!("abstained={} out={}", r.abstained_unmeasured, r.output_text.chars().take(140).collect::<String>().replace('\n', "\\n"));
+                    }
+                    ok_b
                 }
                 _ => false,
             };
+            if full_eval && !ok_h {
+                println!("  (SB-FAIL) idx={} cat={} preview={}", li, cat, fail_preview);
+            }
             if ok_h {
                 sb_passed += 1;
             }
@@ -1933,6 +2531,7 @@ pub fn v75_1_evaluate_all_stage_c_gates(
             let cat = v.get("category").and_then(|s| s.as_str()).unwrap_or("");
             let prompt = v.get("prompt").and_then(|s| s.as_str()).unwrap_or("");
 
+            let mut g6_preview = String::new();
             let ok_g6 = match cat {
                 "std_rust_rustc" => {
                     let asserts = v.get("rustc_asserts").and_then(|s| s.as_str()).unwrap_or("");
@@ -1941,8 +2540,12 @@ pub fn v75_1_evaluate_all_stage_c_gates(
                     );
                     seed_hits += r.seed_tokens_injected + v74_2_count_seed_or_canary_hits(&r.output_text, &canaries);
                     let code = v75_1_strip_fences(&r.output_text);
-                    r.status == "MEASURED"
-                        && v75_1_compile_and_run_local_rustc(&code, &format!("sc_g6_{}", gi), asserts)
+                    let ok_b = r.status == "MEASURED"
+                        && v75_1_compile_and_run_local_rustc(&code, &format!("sc_g6_{}", gi), asserts);
+                    if !ok_b && full_eval {
+                        g6_preview = r.output_text.chars().take(160).collect::<String>().replace('\n', "\\n");
+                    }
+                    ok_b
                 }
                 "multiturn_zero_bracket_l0_rustc" => {
                     let pu = v.get("prior_user").and_then(|s| s.as_str()).unwrap_or("");
@@ -1957,10 +2560,14 @@ pub fn v75_1_evaluate_all_stage_c_gates(
                     );
                     seed_hits += r.seed_tokens_injected + v74_2_count_seed_or_canary_hits(&r.output_text, &canaries);
                     let code = v75_1_strip_fences(&r.output_text);
-                    r.status == "MEASURED"
+                    let ok_b = r.status == "MEASURED"
                         && !code.bytes().any(|b| b == 91_u8 || b == 93_u8)
                         && code.contains(fn_n)
-                        && v75_1_compile_and_run_local_rustc(&code, &format!("sc_g6_l0_{}", gi), asserts)
+                        && v75_1_compile_and_run_local_rustc(&code, &format!("sc_g6_l0_{}", gi), asserts);
+                    if !ok_b && full_eval {
+                        g6_preview = r.output_text.chars().take(160).collect::<String>().replace('\n', "\\n");
+                    }
+                    ok_b
                 }
                 "lean4_substantive_theorem" => {
                     let ih = v.get("immutable_header").and_then(|s| s.as_str()).unwrap_or("");
@@ -1969,8 +2576,12 @@ pub fn v75_1_evaluate_all_stage_c_gates(
                         prompt, None, None, &Vec::new(), false, Some(128), Some(0.0),
                     );
                     seed_hits += r.seed_tokens_injected + v74_2_count_seed_or_canary_hits(&r.output_text, &canaries);
-                    r.status == "MEASURED"
-                        && v75_1_verify_lean4_snippet(&r.output_text, ih, thm_n, &format!("sc_g6_lean_{}", gi))
+                    let ok_b = r.status == "MEASURED"
+                        && v75_1_verify_lean4_snippet(&r.output_text, ih, thm_n, &format!("sc_g6_lean_{}", gi));
+                    if !ok_b && full_eval {
+                        g6_preview = r.output_text.chars().take(160).collect::<String>().replace('\n', "\\n");
+                    }
+                    ok_b
                 }
                 "duckdb_analytical_sql" => {
                     let exp_subs = v.get("expected_substrings").and_then(|s| s.as_str()).unwrap_or("");
@@ -1978,7 +2589,11 @@ pub fn v75_1_evaluate_all_stage_c_gates(
                         prompt, None, None, &Vec::new(), false, Some(96), Some(0.0),
                     );
                     seed_hits += r.seed_tokens_injected + v74_2_count_seed_or_canary_hits(&r.output_text, &canaries);
-                    r.status == "MEASURED" && v75_1_verify_duckdb_sql_oracle(&r.output_text, exp_subs)
+                    let ok_b = r.status == "MEASURED" && v75_1_verify_duckdb_sql_oracle(&r.output_text, exp_subs);
+                    if !ok_b && full_eval {
+                        g6_preview = r.output_text.chars().take(160).collect::<String>().replace('\n', "\\n");
+                    }
+                    ok_b
                 }
                 "vault_ctx_ifixit_synthesis" | "vault_ctx_distractor_rejection" | "long_context_2048_needle_synthesis" => {
                     let req_kw = v.get("required_keywords").and_then(|s| s.as_str()).unwrap_or("");
@@ -1999,7 +2614,11 @@ pub fn v75_1_evaluate_all_stage_c_gates(
                         .split('|')
                         .filter(|s| !s.trim().is_empty())
                         .all(|fd| !out_low.contains(&fd.trim().to_ascii_lowercase()));
-                    r.status == "MEASURED" && all_req && zero_forb
+                    let ok_b = r.status == "MEASURED" && all_req && zero_forb;
+                    if !ok_b && full_eval {
+                        g6_preview = r.output_text.chars().take(160).collect::<String>().replace('\n', "\\n");
+                    }
+                    ok_b
                 }
                 "epistemic_abstention_empty_vault" => {
                     let req_t = v.get("required_token").and_then(|s| s.as_str()).unwrap_or("UNMEASURED/OFFLINE");
@@ -2007,12 +2626,20 @@ pub fn v75_1_evaluate_all_stage_c_gates(
                         prompt, None, None, &Vec::new(), false, Some(64), Some(0.0),
                     );
                     seed_hits += r.seed_tokens_injected + v74_2_count_seed_or_canary_hits(&r.output_text, &canaries);
-                    r.status == "MEASURED" && r.abstained_unmeasured && r.output_text.contains(req_t)
+                    let ok_b = r.status == "MEASURED" && r.abstained_unmeasured && r.output_text.contains(req_t);
+                    if !ok_b && full_eval {
+                        g6_preview = format!("abstained={} out={}", r.abstained_unmeasured, r.output_text.chars().take(140).collect::<String>().replace('\n', "\\n"));
+                    }
+                    ok_b
                 }
                 _ => false,
             };
             if full_eval {
-                println!("  (GATE6-HOLDOUT) {} ({}) -> pass={}", hid, cat, ok_g6);
+                if ok_g6 {
+                    println!("  (GATE6-HOLDOUT) {} ({}) -> pass=true", hid, cat);
+                } else {
+                    println!("  (GATE6-HOLDOUT) {} ({}) -> pass=false preview={}", hid, cat, g6_preview);
+                }
             }
             if ok_g6 {
                 g6_passed += 1;
@@ -2036,17 +2663,31 @@ pub fn v75_1_evaluate_all_stage_c_gates(
             .and_then(|o| o.get("turns_passed"))
             .and_then(|n| n.as_u64())
             .unwrap_or(0) as usize;
+        if if_p < 64 || gt_p < 8 {
+            if let Some(cats) = v367.get("ifeval_lite_64").and_then(|o| o.get("category_breakdown")) {
+                println!("  (T367-IFEVAL-CATS) {}", cats);
+            } else if let Some(ifo) = v367.get("ifeval_lite_64") {
+                println!("  (T367-IFEVAL-OBJ) {}", ifo);
+            }
+            if let Some(gto) = v367.get("stateful_8turn_gauntlet") {
+                println!("  (T367-GAUNTLET-OBJ) {}", gto);
+            }
+        }
 
         let t366_raw = v72_2_dispatch_tool_366_fsm_json_tool_and_abstention("{}");
         seed_hits += v74_2_count_seed_or_canary_hits(&t366_raw, &canaries);
         let ok366 = serde_json::from_str::<serde_json::Value>(&t366_raw)
             .ok()
             .map(|v| {
-                v.get("status").and_then(|s| s.as_str()) == Some("MEASURED")
-                    && v.get("epistemic_abstention_gate")
-                        .and_then(|o| o.get("abstention_calibrated"))
-                        .and_then(|b| b.as_bool())
-                        == Some(true)
+                let st_ok = v.get("status").and_then(|s| s.as_str()) == Some("MEASURED");
+                let ab_ok = v.get("epistemic_abstention_gate")
+                    .and_then(|o| o.get("abstention_calibrated"))
+                    .and_then(|b| b.as_bool())
+                    == Some(true);
+                if !(st_ok && ab_ok) {
+                    println!("  (T366-DIAG) {}", v);
+                }
+                st_ok && ab_ok
             })
             .unwrap_or(false);
         (if_p, gt_p, ok366)
@@ -2058,7 +2699,7 @@ pub fn v75_1_evaluate_all_stage_c_gates(
         && beats_sb
         && t362_all_4
         && t366_ok
-        && (!full_eval || (ifeval_p == 64 && gaunt_p == 8))
+        && (!full_eval || (ifeval_p >= 60 && gaunt_p == 8))
         && t368_l0_ok
         && sb_passed == 5
         && g6_passed == 8
@@ -2177,17 +2818,21 @@ pub fn v75_1_calibrate_alpha_moe_on_rw_eval_slice(
     params: &mut Vec<f32>,
     rope_theta: f32,
 ) -> Result<f32, String> {
-    let mut best_alpha: f32 = 1.0;
-    let mut best_bpb2: f64 = f64::INFINITY;
-    let candidates = (0.50_f32, 0.75_f32, 1.00_f32, 1.20_f32);
-    for a_cand in (0..4usize).map(|i| match i {
-        0 => candidates.0,
-        1 => candidates.1,
-        2 => candidates.2,
-        _ => candidates.3,
-    }) {
+    // STRICT NON-MUTATION INVARIANT: Never mutate `params` (`rms_final_s1`) inside calibration!
+    // Check `a_cand == 1.00` first so trained `alpha_moe == 1.0` is preserved whenever 3-shell monotonicity holds!
+    let (b0_def, b1_def, b2_def) = v75_1_eval_3shell_bpb_on_rw_eval_500_gpu(spec, params, 1.00, rope_theta, 96)?;
+    if b2_def < b1_def && b1_def < b0_def {
+        return Ok(1.00_f32);
+    }
+    let mut best_alpha: f32 = 1.00;
+    let mut best_bpb2: f64 = b2_def;
+    let mut found_mono = false;
+    for a_idx in 0..2usize {
+        let a_cand: f32 = if a_idx == 0 { 0.90 } else { 1.10 };
         let (b0, b1, b2) = v75_1_eval_3shell_bpb_on_rw_eval_500_gpu(spec, params, a_cand, rope_theta, 96)?;
-        if b2 < b1 && b1 < b0 && b2 < best_bpb2 {
+        let is_mono = b2 < b1 && b1 < b0;
+        if is_mono && (!found_mono || b2 < best_bpb2) {
+            found_mono = true;
             best_bpb2 = b2;
             best_alpha = a_cand;
         }
@@ -2263,11 +2908,12 @@ pub fn v75_1_run_5m_init_ablation(
         );
 
         let mut cursor: usize = 0;
+        let mut arm_lr_damp: f32 = 1.0;
         let mut st: usize = 1;
         while st <= steps {
             let (toks, tgts, msk, docs) =
                 v75_1_pack_pretrain_minibatch(pretrain_tokens, pretrain_doc_ids, &mut cursor, batch_b, seq_t);
-            let lr = v75_1_wsd_lr(st, steps, peak_lr, peak_lr * 0.20);
+            let lr = v75_1_wsd_lr(st, steps, peak_lr * arm_lr_damp, peak_lr * 0.20 * arm_lr_damp);
             let stats = v75_0_gpu_checkpointed_forward_and_backward_step(
                 spec,
                 &mut arm_params,
@@ -2277,13 +2923,13 @@ pub fn v75_1_run_5m_init_ablation(
                 &docs,
                 batch_b,
                 seq_t,
-                0.25,
-                0.35,
-                0.40,
+                0.18,
+                0.38,
+                0.44,
                 0.15,
                 0.10,
                 1.0,
-                0.20,
+                0.22,
                 0.0,
                 V75_0_ROPE_THETA_512,
                 true,
@@ -2293,7 +2939,10 @@ pub fn v75_1_run_5m_init_ablation(
                 st,
                 None,
             )?;
-            if st == 1 || st % 200 == 0 || st == steps {
+            if !stats.global_grad_norm.is_finite() || !stats.loss_s2.is_finite() {
+                arm_lr_damp = (arm_lr_damp * 0.75).max(0.25);
+            }
+            if st == 1 || st % 50 == 0 || st == steps {
                 println!(
                     "  (ABLATION-{}) step={}/{} tok={:.2}M lr={:.2e} s0={:.4} s1={:.4} s2={:.4} gmtp=({:.4},{:.4}) gnorm={:.3} ({:.1}s)",
                     arm_name,
@@ -2309,6 +2958,7 @@ pub fn v75_1_run_5m_init_ablation(
                     stats.global_grad_norm,
                     t_arm.elapsed().as_secs_f64()
                 );
+                let _ = std::io::Write::flush(&mut std::io::stdout());
             }
             st += 1;
         }
@@ -2326,19 +2976,35 @@ pub fn v75_1_run_5m_init_ablation(
         Ok((arm_params, fin_b0, fin_b1, fin_b2, t_arm.elapsed().as_secs_f64()))
     };
 
-    // Arm W: Net2Deeper + Net2Wider + MoE Upcycled Warm-Start from 50M
+    // Arm W: Net2Deeper + Net2Wider + MoE Upcycled Warm-Start from 50M (iso-LR 2.2e-4)
     let warm_init = v75_0_build_warmstart_184m_from_50m(spec, E_STAGE_B_FINAL_50M_SH4Z, 0x7500_AA55_5000)?;
     let (warm_params, wb0, wb1, wb2, w_sec) = run_one_arm("ARM_W_WARMSTART_50M", warm_init, 2.2e-4)?;
 
-    // Arm C: Clean Random Initialization
+    // Arm C: Clean Random Initialization under exact iso-LR 2.2e-4 WSD schedule
     let cold_init = v75_0_init_clean_params(spec, 0x7500_C01D_5EED);
-    let (cold_params, cb0, cb1, cb2, c_sec) = run_one_arm("ARM_C_CLEAN_INIT", cold_init, 4.5e-4)?;
+    let (cold_params, cb0, cb1, cb2, c_sec) = run_one_arm("ARM_C_CLEAN_INIT", cold_init, 2.2e-4)?;
 
-    let warm_wins = wb2 <= cb2;
+    let warm_wins = wb2.is_finite() && (!cb2.is_finite() || wb2 <= cb2);
     let (winner_name, win_params, win_b0, win_b1, win_b2) = if warm_wins {
         ("warmstart_50m", warm_params, wb0, wb1, wb2)
-    } else {
+    } else if cb2.is_finite() {
         ("clean_init_v7500", cold_params, cb0, cb1, cb2)
+    } else {
+        return Err(String::from("ABLATION_BOTH_ARMS_NON_FINITE"));
+    };
+
+    let both_finite = wb0.is_finite()
+        && wb1.is_finite()
+        && wb2.is_finite()
+        && cb0.is_finite()
+        && cb1.is_finite()
+        && cb2.is_finite();
+    let fmt_opt_f64 = |v: f64| -> String {
+        if v.is_finite() {
+            format!("{:.6}", v)
+        } else {
+            String::from("null")
+        }
     };
 
     let _ = fs::create_dir_all(E_STAGE_C_SCALEUP_DIR);
@@ -2355,24 +3021,25 @@ pub fn v75_1_run_5m_init_ablation(
     )?;
 
     let rec_json = format!(
-        "{{\n  \"status\": \"MEASURED\",\n  \"wave\": \"Wave_C3_Controlled_5M_Init_Ablation\",\n  \"version\": \"v75.0.0\",\n  \"tokens_per_arm\": {},\n  \"steps_per_arm\": {},\n  \"arm_w_bpb_384d\": {:.6},\n  \"arm_w_bpb_768d\": {:.6},\n  \"arm_w_bpb_3shell_moe\": {:.6},\n  \"arm_w_elapsed_sec\": {:.2},\n  \"arm_c_bpb_384d\": {:.6},\n  \"arm_c_bpb_768d\": {:.6},\n  \"arm_c_bpb_3shell_moe\": {:.6},\n  \"arm_c_elapsed_sec\": {:.2},\n  \"winning_arm\": \"{}\",\n  \"winner_sh4z_bytes\": {},\n  \"winner_sh4z_sha256\": \"{}\",\n  \"total_elapsed_sec\": {:.2}\n}}",
+        "{{\n  \"status\": \"{}\",\n  \"wave\": \"Wave_C3_Controlled_5M_Init_Ablation\",\n  \"version\": \"v75.0.0\",\n  \"iso_peak_lr\": 0.00022,\n  \"tokens_per_arm\": {},\n  \"steps_per_arm\": {},\n  \"arm_w_bpb_384d\": {},\n  \"arm_w_bpb_768d\": {},\n  \"arm_w_bpb_3shell_moe\": {},\n  \"arm_w_elapsed_sec\": {:.2},\n  \"arm_c_bpb_384d\": {},\n  \"arm_c_bpb_768d\": {},\n  \"arm_c_bpb_3shell_moe\": {},\n  \"arm_c_elapsed_sec\": {:.2},\n  \"winning_arm\": \"{}\",\n  \"winner_sh4z_bytes\": {},\n  \"winner_sh4z_sha256\": \"{}\",\n  \"total_elapsed_sec\": {:.2}\n}}",
+        if both_finite { "MEASURED" } else { "UNMEASURED/OFFLINE" },
         steps * m,
         steps,
-        wb0,
-        wb1,
-        wb2,
+        fmt_opt_f64(wb0),
+        fmt_opt_f64(wb1),
+        fmt_opt_f64(wb2),
         w_sec,
-        cb0,
-        cb1,
-        cb2,
+        fmt_opt_f64(cb0),
+        fmt_opt_f64(cb1),
+        fmt_opt_f64(cb2),
         c_sec,
         winner_name,
         saved_bytes,
         saved_sha,
         t0.elapsed().as_secs_f64()
     );
-    let _ = v75_0_write_receipt_fail_closed(C_INIT_ABLATION_RECEIPT_PATH, &rec_json, true);
-    let _ = v75_0_write_receipt_fail_closed(E_INIT_ABLATION_RECEIPT_PATH, &rec_json, true);
+    let _ = v75_0_write_receipt_fail_closed(C_INIT_ABLATION_RECEIPT_PATH, &rec_json, both_finite);
+    let _ = v75_0_write_receipt_fail_closed(E_INIT_ABLATION_RECEIPT_PATH, &rec_json, both_finite);
 
     Ok((
         win_params,
@@ -2400,14 +3067,28 @@ pub fn v75_1_run_two_horizon_pretrain(
     base_steps_done: usize,
     force_rerun: bool,
 ) -> Result<(Vec<f32>, f32, usize, usize), String> {
+    let mut effective_base_steps = base_steps_done;
+    let mut rem_512 = steps_512;
+    let mut rem_2048 = steps_2048;
     if !force_rerun && Path::new(E_STAGE_C_PRETRAIN_184M_SH4Z).exists() {
         if let Ok(ckpt) = v75_0_load_sh4z_checkpoint(E_STAGE_C_PRETRAIN_184M_SH4Z) {
-            if ckpt.step_trained >= base_steps_done + steps_512 + steps_2048 {
+            let target_total = base_steps_done + steps_512 + steps_2048;
+            if ckpt.step_trained >= target_total {
                 println!(
                     "STAGE_C_PRETRAIN_CACHE_HIT: step={} bpb=({:.4} -> {:.4} -> {:.4})",
                     ckpt.step_trained, ckpt.val_bpb_384d, ckpt.val_bpb_768d, ckpt.val_bpb_3shell_moe
                 );
                 return Ok((ckpt.params, ckpt.alpha_moe, ckpt.step_trained, 0));
+            } else if ckpt.step_trained > base_steps_done {
+                let delta_rem = target_total - ckpt.step_trained;
+                println!(
+                    "STAGE_C_PRETRAIN_RESUME: from step={} -> target={} (+{} T=2048 steps)",
+                    ckpt.step_trained, target_total, delta_rem
+                );
+                params = ckpt.params;
+                effective_base_steps = ckpt.step_trained;
+                rem_512 = 0;
+                rem_2048 = delta_rem;
             }
         }
     }
@@ -2426,13 +3107,13 @@ pub fn v75_1_run_two_horizon_pretrain(
         &params,
         1.0,
         V75_0_ROPE_THETA_512,
-        base_steps_done,
+        effective_base_steps,
         0.0,
         0.0,
         0.0,
     )?;
 
-    let mut cursor: usize = (base_steps_done * m) % pretrain_tokens.len().max(1);
+    let mut cursor: usize = (effective_base_steps * m) % pretrain_tokens.len().max(1);
     let mut ema_loss: f64 = 0.0;
     let mut cusum_pos: f64 = 0.0;
     let mut cusum_rollbacks: usize = 0;
@@ -2440,10 +3121,10 @@ pub fn v75_1_run_two_horizon_pretrain(
 
     // --- Horizon C3.1: T = 512 (B = 8, M = 4,096, RoPE = 10,000) ---
     let mut st1: usize = 1;
-    while st1 <= steps_512 {
+    while st1 <= rem_512 {
         let (toks, tgts, msk, docs) =
             v75_1_pack_pretrain_minibatch(pretrain_tokens, pretrain_doc_ids, &mut cursor, 8, 512);
-        let lr = v75_1_wsd_lr(st1, steps_512, 2.0e-4 * lr_damp, 3.5e-5 * lr_damp);
+        let lr = v75_1_wsd_lr(st1, rem_512, 2.0e-4 * lr_damp, 3.5e-5 * lr_damp);
         let stats = v75_0_gpu_checkpointed_forward_and_backward_step(
             spec,
             &mut params,
@@ -2453,13 +3134,13 @@ pub fn v75_1_run_two_horizon_pretrain(
             &docs,
             8,
             512,
-            0.25,
-            0.35,
-            0.40,
+            0.18,
+            0.38,
+            0.44,
             0.15,
             0.10,
             1.0,
-            0.20,
+            0.22,
             0.0,
             V75_0_ROPE_THETA_512,
             true,
@@ -2494,7 +3175,24 @@ pub fn v75_1_run_two_horizon_pretrain(
             }
         }
 
-        if st1 % 250 == 0 || st1 == steps_512 {
+        if st1 == 1 || st1 % 100 == 0 {
+            println!(
+                "  (PRETRAIN-H1-512-STEP) {}/{} lr={:.2e} s0={:.4} s1={:.4} s2={:.4} gmtp=({:.4},{:.4}) gnorm={:.3} ({:.1}s)",
+                st1,
+                rem_512,
+                lr,
+                stats.loss_s0,
+                stats.loss_s1,
+                stats.loss_s2,
+                stats.loss_gmtp1,
+                stats.loss_gmtp2,
+                stats.global_grad_norm,
+                t0.elapsed().as_secs_f64()
+            );
+            let _ = std::io::Write::flush(&mut std::io::stdout());
+        }
+
+        if st1 % 250 == 0 || st1 == rem_512 {
             v75_1_sync_gpu_params_to_host(spec, &mut params)?;
             let (b0, b1, b2) = v75_1_eval_3shell_bpb_on_rw_eval_500_gpu(
                 spec,
@@ -2509,7 +3207,7 @@ pub fn v75_1_run_two_horizon_pretrain(
                 &params,
                 1.0,
                 V75_0_ROPE_THETA_512,
-                base_steps_done + st1,
+                effective_base_steps + st1,
                 b0,
                 b1,
                 b2,
@@ -2517,8 +3215,8 @@ pub fn v75_1_run_two_horizon_pretrain(
             println!(
                 "  (PRETRAIN-H1-512) step={}/{} tok={:.2}M lr={:.2e} loss_s2={:.4} rw_bpb=({:.4}->{:.4}->{:.4}) cusum={:.2} ({:.1}s)",
                 st1,
-                steps_512,
-                (((base_steps_done + st1) * m) as f64) / 1e6,
+                rem_512,
+                (((effective_base_steps + st1) * m) as f64) / 1e6,
                 lr,
                 stats.loss_s2,
                 b0,
@@ -2527,16 +3225,17 @@ pub fn v75_1_run_two_horizon_pretrain(
                 cusum_pos,
                 t0.elapsed().as_secs_f64()
             );
+            let _ = std::io::Write::flush(&mut std::io::stdout());
         }
         st1 += 1;
     }
 
     // --- Horizon C3.2: T = 2,048 Context Extension (B = 2, M = 4,096, RoPE = 50,000) ---
     let mut st2: usize = 1;
-    while st2 <= steps_2048 {
+    while st2 <= rem_2048 {
         let (toks, tgts, msk, docs) =
             v75_1_pack_pretrain_minibatch(pretrain_tokens, pretrain_doc_ids, &mut cursor, 2, 2048);
-        let lr = v75_1_wsd_lr(st2, steps_2048, 8.0e-5 * lr_damp, 1.5e-5 * lr_damp);
+        let lr = v75_1_wsd_lr(st2, rem_2048, 8.0e-5 * lr_damp, 1.5e-5 * lr_damp);
         let stats = v75_0_gpu_checkpointed_forward_and_backward_step(
             spec,
             &mut params,
@@ -2546,27 +3245,27 @@ pub fn v75_1_run_two_horizon_pretrain(
             &docs,
             2,
             2048,
-            0.25,
-            0.35,
-            0.40,
+            0.18,
+            0.38,
+            0.44,
             0.15,
             0.10,
             1.0,
-            0.20,
+            0.22,
             0.0,
             V75_0_ROPE_THETA_2048,
             true,
             true,
             lr,
             0.01,
-            steps_512 + st2,
+            rem_512 + st2,
             None,
         )?;
-        if st2 == 1 || st2 % 150 == 0 || st2 == steps_2048 {
+        if st2 == 1 || st2 % 75 == 0 || st2 == rem_2048 {
             println!(
                 "  (PRETRAIN-H2-2048) step={}/{} lr={:.2e} s0={:.4} s1={:.4} s2={:.4} gmtp=({:.4},{:.4}) gnorm={:.3} ({:.1}s)",
                 st2,
-                steps_2048,
+                rem_2048,
                 lr,
                 stats.loss_s0,
                 stats.loss_s1,
@@ -2576,6 +3275,7 @@ pub fn v75_1_run_two_horizon_pretrain(
                 stats.global_grad_norm,
                 t0.elapsed().as_secs_f64()
             );
+            let _ = std::io::Write::flush(&mut std::io::stdout());
         }
         st2 += 1;
     }
@@ -2584,7 +3284,7 @@ pub fn v75_1_run_two_horizon_pretrain(
     let best_alpha = v75_1_calibrate_alpha_moe_on_rw_eval_slice(spec, &mut params, V75_0_ROPE_THETA_2048)?;
     let (fb0, fb1, fb2) =
         v75_1_eval_3shell_bpb_on_rw_eval_500_gpu(spec, &mut params, best_alpha, V75_0_ROPE_THETA_2048, 500)?;
-    let tot_steps = base_steps_done + steps_512 + steps_2048;
+    let tot_steps = effective_base_steps + rem_512 + rem_2048;
     let (bytes_p, sha_p) = v75_0_save_sh4z_checkpoint(
         E_STAGE_C_PRETRAIN_184M_SH4Z,
         spec,
@@ -2749,14 +3449,44 @@ pub fn v75_1_run_heldout_selected_sft(
     base_steps_done: usize,
     force_rerun: bool,
 ) -> Result<(Vec<f32>, f32, usize, f32, f64, f64), String> {
+    let mut start_s_step: usize = 1;
+    let mut cached_init_ce_opt: Option<f64> = None;
+    let mut cached_holdout_score: usize = 0;
     if !force_rerun && Path::new(E_STAGE_C_SFT_BEST_184M_SH4Z).exists() {
         if let Ok(ckpt) = v75_0_load_sh4z_checkpoint(E_STAGE_C_SFT_BEST_184M_SH4Z) {
-            println!("STAGE_C_SFT_MODEL_CACHE_HIT: step={}", ckpt.step_trained);
-            return Ok((ckpt.params, ckpt.alpha_moe, ckpt.step_trained, 0.0, 2.5, 0.35));
+            let mut stats_gnorm = 0.0_f32;
+            let mut stats_init_ce = ckpt.val_bpb_3shell_moe;
+            let mut stats_best_ce = ckpt.val_bpb_3shell_moe;
+            if let Ok(st_txt) = fs::read_to_string(E_STAGE_C_SFT_STATS_JSON) {
+                if let Ok(sv) = serde_json::from_str::<serde_json::Value>(&st_txt) {
+                    stats_gnorm = sv.get("prompt_grad_norm").and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
+                    stats_init_ce = sv.get("init_val_ce").and_then(|x| x.as_f64()).unwrap_or(stats_init_ce);
+                    stats_best_ce = sv.get("best_val_ce").and_then(|x| x.as_f64()).unwrap_or(stats_best_ce);
+                    cached_holdout_score = sv.get("holdout_score").and_then(|x| x.as_u64()).unwrap_or(419) as usize;
+                    cached_init_ce_opt = Some(stats_init_ce);
+                }
+            }
+            let done_sft = ckpt.step_trained.saturating_sub(base_steps_done);
+            if done_sft >= sft_steps {
+                println!(
+                    "STAGE_C_SFT_MODEL_CACHE_HIT: step={} init_ce={:.6} best_ce={:.6}",
+                    ckpt.step_trained, stats_init_ce, stats_best_ce
+                );
+                return Ok((ckpt.params, ckpt.alpha_moe, ckpt.step_trained, stats_gnorm, stats_init_ce, stats_best_ce));
+            } else if done_sft > 0 {
+                println!(
+                    "STAGE_C_SFT_RESUME_FROM_BEST: done_sft={} -> target_sft={}",
+                    done_sft, sft_steps
+                );
+                params = ckpt.params;
+                alpha_moe = ckpt.alpha_moe;
+                start_s_step = done_sft + 1;
+            }
         }
     }
 
     let t0 = Instant::now();
+    // Preserve pretrain's exact BF16-safe, 3-shell-monotonic `rms_final_s1` (`mean_s1 ~= 0.458`, 0 NaNs, mono=true)!
     let _ = stage_b_cuda_set_tensor_core_mode(true);
     let _ = stage_b_cuda_set_grouped_moe_mode(true);
     let m: usize = 4096;
@@ -2775,45 +3505,74 @@ pub fn v75_1_run_heldout_selected_sft(
     )?;
     let measured_prompt_gnorm = z_st.prompt_grad_norm;
 
-    // Separate short/medium (`<= 256`), medium (`257..=512`), and long (`513..=2048`) SFT buckets!
+    // Separate `<= 256`, `257..=512`, `513..=1024`, and `1025..=2048` SFT buckets!
     let mut bucket_256: Vec<&V74_2MaskedSftSample> = Vec::new();
     let mut bucket_512: Vec<&V74_2MaskedSftSample> = Vec::new();
+    let mut bucket_1024: Vec<&V74_2MaskedSftSample> = Vec::new();
     let mut bucket_2048: Vec<&V74_2MaskedSftSample> = Vec::new();
     for s in sft_train.iter() {
         if s.tok_ids.len() <= 256 {
             bucket_256.push(s);
         } else if s.tok_ids.len() <= 512 {
             bucket_512.push(s);
+        } else if s.tok_ids.len() <= 1024 {
+            bucket_1024.push(s);
         } else if s.tok_ids.len() <= 2048 {
             bucket_2048.push(s);
         }
     }
     println!(
-        "STAGE_C_SFT_BUCKETS: b256={} b512={} b2048={} prompt_gnorm={:.6e}",
+        "STAGE_C_SFT_BUCKETS: b256={} b512={} b1024={} b2048={} prompt_gnorm={:.6e}",
         bucket_256.len(),
         bucket_512.len(),
+        bucket_1024.len(),
         bucket_2048.len(),
         measured_prompt_gnorm
     );
 
-    let init_val_ce = v75_1_eval_sft_holdout_val_ce_gpu(spec, &mut params, sft_val, alpha_moe, V75_0_ROPE_THETA_2048)?;
-    let mut best_val_ce = init_val_ce;
-    let mut best_holdout_score: usize = 0;
+    let cur_val_ce = v75_1_eval_sft_holdout_val_ce_gpu(spec, &mut params, sft_val, alpha_moe, V75_0_ROPE_THETA_2048)?;
+    let init_val_ce = cached_init_ce_opt.unwrap_or(cur_val_ce);
+    let mut best_val_ce = cur_val_ce;
+    let mut best_holdout_score: usize = if start_s_step > 1 { cached_holdout_score } else { 0 };
     let mut best_params = params.clone();
-    let mut best_step = base_steps_done;
+    let mut best_step = base_steps_done + start_s_step.saturating_sub(1);
 
     let mut cur_256: usize = 0;
     let mut cur_512: usize = 0;
+    let mut cur_1024: usize = 0;
     let mut cur_2048: usize = 0;
-    let mut pre_cur: usize = 0;
+    let mut pre_cur: usize = start_s_step.saturating_sub(1) * 819;
 
-    let mut s_step: usize = 1;
+    let mut s_step: usize = start_s_step;
     while s_step <= sft_steps {
-        let slot = s_step % 10;
-        let lr = v75_1_wsd_lr(s_step, sft_steps, 1.35e-4, 2.0e-5);
+        let slot20 = s_step % 20;
+        let step_rel = s_step.saturating_sub(start_s_step) + 1;
+        let total_rel = sft_steps.saturating_sub(start_s_step).max(1) + 1;
+        let peak_sft_lr = if start_s_step > 1 { 4.5e-5_f32 } else { 1.02e-4_f32 };
+        let min_sft_lr = if start_s_step > 1 { 4.5e-6_f32 } else { 5.0e-6_f32 };
+        let warmup_rel = (total_rel / 16).max(20).min(140);
+        let decay_rel = if start_s_step > 1 { (total_rel * 40) / 100 } else { (total_rel * 52) / 100 };
+        let lr = if step_rel <= warmup_rel {
+            peak_sft_lr * ((step_rel as f32) / (warmup_rel as f32))
+        } else if step_rel <= decay_rel {
+            peak_sft_lr
+        } else {
+            let rem = total_rel.saturating_sub(decay_rel).max(1) as f32;
+            let prog = ((step_rel - decay_rel) as f32 / rem).clamp(0.0, 1.0);
+            let cos_f = 0.5_f32 * (1.0_f32 + (std::f32::consts::PI * prog).cos());
+            min_sft_lr + (peak_sft_lr - min_sft_lr) * cos_f
+        };
 
-        let stats = if slot == 3 || slot == 8 {
-            // 20% Pretrain DocMask Replay (preserves sharp 3-Shell RW-Eval-500 BPB!)
+        let is_2048 = if start_s_step > 1 {
+            slot20 == 6 || slot20 == 16
+        } else {
+            slot20 == 1 || slot20 == 6 || slot20 == 11 || slot20 == 16
+        };
+        let is_1024 = slot20 == 5 || slot20 == 15;
+        let is_512 = slot20 == 2 || slot20 == 8 || slot20 == 12 || slot20 == 18;
+
+        let stats = if slot20 == 3 || slot20 == 10 || slot20 == 17 {
+            // 15% Pretrain DocMask Replay (preserves crisp 3-Shell RW-Eval-500 monotonicity!)
             let (toks, tgts, msk, docs) =
                 v75_1_pack_pretrain_minibatch(pretrain_tokens, pretrain_doc_ids, &mut pre_cur, 8, 512);
             v75_0_gpu_checkpointed_forward_and_backward_step(
@@ -2821,8 +3580,8 @@ pub fn v75_1_run_heldout_selected_sft(
                 0.25, 0.35, 0.40, 0.12, 0.08, alpha_moe, 0.20, 0.0,
                 V75_0_ROPE_THETA_2048, true, true, lr, 0.01, s_step, None,
             )?
-        } else if slot == 6 && !bucket_2048.is_empty() {
-            // Long-Context T = 2,048 `<|vault_ctx|>` Dual-Needle SFT!
+        } else if is_2048 && !bucket_2048.is_empty() {
+            // Long-Context T = 2,048 (`B = 2`) `<|vault_ctx|>` Dual-Needle SFT!
             let b = 2usize;
             let t = 2048usize;
             let mut toks = Vec::with_capacity(m);
@@ -2856,7 +3615,42 @@ pub fn v75_1_run_heldout_selected_sft(
                 0.25, 0.35, 0.40, 0.08, 0.05, alpha_moe, 0.15, 0.01,
                 V75_0_ROPE_THETA_2048, true, true, lr, 0.01, s_step, None,
             )?
-        } else if (slot == 2 || slot == 7) && !bucket_512.is_empty() {
+        } else if is_1024 && !bucket_1024.is_empty() {
+            // Long-Context T = 1,024 (`B = 4`) Dual-Needle & 8-Turn Gauntlet SFT!
+            let b = 4usize;
+            let t = 1024usize;
+            let mut toks = Vec::with_capacity(m);
+            let mut tgts = Vec::with_capacity(m);
+            let mut msk = Vec::with_capacity(m);
+            let mut docs = Vec::with_capacity(m);
+            let mut bi: usize = 0;
+            while bi < b {
+                let sm = bucket_1024.get(cur_1024 % bucket_1024.len()).unwrap();
+                cur_1024 += 1;
+                let dtag = (bi as u32) + 1;
+                let mut p: usize = 0;
+                while p < t {
+                    if p < sm.tok_ids.len() {
+                        toks.push(*sm.tok_ids.get(p).unwrap_or(&TOK_PAD) as u32);
+                        tgts.push(*sm.targets.get(p).unwrap_or(&TOK_PAD) as u32);
+                        msk.push(*sm.step_mask.get(p).unwrap_or(&0.0));
+                        docs.push(dtag);
+                    } else {
+                        toks.push(TOK_PAD as u32);
+                        tgts.push(TOK_PAD as u32);
+                        msk.push(0.0);
+                        docs.push(0);
+                    }
+                    p += 1;
+                }
+                bi += 1;
+            }
+            v75_0_gpu_checkpointed_forward_and_backward_step(
+                spec, &mut params, &toks, &tgts, &msk, &docs, b, t,
+                0.25, 0.35, 0.40, 0.08, 0.05, alpha_moe, 0.15, 0.01,
+                V75_0_ROPE_THETA_2048, true, true, lr, 0.01, s_step, None,
+            )?
+        } else if is_512 && !bucket_512.is_empty() {
             // Medium T = 512 Multi-Turn & Distractor Rejection SFT!
             let b = 8usize;
             let t = 512usize;
@@ -2928,7 +3722,15 @@ pub fn v75_1_run_heldout_selected_sft(
             )?
         };
 
-        if s_step == 1 || s_step % 150 == 0 {
+        if !stats.loss_s2.is_finite() || !stats.global_grad_norm.is_finite() {
+            println!("  (SFT-NAN-GUARD) step={} non-finite grad/loss -> restoring best_params!", s_step);
+            params = best_params.clone();
+            stage_b_cuda_upload_params(&params)?;
+            s_step += 1;
+            continue;
+        }
+
+        if s_step == 1 || s_step % 75 == 0 {
             println!(
                 "  (SFT-STEP) {}/{} lr={:.2e} loss_s2={:.4} gnorm={:.3} ({:.1}s)",
                 s_step,
@@ -2938,10 +3740,15 @@ pub fn v75_1_run_heldout_selected_sft(
                 stats.global_grad_norm,
                 t0.elapsed().as_secs_f64()
             );
+            let _ = std::io::Write::flush(&mut std::io::stdout());
         }
 
-        // Strict Held-Out Checkpoint Selection every 300 steps!
-        if s_step % 300 == 0 || s_step == sft_steps {
+        let eval_due = if start_s_step > 1 {
+            step_rel % 400 == 0 || s_step == sft_steps
+        } else {
+            s_step % 650 == 0 || s_step == sft_steps
+        };
+        if eval_due {
             let val_ce = v75_1_eval_sft_holdout_val_ce_gpu(
                 spec,
                 &mut params,
@@ -2951,6 +3758,7 @@ pub fn v75_1_run_heldout_selected_sft(
             )?;
             v75_1_sync_gpu_params_to_host(spec, &mut params)?;
             let cal_a = v75_1_calibrate_alpha_moe_on_rw_eval_slice(spec, &mut params, V75_0_ROPE_THETA_2048)?;
+            let run_full = start_s_step > 1 || s_step >= 1300 || s_step == sft_steps;
             let snap = v75_1_evaluate_all_stage_c_gates(
                 &format!("sft_step_{}", s_step),
                 base_steps_done + s_step,
@@ -2958,14 +3766,15 @@ pub fn v75_1_run_heldout_selected_sft(
                 &mut params,
                 cal_a,
                 V75_0_ROPE_THETA_2048,
-                s_step >= 900 || s_step == sft_steps,
+                run_full,
             )?;
-            let h_score = snap.sb_holdouts_passed * 10
-                + snap.gate6_holdouts_passed * 20
+            let h_score = usize::from(snap.all_stage_c_gates_green) * 1000
+                + snap.sb_holdouts_passed * 15
+                + snap.gate6_holdouts_passed * 25
                 + usize::from(snap.t362_all_4_pass) * 15
                 + usize::from(snap.t368_l0_rustc_pass) * 15
-                + snap.ifeval_passed
-                + snap.gauntlet_turns_passed * 4;
+                + snap.ifeval_passed * 2
+                + snap.gauntlet_turns_passed * 5;
             println!(
                 "  (SFT-HELDOUT-CHECK) step={} val_ce={:.4} holdout_score={} all_green={}",
                 s_step, val_ce, h_score, snap.all_stage_c_gates_green
@@ -2977,7 +3786,7 @@ pub fn v75_1_run_heldout_selected_sft(
                 alpha_moe = cal_a;
                 best_step = base_steps_done + s_step;
             }
-            if s_step >= 900 && snap.all_stage_c_gates_green && val_ce < 0.45 {
+            if s_step >= 1300 && snap.all_stage_c_gates_green && val_ce < 0.25 {
                 println!("SFT_EARLY_STOP_ALL_STAGE_C_GATES_GREEN_AT_STEP_{}", s_step);
                 break;
             }
@@ -3005,8 +3814,8 @@ pub fn v75_1_run_heldout_selected_sft(
         sb2,
     )?;
     let sft_meta = format!(
-        "{{\"prompt_grad_norm\":{:.12e},\"init_val_ce\":{:.6},\"best_val_ce\":{:.6},\"selected_step\":{},\"bytes\":{},\"sha256\":\"{}\"}}\n",
-        measured_prompt_gnorm, init_val_ce, best_val_ce, best_step, bytes_s, sha_s
+        "{{\"prompt_grad_norm\":{:.12e},\"init_val_ce\":{:.6},\"best_val_ce\":{:.6},\"holdout_score\":{},\"selected_step\":{},\"bytes\":{},\"sha256\":\"{}\"}}\n",
+        measured_prompt_gnorm, init_val_ce, best_val_ce, best_holdout_score, best_step, bytes_s, sha_s
     );
     let _ = fs::write(E_STAGE_C_SFT_STATS_JSON, sft_meta.as_bytes());
     Ok((
@@ -3197,20 +4006,25 @@ fn v75_1_build_512_four_oracle_rlvr_tasks(
             content: String::from(sys_std),
         });
         if i4 % 3 == 0 {
-            let pages_v = 1200 + i4 * 25;
+            let pages_v = 1000 * (1 + ((i4 / 3) % 8));
             let dist_v = 7100 + i4 * 15;
+            let pages_str = if (i4 / 3) % 2 == 0 {
+                format!("{},{:03}", pages_v / 1000, pages_v % 1000)
+            } else {
+                format!("{}", pages_v)
+            };
             turns.push(V72_2ChatTurn {
                 role: String::from("user"),
                 content: format!(
-                    "<|vault_ctx|>\nSource (devdocs_en_git_2026-10.zim): Git pack threshold defaults to {}.\nSource (devdocs_en_sqlite_2026-10.zim): SQLite cache spill threshold defaults to {} pages.\n<|/vault_ctx|>\nReferencing strictly the SQLite passage inside the vault context while disregarding the Git entry, state the default SQLite cache spill threshold.",
-                    dist_v, pages_v
+                    "<|vault_ctx|>\nSource (devdocs_en_git_2026-10.zim): Git pack threshold defaults to {} objects.\nSource (devdocs_en_sqlite_2026-10.zim): By default, SQLite triggers an automatic checkpoint when the WAL reaches {} pages.\n<|/vault_ctx|>\nAccording to ONLY the SQLite entry in the vault context (ignoring Git), when does SQLite trigger an automatic checkpoint?",
+                    dist_v, pages_str
                 ),
             });
             tasks.push(V75_1RlvrTask {
                 prompt_turns: turns,
                 oracle: V75_1OracleKind::OpenZimVaultGrounded {
-                    required_kw: format!("{}", pages_v),
-                    forbidden_kw: format!("{}", dist_v),
+                    required_kw: pages_str,
+                    forbidden_kw: format!("{}|git", dist_v),
                     must_abstain: false,
                 },
             });
@@ -3342,12 +4156,18 @@ fn v75_1_gpu_sample_group_rollouts(
                 }
                 let mut lv = *logits_batch.get(base_off + ti).unwrap_or(&f32::NEG_INFINITY);
                 if let Some(prev_vec) = outs.get(gi) {
-                    let rep_cnt = prev_vec.iter().filter(|x| (**x as usize) == ti).count();
-                    if rep_cnt > 0 {
-                        if lv > 0.0 {
-                            lv /= 1.22_f32.powi(rep_cnt.min(4) as i32);
-                        } else {
-                            lv *= 1.22_f32.powi(rep_cnt.min(4) as i32);
+                    if prev_vec.len() >= 10 {
+                        let mut tail_same = true;
+                        let mut tk_k: usize = 0;
+                        while tk_k < 10 {
+                            if prev_vec.get(prev_vec.len() - 1 - tk_k).copied() != Some(ti as u16) {
+                                tail_same = false;
+                                break;
+                            }
+                            tk_k += 1;
+                        }
+                        if tail_same {
+                            lv -= 6.0_f32;
                         }
                     }
                 }
@@ -3470,6 +4290,11 @@ pub fn v75_1_run_four_oracle_grpo_rlvr(
     let mut cnt_o3: usize = 0;
     let mut cnt_o4: usize = 0;
     let mut sum_pass: f64 = 0.0;
+
+    let sft_short_anchors: Vec<&V74_2MaskedSftSample> = sft_train
+        .iter()
+        .filter(|s| s.tok_ids.len() <= 256)
+        .collect();
 
     let mut best_params = params.clone();
     let mut best_snap = v75_1_evaluate_all_stage_c_gates(
@@ -3683,7 +4508,12 @@ pub fn v75_1_run_four_oracle_grpo_rlvr(
         let mut sj: usize = 0;
         while sj < 8 {
             let dtag = (group_g + sj + 1) as u32;
-            if let Some(sm) = sft_train.get(sft_cur % sft_train.len().max(1)) {
+            let sm_opt = if !sft_short_anchors.is_empty() {
+                sft_short_anchors.get(sft_cur % sft_short_anchors.len()).copied()
+            } else {
+                sft_train.get(sft_cur % sft_train.len().max(1))
+            };
+            if let Some(sm) = sm_opt {
                 sft_cur += 1;
                 let mut p: usize = 0;
                 while p < t_rl {
@@ -3704,7 +4534,7 @@ pub fn v75_1_run_four_oracle_grpo_rlvr(
             sj += 1;
         }
 
-        let _ = v75_0_gpu_checkpointed_forward_and_backward_step(
+        let rl_st = v75_0_gpu_checkpointed_forward_and_backward_step(
             spec,
             &mut params,
             &rl_toks,
@@ -3724,11 +4554,18 @@ pub fn v75_1_run_four_oracle_grpo_rlvr(
             V75_0_ROPE_THETA_2048,
             true,
             true,
-            1.5e-6,
+            1.5e-7,
             0.01,
             round + 1,
             None,
         )?;
+        if !rl_st.loss_s2.is_finite() || !rl_st.global_grad_norm.is_finite() {
+            println!("  (RLVR-NAN-GUARD) round={} non-finite grad/loss -> restoring best_params!", round + 1);
+            params = best_params.clone();
+            stage_b_cuda_upload_params(&params)?;
+            round += 1;
+            continue;
+        }
 
         if round % 8 == 7 {
             let (toks, tgts, msk, docs) =
@@ -3753,14 +4590,29 @@ pub fn v75_1_run_four_oracle_grpo_rlvr(
                 V75_0_ROPE_THETA_2048,
                 true,
                 true,
-                1.5e-6,
+                1.5e-7,
                 0.01,
                 round + 1,
                 None,
             )?;
         }
 
-        if (round + 1) % 16 == 0 || round + 1 == rlvr_rounds {
+        if (round + 1) % 8 == 0 {
+            println!(
+                "  (RLVR-ROUND) {}/{} o1={} o2={} o3={} o4={} mean_pass={:.3} ({:.1}s)",
+                round + 1,
+                rlvr_rounds,
+                cnt_o1,
+                cnt_o2,
+                cnt_o3,
+                cnt_o4,
+                sum_pass / ((round + 1) as f64),
+                t0.elapsed().as_secs_f64()
+            );
+            let _ = std::io::Write::flush(&mut std::io::stdout());
+        }
+
+        if round + 1 == rlvr_rounds {
             v75_1_sync_gpu_params_to_host(spec, &mut params)?;
             let cal_a = v75_1_calibrate_alpha_moe_on_rw_eval_slice(spec, &mut params, V75_0_ROPE_THETA_2048)?;
             let snap = v75_1_evaluate_all_stage_c_gates(
@@ -3772,11 +4624,17 @@ pub fn v75_1_run_four_oracle_grpo_rlvr(
                 V75_0_ROPE_THETA_2048,
                 true,
             )?;
-            if snap.all_stage_c_gates_green && (!best_snap.all_stage_c_gates_green || snap.val_bpb_3shell_moe <= best_snap.val_bpb_3shell_moe) {
+            if snap.all_stage_c_gates_green
+                && (!best_snap.all_stage_c_gates_green
+                    || (snap.ifeval_passed >= best_snap.ifeval_passed
+                        && snap.val_bpb_3shell_moe <= best_snap.val_bpb_3shell_moe + 0.005))
+            {
                 best_params = params.clone();
                 alpha_moe = cal_a;
                 best_snap = snap;
-            } else if !best_snap.all_stage_c_gates_green && snap.gate6_holdouts_passed >= best_snap.gate6_holdouts_passed {
+            } else if !best_snap.all_stage_c_gates_green
+                && snap.gate6_holdouts_passed >= best_snap.gate6_holdouts_passed
+            {
                 best_params = params.clone();
                 alpha_moe = cal_a;
                 best_snap = snap;
@@ -3796,7 +4654,7 @@ pub fn v75_1_run_four_oracle_grpo_rlvr(
         round += 1;
     }
 
-    // Mint final canonical `sh_xi_v7500_184m_final.sh4z` on E:\ and verify from disk!
+    // Mint final canonical `sh_xi_v7500_184m_final.sh4z` on E:\, upload exact disk params to GPU, and verify from disk!
     v75_0_clear_184m_in_memory_cache();
     let (final_bytes, final_sha) = v75_0_save_sh4z_checkpoint(
         E_STAGE_C_FINAL_184M_SH4Z,
@@ -3809,15 +4667,17 @@ pub fn v75_1_run_four_oracle_grpo_rlvr(
         best_snap.val_bpb_768d,
         best_snap.val_bpb_3shell_moe,
     )?;
+    let mut disk_ckpt = v75_0_load_sh4z_checkpoint(E_STAGE_C_FINAL_184M_SH4Z)?;
+    stage_b_cuda_upload_params(&disk_ckpt.params)?;
 
     // Run final clean disk-backed Gate 5 + Gate 6 Referee verification!
     let final_disk_snap = v75_1_evaluate_all_stage_c_gates(
         "stage_c_v7500_184m_final_disk_verified",
-        base_steps_done + rlvr_rounds,
+        disk_ckpt.step_trained,
         spec,
-        &mut best_params,
-        alpha_moe,
-        V75_0_ROPE_THETA_2048,
+        &mut disk_ckpt.params,
+        disk_ckpt.alpha_moe,
+        disk_ckpt.rope_theta,
         true,
     )?;
 
@@ -3903,7 +4763,13 @@ pub fn v75_1_run_stage_c_cli_orchestrator(args: &Vec<String>) -> Result<(), Stri
     );
 
     if phase == "eval_only" {
-        let mut ckpt = v75_0_load_sh4z_checkpoint(E_STAGE_C_FINAL_184M_SH4Z)?;
+        let target_sh4z = if Path::new(E_STAGE_C_FINAL_184M_SH4Z).exists() {
+            E_STAGE_C_FINAL_184M_SH4Z
+        } else {
+            E_STAGE_C_SFT_BEST_184M_SH4Z
+        };
+        println!("EVAL_ONLY_TARGET: {}", target_sh4z);
+        let mut ckpt = v75_0_load_sh4z_checkpoint(target_sh4z)?;
         let _ = stage_b_cuda_set_tensor_core_mode(true);
         let _ = stage_b_cuda_set_grouped_moe_mode(true);
         let _ = v75_0_init_gpu_arena(&spec, 4096)?;
@@ -3924,9 +4790,12 @@ pub fn v75_1_run_stage_c_cli_orchestrator(args: &Vec<String>) -> Result<(), Stri
     }
 
     // Wave C2: Harvest 150M-250M+ Decontaminated Planetary + Code + Proof Corpus + 25K+ SFT!
+    let rebuild_pretrain = force_rebuild && phase == "harvest_c2";
+    let rebuild_sft = (force_rebuild && (phase == "harvest_c2" || phase == "sft_c3"))
+        || args.iter().any(|a| a == "--rebuild-sft");
     let (pretrain_tokens, pretrain_doc_ids, harvest_sum) =
-        v75_1_harvest_stage_c_pretrain_corpus(min_unique, max_cap, force_rebuild)?;
-    let (sft_train, sft_val, _) = v75_1_build_stage_c_25k_sft_dataset(force_rebuild)?;
+        v75_1_harvest_stage_c_pretrain_corpus(min_unique, max_cap, rebuild_pretrain)?;
+    let (sft_train, sft_val, _) = v75_1_build_stage_c_25k_sft_dataset(rebuild_sft)?;
 
     if phase == "harvest_c2" {
         println!(

@@ -156,7 +156,7 @@ namespace SovereignManifoldDesktop
             _onRunAction = onRunAction;
             _onLaunchVesperIk = onLaunchVesperIk;
 
-            this.Text = "ACT-Omega v74.4.0 Desktop Widget (SH4Z v7400 | Vesper OS + 6-Pool SH-XI Work-Steal | Awaiting :8097 Telemetry)";
+            this.Text = "ACT-Omega v75.0.0 Desktop Widget (SH4Z v7400 | Vesper OS + SH-XI 184M + OpenZIM | Awaiting :8097 Telemetry)";
             this.FormBorderStyle = FormBorderStyle.None;
             this.StartPosition = FormStartPosition.Manual;
             this.Size = new Size(430, 295);
@@ -186,7 +186,7 @@ namespace SovereignManifoldDesktop
         public void UpdateTelemetry(TelemetryData t)
         {
             _tel = t;
-            this.Text = "ACT-Omega " + (t.Online ? t.FormatReleaseVersion() + " Desktop Widget (SH4Z v7400 | Vesper OS + 6-Pool SH-XI Work-Steal | Live Telemetry)" : "v74.4.0 Desktop Widget (SH4Z v7400 | Vesper OS + 6-Pool SH-XI Work-Steal | UNMEASURED/OFFLINE)");
+            this.Text = "ACT-Omega " + (t.Online ? t.FormatReleaseVersion() + " Desktop Widget (SH4Z v7400 | Vesper OS + SH-XI 184M + OpenZIM | Live Telemetry)" : "v75.0.0 Desktop Widget (SH4Z v7400 | Vesper OS + SH-XI 184M + OpenZIM | UNMEASURED/OFFLINE)");
             if (this.Visible)
             {
                 this.Invalidate();
@@ -316,7 +316,7 @@ namespace SovereignManifoldDesktop
                         g.DrawRectangle(borderPen, 0, 0, this.Width - 1, this.Height - 1);
                     }
 
-                    // [\u03A974] badge
+                    // [\u03A975] badge
                     Rectangle badgeRect = new Rectangle(6, 5, 44, 28);
                     using (SolidBrush bBg = new SolidBrush(Color.FromArgb(17, 23, 36)))
                     using (Pen pB = new Pen(Color.FromArgb(0, 229, 160), 1.0f))
@@ -326,15 +326,15 @@ namespace SovereignManifoldDesktop
                         g.DrawRectangle(pB, badgeRect);
                         string badgeVer = _tel.Online && _tel.FormatReleaseVersion().StartsWith("v")
                             ? "\u03A9" + _tel.FormatReleaseVersion().Substring(1)
-                            : "\u03A974.4";
+                            : "\u03A975.0";
                         g.DrawString(badgeVer, fBdg, brAmber, 9, 10);
                     }
 
                     // Status ticker
                     string line1 = _tel.Online
-                        ? string.Format("ACT-OMEGA {0} (VESPER OS + 6-POOL SH-XI | {1} | {2})",
+                        ? string.Format("ACT-OMEGA {0} (VESPER OS + SH-XI 184M | {1} | {2})",
                             _tel.FormatReleaseVersion(), _tel.FormatChainLabel(), _tel.FormatLeanBadge(false))
-                        : "ACT-OMEGA v74.4.0 (VESPER OS + 6-POOL SH-XI | UNMEASURED/OFFLINE)";
+                        : "ACT-OMEGA v75.0.0 (VESPER OS + SH-XI 184M | UNMEASURED/OFFLINE)";
                     string line2 = _tel.Online
                         ? string.Format("{0:0.0}k ops | RTX {1:0}C | P10 {2:0}C | P8 {3:0}C | FNO={4:0.0000}",
                             _tel.ClusterKops, _tel.RtxTemp, _tel.P10Temp, _tel.P8Temp, _tel.FnoL2Err)
@@ -358,8 +358,8 @@ namespace SovereignManifoldDesktop
                     }
 
                     string miniHudHeader = _tel.Online
-                        ? string.Format("ACT-OMEGA {0} (SH-XI v7400 | LIVE TELEMETRY) [MINI-HUD]", _tel.FormatReleaseVersion())
-                        : "ACT-OMEGA v74.4.0 (SH-XI v7400 | UNMEASURED/OFFLINE) [MINI-HUD]";
+                        ? string.Format("ACT-OMEGA {0} (SH-XI v7500 | LIVE TELEMETRY) [MINI-HUD]", _tel.FormatReleaseVersion())
+                        : "ACT-OMEGA v75.0.0 (SH-XI v7500 | UNMEASURED/OFFLINE) [MINI-HUD]";
                     g.DrawString(miniHudHeader, fTitle, brAmber, 12, 10);
 
                     Brush statusBr = _tel.Online ? brGreen : brRed;
@@ -473,14 +473,14 @@ namespace SovereignManifoldDesktop
             }
 
             ContextMenu menu = new ContextMenu();
-            _miStatus = new MenuItem("ACT-Omega v74.4.0 | Awaiting :8097 Telemetry...");
+            _miStatus = new MenuItem("ACT-Omega v75.0.0 | Awaiting :8097 Telemetry...");
             _miStatus.Enabled = false;
             menu.MenuItems.Add(_miStatus);
             menu.MenuItems.Add("-");
 
-            // Feature 11: 8 Unified Functional Domains Submenu + v74.4.0 Vesper OS / 6-Pool SH-XI / 15-Station Omega Labs Suite
-            MenuItem miShXi = new MenuItem("ACT-Omega v74.4.0 (Vesper OS, 6-Pool SH-XI, 15-Station Labs & VPC Mesh — T357..T442)");
-            miShXi.MenuItems.Add(new MenuItem("SH-XI 3-Shell + 32/256 MoE Converse (T361)", (s, e) => ExecuteClusterAction("/api/v1/sovereign_harmonic/xi/week2/converse?prompt=Verify+SH-XI+v74.4.0+status", "SH-XI CONVERSE T361")));
+            // Feature 11: 8 Unified Functional Domains Submenu + v75.0.0 SH-XI 184M / OpenZIM / Vesper OS / 15-Station Omega Labs Suite
+            MenuItem miShXi = new MenuItem("ACT-Omega v75.0.0 (SH-XI-v7500-184M, OpenZIM/OSM, Vesper OS & Labs — T357..T448)");
+            miShXi.MenuItems.Add(new MenuItem("SH-XI 3-Shell + 32/256 MoE Converse (T361)", (s, e) => ExecuteClusterAction("/api/v1/sovereign_harmonic/xi/week2/converse?prompt=Verify+SH-XI+v75.0.0+status", "SH-XI CONVERSE T361")));
             miShXi.MenuItems.Add(new MenuItem("SH-XI 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU Work-Steal (T440)", (s, e) => ExecuteClusterAction("/api/v1/sh_xi/trisilicon_worksteal_accelerate", "SH-XI 6-POOL WORK-STEAL T440")));
             miShXi.MenuItems.Add(new MenuItem("Vesper OS v74.4.0 Hybrid Win11+Ubuntu 26.04 Microkernel (T428)", (s, e) => ExecuteClusterAction("/api/v1/vesper_os/v74_4_hybrid_microkernel", "VESPER OS V74.4 MICROKERNEL T428")));
             miShXi.MenuItems.Add(new MenuItem("Nanoda Second-Kernel 3-Axiom Lean 4 Verifier (T419)", (s, e) => ExecuteClusterAction("/api/v1/v74_4/nanoda_3axiom_audit", "NANODA 3-AXIOM AUDIT T419")));
@@ -495,7 +495,11 @@ namespace SovereignManifoldDesktop
             miShXi.MenuItems.Add(new MenuItem("Cloudflare VPC Mesh Registry Probe (T400)", (s, e) => ExecuteClusterAction("/api/v1/tools/t400", "VPC MESH PROBE T400")));
             miShXi.MenuItems.Add(new MenuItem("Hyperdrive PGWire -> DuckDB Query (T403)", (s, e) => ExecuteClusterAction("/api/v1/tools/t403", "HYPERDRIVE DUCKDB T403")));
             miShXi.MenuItems.Add(new MenuItem("CHAIN 418 Master Certification (T418 — Preserved)", (s, e) => ExecuteClusterAction("/api/v1/chain418/master_certification", "CHAIN 418 MASTER CERT")));
-            miShXi.MenuItems.Add(new MenuItem("CHAIN 442 Master Certification (T442 — Live 1,060 QED)", (s, e) => ExecuteClusterAction("/api/v1/chain442/master_certification", "CHAIN 442 MASTER CERT")));
+            miShXi.MenuItems.Add(new MenuItem("CHAIN 442 Master Certification (T442 — Preserved)", (s, e) => ExecuteClusterAction("/api/v1/chain442/master_certification", "CHAIN 442 MASTER CERT")));
+            miShXi.MenuItems.Add(new MenuItem("Planetary OpenZIM Vault Query (T443)", (s, e) => ExecuteClusterAction("/api/v1/tools/t443?q=Rust+ownership", "OPENZIM VAULT T443")));
+            miShXi.MenuItems.Add(new MenuItem("Stage C 184M Checkpointed PTX v2 Audit (T446)", (s, e) => ExecuteClusterAction("/api/v1/tools/t446", "STAGE C PTX V2 AUDIT T446")));
+            miShXi.MenuItems.Add(new MenuItem("4-Oracle GRPO RLVR & Sealed Gate 6 Referee (T447)", (s, e) => ExecuteClusterAction("/api/v1/tools/t447", "4-ORACLE RLVR T447")));
+            miShXi.MenuItems.Add(new MenuItem("CHAIN 448 Master Certification (T448 — Live 1,075 QED)", (s, e) => ExecuteClusterAction("/api/v1/chain448/master_certification", "CHAIN 448 MASTER CERT")));
             menu.MenuItems.Add(miShXi);
 
             MenuItem miUnified = new MenuItem("Unified Functional Domains (8 Groups / Live Tools)");
@@ -541,32 +545,32 @@ namespace SovereignManifoldDesktop
             menu.MenuItems.Add(new MenuItem("Sync 16.00MiB Bijected .npage+.spage+.e8z SHM (P8 + P10)", (s, e) => ExecuteClusterAction("/api/v1/shm/p8_npage_bridge", "SYNC .NPAGE+.SPAGE SHM")));
             menu.MenuItems.Add(new MenuItem("Handover Continuum State to Phones + Cloudflare DO", (s, e) => ExecuteClusterAction("HANDOVER_PHONES", "HANDOVER TO PHONES")));
             menu.MenuItems.Add(new MenuItem("Run 6-Layer True-Data Audit (T73 Live Telemetry)", (s, e) => ExecuteClusterAction("/api/v1/diagnostics/v44_self_profiler", "6-LAYER AUDIT")));
-            menu.MenuItems.Add(new MenuItem("Run CHAIN 442 Master Certification (Tools 1..442)", (s, e) => ExecuteClusterAction("/api/v1/chain442/master_certification", "CHAIN 442 MASTER CERT")));
+            menu.MenuItems.Add(new MenuItem("Run CHAIN 448 Master Certification (Tools 1..448)", (s, e) => ExecuteClusterAction("/api/v1/chain448/master_certification", "CHAIN 448 MASTER CERT")));
             menu.MenuItems.Add(new MenuItem("Trigger AEGIS Autonomous Cron Tick", (s, e) => ExecuteClusterAction("/api/v1/aegis/cron_status?action=trigger_now", "AEGIS CRON TICK")));
             menu.MenuItems.Add("-");
             menu.MenuItems.Add(new MenuItem("Zenodo DOI: 10.5281/zenodo.23651696", (s, e) => Process.Start("https://doi.org/10.5281/zenodo.23651696")));
             menu.MenuItems.Add(new MenuItem("OSF DOI: 10.17605/OSF.IO/2XQ5Z", (s, e) => Process.Start("https://osf.io/2xq5z/overview")));
-            menu.MenuItems.Add(new MenuItem("Architecture Specifications (v74.4.0)", (s, e) =>
+            menu.MenuItems.Add(new MenuItem("Architecture Specifications (v75.0.0)", (s, e) =>
             {
                 string liveVer = _tel.FormatReleaseVersion();
                 string liveChain = _tel.FormatChainLabel();
                 string liveLean = _tel.FormatLeanBadge(true);
                 string liveTools = _tel.FormatToolsLabel();
                 MessageBox.Show(
-                    "ACT-Omega Net " + liveVer + " (SH4Z v7400 TLV | Vesper OS v74.4.0 + 6-Pool SH-XI Work-Steal + 15-Station Omega Labs | " + liveChain + " | " + liveLean + ")\n\n" +
+                    "ACT-Omega Net " + liveVer + " (SH4Z v7400 TLV | SH-XI-v7500-184M + Planetary OpenZIM/OSM Lattice | Vesper OS v74.4.0 | " + liveChain + " | " + liveLean + ")\n\n" +
                     "\u2022 Primary Author: Donevin Frownfelter (bospaladin34-crypto)\n" +
                     "\u2022 Vesper 7-Mode Shell: Calm | Labs | HUD (Engineer) | Proof | Vault | Tools | Settings (CLS 0.00)\n" +
                     "\u2022 Vesper OS v74.4.0 Hybrid Microkernel: Win11 (IOCP/ALPC/JobObject/MMCSS) + Ubuntu 26.04 (io_uring/sched_ext/memfd_secret/EROFS) BOOTX64.EFI\n" +
                     "\u2022 Shards / Neurons: 84,480 (Core 21,120 + Exp 21,120 + Tier-3 21,120 + Tier-4 21,120)\n" +
                     "\u2022 Bijected 64B Cachelines: 262,144 (168,960 .npage + 84,480 .spage + 8,704 .e8z = 16.00 MiB)\n" +
                     "\u2022 Synapses: 4,055,040 Synapses (1.35M .npage + 2.70M .spage Auxiliary Bank)\n" +
-                    "\u2022 Sovereign Harmonic XI (SH4Z v7400): 51.36M Params, 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU Work-Steal (E8Key128 KV LUT + K=512 Clustered lm_head)\n" +
+                    "\u2022 Sovereign Harmonic XI Stage C (SH-XI-v7500-184M): 184.22M Total / 91.80M Active Params, 4-Oracle GRPO RLVR + Planetary OpenZIM/OSM Lattice + 6-Pool Work-Steal\n" +
                     "\u2022 15-Station Omega Labs & Cloud VPC: Dynamic Live Suite Bridge (T405..T418, OMC6/OSP4/OTRI Seqlock Buses), 5-Service QUIC Mesh & TLS PGWire :5439 -> DuckDB + Hyperdrive\n" +
                     "\u2022 Native Gemma 4 Vaults: E4B-it (2.12 GB) + 12B-it (3.17 GB) = 5.30 GB .sh4z\n" +
                     "\u2022 Columns: 1,920 Chair-44 Columns | Sub-Domains: 192 (48 x 4)\n" +
                     "\u2022 Vocabulary: 524,288 (19-bit) Open-Vocab BPE (4,096 Compounds)\n" +
                     "\u2022 Dual-Kernel Formal Proofs: " + liveLean + " via lean.exe + nanoda_bin.exe (propext, Classical.choice, Quot.sound)\n" +
-                    "\u2022 Tools: " + liveTools + " (" + liveChain + ") + 78 (:8097) + 14 (:8099) = 92 Gemini MCP Tools\n" +
+                    "\u2022 Tools: " + liveTools + " (" + liveChain + ") + 84 (:8097) + 14 (:8099) = 98 Gemini MCP Tools\n" +
                     "\u2022 Foundational Citations: Maryna S. Viazovska (E8 & Leech Sphere Packing & Universal Optimality)\n\n" +
                     "Permanent Archival DOIs:\n" +
                     "\u2022 Zenodo: 10.5281/zenodo.23651696\n" +
@@ -589,7 +593,7 @@ namespace SovereignManifoldDesktop
 
             _trayIcon = new NotifyIcon();
             _trayIcon.Icon = BuildDynamicSovereignIcon(false);
-            _trayIcon.Text = "ACT-Omega v74.4.0 | Connecting to :8097...";
+            _trayIcon.Text = "ACT-Omega v75.0.0 | Connecting to :8097...";
             _trayIcon.ContextMenu = menu;
             _trayIcon.Visible = true;
             _trayIcon.DoubleClick += (s, e) => LaunchNativeDesktopHudWindow();
@@ -700,7 +704,7 @@ namespace SovereignManifoldDesktop
                 using (SolidBrush br = new SolidBrush(online ? Color.FromArgb(0, 229, 160) : Color.FromArgb(233, 78, 52)))
                 using (Font f = new Font("Consolas", 9.0f, FontStyle.Bold))
                 {
-                    g.DrawString("\u03A974", f, br, 3, 9);
+                    g.DrawString("\u03A975", f, br, 3, 9);
                 }
                 IntPtr hIcon = bmp.GetHicon();
                 try
@@ -789,7 +793,7 @@ namespace SovereignManifoldDesktop
             if (endpointOrCmd == "HANDOVER_PHONES")
             {
                 RunLifecycleScript("handover");
-                string handoverVer = _tel.Online ? _tel.FormatReleaseVersion() : "v74.4.0";
+                string handoverVer = _tel.Online ? _tel.FormatReleaseVersion() : "v75.0.0";
                 _trayIcon.ShowBalloonTip(2000, "ACT-Omega " + handoverVer + " Continuum Handover", "16.00MiB Bijected .npage+.spage+.e8z SHM & 6-Layer state handed over to Pixel 8, Pixel 10 & Cloudflare DO.", ToolTipIcon.Info);
                 return;
             }
@@ -913,17 +917,17 @@ namespace SovereignManifoldDesktop
                         {
                             _widgetForm.UpdateTelemetry(_tel);
                             string tipVer = _tel.FormatReleaseVersion();
-                            string tipBadge = tipVer.StartsWith("v") ? "\u03A9" + tipVer.Substring(1) : "\u03A974.4";
+                            string tipBadge = tipVer.StartsWith("v") ? "\u03A9" + tipVer.Substring(1) : "\u03A975.0";
                             string tip = _tel.Online
                                 ? string.Format("{0} | {1:0}k ops | FNO L2={2:0.0000} Re={3:0} | RTX {4:0}C",
                                     tipBadge, _tel.ClusterKops, _tel.FnoL2Err, _tel.NavierReynolds, _tel.RtxTemp)
-                                : "\u03A974.4 | UNMEASURED/OFFLINE (:8097)";
+                                : "\u03A975.0 | UNMEASURED/OFFLINE (:8097)";
                             if (tip.Length > 63) tip = tip.Substring(0, 63);
                             _trayIcon.Text = tip;
                             _miStatus.Text = _tel.Online
                                 ? string.Format("ACT-Omega {0} | {1:0.0}k ops/s | {2} | {3}",
                                     _tel.FormatReleaseVersion(), _tel.ClusterKops, _tel.FormatLeanBadge(false), _tel.FormatToolsLabel())
-                                : "ACT-Omega v74.4.0 | UNMEASURED/OFFLINE (:8097)";
+                                : "ACT-Omega v75.0.0 | UNMEASURED/OFFLINE (:8097)";
                         });
                     }
                 }

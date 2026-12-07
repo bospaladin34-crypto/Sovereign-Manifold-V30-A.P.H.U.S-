@@ -1,0 +1,63 @@
+{
+  "status": "MEASURED",
+  "stage": "Stage_C_SH_XI_v7500_184M_Planetary_ScaleUp",
+  "version": "v75.0.0",
+  "model_arch": "SH-XI-v7500-184M",
+  "total_params_fp32": 184223936,
+  "active_params_per_token": 91795968,
+  "num_layers": 16,
+  "alpha_moe": 1.0000,
+  "rope_theta_extended": 50000.0,
+  "corpus": {
+    "unique_bpe16k_tokens": 239999149,
+    "unique_documents": 206359,
+    "verified_zim_archives": 12,
+    "surviving_eval_overlaps": 0,
+    "seed_tokens_injected": 0,
+    "u16bin_sha256": "b9c180327c799ee69cab7acf40bbbbc5e56db92b762a1634e9d0e276650c826b"
+  },
+  "init_ablation_5m": {
+    "winning_arm": "warmstart_50m",
+    "arm_w_bpb_3shell_moe": 2.693275,
+    "arm_c_bpb_3shell_moe": 2.979436
+  },
+  "pretrain_and_sft": {
+    "cusum_rollbacks": 0,
+    "sft_train_samples": 42646,
+    "sft_val_samples": 2244,
+    "sft_prompt_grad_norm": 0.000000000000e0,
+    "sft_init_val_ce": 3.975912,
+    "sft_best_val_ce": 0.050075
+  },
+  "four_oracle_grpo_rlvr": {
+    "disjoint_tasks": 389,
+    "rounds": 64,
+    "oracle1_dual_avf_rustc_evals": 128,
+    "oracle2_lean4_evals": 128,
+    "oracle3_duckdb_sql_evals": 168,
+    "oracle4_openzim_vault_evals": 88,
+    "mean_group_pass_rate": 0.5820
+  },
+  "organic_evaluation": {
+    "val_bpb_384d": 2.642268,
+    "val_bpb_768d": 2.640430,
+    "val_bpb_3shell_moe": 2.628657,
+    "monotonic_shells": true,
+    "beats_stage_b_2_8318_bpb": true,
+    "t362_all_4_pass": true,
+    "t366_fsm_and_abstain_pass": true,
+    "ifeval_lite_64_passed": 62,
+    "gauntlet_8turn_passed": 8,
+    "t368_l0_rustc_pass": true,
+    "stage_b_unseen_holdouts_passed": 5,
+    "stage_c_sealed_gate6_holdouts_passed": 8,
+    "gate6_long_context_prompt_tokens": 993,
+    "seed_tokens_injected": 0,
+    "all_stage_c_gates_green": true
+  },
+  "final_checkpoint": {
+    "path": "E:\\Sovereign_Manifold_SSD_Vault\\weights\\sh_xi_v7500_stage_c\\sh_xi_v7500_184m_final.sh4z",
+    "bytes": 736896192,
+    "sha256": "1615fee5e10a60466e605eb9195a26bc80068edd17c53522d45beba0616a87d0"
+  }
+}

@@ -1,6 +1,6 @@
 {
     "schema":  "ACT_OMEGA_LEAN4_COMPILER_VERIFICATION_RECEIPT_V2",
-    "version":  "v74.4.0",
+    "version":  "v75.0.0",
     "lean_file":  "03_vault/lean4/SovereignManifoldTheorems.lean",
     "lean_mirror":  "01_l0_rust/lean4/SovereignManifoldTheorems.lean",
     "lean_sha256":  "7f8c1d55463be3043a3d22ef39165f300f7aad05b557e2ea8b2b3fe77c73140d",
@@ -17,7 +17,7 @@
     "hmac_algorithm":  "RFC2104_HMAC_SHA256",
     "hmac_sha256":  "2a9cd6e0c3eb53d7b73b17d7220a4764bcf2a948b0094403e2486b0d221e9e64",
     "trust_boundary":  "RFC2104_HMAC_SHA256 signed externally by 00_control/Verify-Lean4IndependentReceipt.ps1 using the local external operator key (ACT_OMEGA_OPERATOR_KEY / ~/.act_omega_operator_vault_key). Closes C1 in-process Rust self-writing and unsigned receipt spoofing; same-OS-user principal isolation would require an offline/FIDO2 asymmetric signature verified against a public key.",
-    "compiler_elapsed_ms":  25678,
-    "verify_elapsed_ms":  25678,
-    "verified_at_utc":  "2026-12-06T04:46:09Z"
+    "compiler_elapsed_ms":  27058,
+    "verify_elapsed_ms":  27058,
+    "verified_at_utc":  "2026-12-07T00:35:36Z"
 }

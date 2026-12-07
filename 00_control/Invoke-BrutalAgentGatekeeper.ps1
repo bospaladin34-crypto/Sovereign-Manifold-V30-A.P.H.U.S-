@@ -64,11 +64,11 @@ function Test-Lean4ThresholdCheck {
     $sorryCount = ([regex]::Matches($leanText, '\bsorry\b')).Count
     $trivialEqCount = ([regex]::Matches($leanText, ':\s*(\w+)\s*=\s*\1\s*:=')).Count
     $trivialCommCount = ([regex]::Matches($leanText, '\(a\s+b\s*:\s*Nat\)\s*:\s*a\s*\+\s*b\s*=\s*b\s*\+\s*a')).Count
-    if ($thmCount -lt 1060) {
-        $errs.Add("LEAN4_COUNT_LOW: Found $thmCount theorems in $LeanPath (Req: >= 1060)")
+    if ($thmCount -lt 1075) {
+        $errs.Add("LEAN4_COUNT_LOW: Found $thmCount theorems in $LeanPath (Req: >= 1075)")
     }
-    if ($ReportedCount -ge 0 -and ($ReportedCount -lt 1060 -or $ReportedCount -ne $thmCount)) {
-        $errs.Add("LEAN4_REPORTED_MISMATCH: Reported $ReportedCount theorems != live $thmCount (Req: >= 1060 and exact match)")
+    if ($ReportedCount -ge 0 -and ($ReportedCount -lt 1075 -or $ReportedCount -ne $thmCount)) {
+        $errs.Add("LEAN4_REPORTED_MISMATCH: Reported $ReportedCount theorems != live $thmCount (Req: >= 1075 and exact match)")
     }
     if ($sorryCount -gt 0) {
         $errs.Add("LEAN4_SORRY_FOUND: Found $sorryCount 'sorry' tokens (Req: 0)")
@@ -1526,7 +1526,7 @@ function Run-StaticGatekeeperChecks {
         } else {
             $lrObj = Get-Content -Raw $leanRecPath | ConvertFrom-Json
             $liveLeanSha = (Get-FileHash "$RepoRoot\03_vault\lean4\SovereignManifoldTheorems.lean" -Algorithm SHA256).Hash.ToLowerInvariant()
-            if (([string]$lrObj.lean_sha256).ToLowerInvariant() -ne $liveLeanSha -or [int]$lrObj.theorem_count -lt 1060 -or [int]$lrObj.sorry_count -ne 0 -or [int]$lrObj.axiom_count -ne 0) {
+            if (([string]$lrObj.lean_sha256).ToLowerInvariant() -ne $liveLeanSha -or [int]$lrObj.theorem_count -lt 1075 -or [int]$lrObj.sorry_count -ne 0 -or [int]$lrObj.axiom_count -ne 0) {
                 $failures.Add("LEAN4_RECEIPT_DRIFT_CI: Receipt lean_sha256/theorem_count mismatch against SovereignManifoldTheorems.lean")
             }
         }
@@ -1867,7 +1867,7 @@ if ($TestNegativeCloudflareInjection) {
         $vLeanLow = Test-Lean4ThresholdCheck -LeanPath $fLeanLow
         $vLeanLive = Test-Lean4ThresholdCheck -LeanPath "$RepoRoot\03_vault\lean4\SovereignManifoldTheorems.lean" -ReportedCount $liveThmCntNeg
         $vLeanMismatch = Test-Lean4ThresholdCheck -LeanPath "$RepoRoot\03_vault\lean4\SovereignManifoldTheorems.lean" -ReportedCount $belowFloorCnt
-        if ($liveThmCntNeg -ge 1060 -and $vLeanLow.Count -gt 0 -and $vLeanMismatch.Count -gt 0 -and $vLeanLive.Count -eq 0) {
+        if ($liveThmCntNeg -ge 1075 -and $vLeanLow.Count -gt 0 -and $vLeanMismatch.Count -gt 0 -and $vLeanLive.Count -eq 0) {
             Write-Host "  [NEG-TEST 5/5 LEAN $belowFloorCnt] [PASS] $belowFloorCnt-theorem fixture rejected ($($vLeanLow[0])) | $belowFloorCnt-report rejected | $liveThmCntNeg live passed" -ForegroundColor Green
         } else {
             Write-Host "  [NEG-TEST 5/5 LEAN $belowFloorCnt] [FAIL] Lean threshold negative check failed (live=$liveThmCntNeg lowErrs=$($vLeanLow.Count) misErrs=$($vLeanMismatch.Count) liveErrs=$($vLeanLive.Count))" -ForegroundColor Red
@@ -2125,7 +2125,7 @@ if ($FullAudit) {
     $liveLeanCount = Get-LiveLean4TheoremCount -LeanPath "$RepoRoot\03_vault\lean4\SovereignManifoldTheorems.lean"
     $failures = Run-StaticGatekeeperChecks
     if ($failures.Count -eq 0) {
-        Write-Host "  [1-12 STATIC INVARIANTS][PASS] Zero-Bracket(v33..v74+)=0 | Lean4=$liveLeanCount(>=1060, HMAC=OK) | Wave5D=41/41 | CGNAT_IPs=0 | HUD/Mobile/Agent Mirrors=LOCKED | Secrets/CF/PixelSerials=0 | GSC 7-Mirror=LOCKED" -ForegroundColor Green
+        Write-Host "  [1-12 STATIC INVARIANTS][PASS] Zero-Bracket(v33..v75+)=0 | Lean4=$liveLeanCount(>=1075, HMAC=OK) | Wave5D=41/41 | CGNAT_IPs=0 | HUD/Mobile/Agent Mirrors=LOCKED | Secrets/CF/PixelSerials=0 | GSC 7-Mirror=LOCKED" -ForegroundColor Green
     } else {
         foreach ($f in $failures) {
             Write-Host "  [STATIC FAIL] $f" -ForegroundColor Red
@@ -2309,16 +2309,17 @@ if ($FullAudit) {
         $c312 = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/chain312/master_certification" -Headers $opHdrs -TimeoutSec 20
         $c316 = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/chain316/master_certification" -Headers $opHdrs -TimeoutSec 20
         $c350 = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/chain350/master_certification" -Headers $opHdrs -TimeoutSec 120
-        $c362 = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/chain362/master_certification" -Method Post -Body '{}' -ContentType 'application/json' -Headers $opHdrs -TimeoutSec 180
-        $c368 = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/chain368/master_certification" -Method Post -Body '{}' -ContentType 'application/json' -Headers $opHdrs -TimeoutSec 360
+        $c362 = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/chain362/master_certification" -Method Post -Body '{}' -ContentType 'application/json' -Headers $opHdrs -TimeoutSec 300
+        $c368 = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/chain368/master_certification" -Method Post -Body '{}' -ContentType 'application/json' -Headers $opHdrs -TimeoutSec 900
         $c418 = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/chain418/master_certification" -Headers $opHdrs -TimeoutSec 60
         $c442 = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/chain442/master_certification" -Headers $opHdrs -TimeoutSec 60
+        $c448 = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/chain448/master_certification" -Headers $opHdrs -TimeoutSec 60
         $toolsCount = if ($c300.tools_verified) { $c300.tools_verified } else { $c300.total_chain_tools }
         $thmCount = if ($c300.lean4_theorems_qed) { $c300.lean4_theorems_qed } else { $c300.lean4_qed_theorems }
         $c308Tools = if ($c308.tools_verified) { $c308.tools_verified } else { $c308.total_tools }
         $c312Tools = if ($c312.tools_verified) { $c312.tools_verified } else { $c312.total_tools }
         $c316Tools = if ($c316.tools_verified) { $c316.tools_verified } else { $c316.total_tools }
-        $c350HonestOk = ($c350.status -in @("MEASURED", "UNMEASURED/OFFLINE")) -and ($c350.total_tools -eq 350) -and ($liveLeanCount -ge 1060) -and ($c350.lean4_theorems_qed -ge 1060) -and ($c350.lean4_theorems_qed -eq $liveLeanCount)
+        $c350HonestOk = ($c350.status -in @("MEASURED", "UNMEASURED/OFFLINE")) -and ($c350.total_tools -eq 350) -and ($liveLeanCount -ge 1075) -and ($c350.lean4_theorems_qed -ge 1075) -and ($c350.lean4_theorems_qed -eq $liveLeanCount)
         $c362HonestOk = (
             ($c362.status -in @("MEASURED", "UNMEASURED/OFFLINE")) -and
             ($c362.gate_1_corpus_and_minhash.surviving_eval500_overlaps -eq 0) -and
@@ -2328,7 +2329,7 @@ if ($FullAudit) {
             ($c362.gate_4_rtx3050_cuda_pretrain.ptx_loaded -eq $true) -and
             ([double]$c362.gate_4_rtx3050_cuda_pretrain.val_bpb_768d -lt [double]$c362.gate_4_rtx3050_cuda_pretrain.val_bpb_384d) -and
             ($c362.gate_6_lean4_formal_proofs.vault_l0_sha256_synced -eq $true) -and
-            ($c362.gate_6_lean4_formal_proofs.theorem_count -ge 1060) -and
+            ($c362.gate_6_lean4_formal_proofs.theorem_count -ge 1075) -and
             ($c362.gate_6_lean4_formal_proofs.theorem_count -eq $liveLeanCount)
         )
         $c368HonestOk = (
@@ -2341,7 +2342,7 @@ if ($FullAudit) {
             ($c368.gate_2_masked_chatml_sft.rweval500_overlap -eq 0) -and
             ($c368.gate_3_wgsl_rag_and_trisilicon.passed -eq $true) -and
             ($c368.gate_6_lean4_formal_proofs.passed -eq $true) -and
-            ($c368.gate_6_lean4_formal_proofs.theorem_count -ge 1060) -and
+            ($c368.gate_6_lean4_formal_proofs.theorem_count -ge 1075) -and
             ($c368.gate_6_lean4_formal_proofs.theorem_count -eq $liveLeanCount)
         )
         $c418Ok = (
@@ -2349,7 +2350,7 @@ if ($FullAudit) {
             ($c418.tools_total -eq 418) -and
             ($c418.mcp_tools_total -ge 70) -and
             ($c418.lean_sorry_count -eq 0) -and
-            ($c418.lean4_theorems_qed -ge 1060) -and
+            ($c418.lean4_theorems_qed -ge 1075) -and
             ($c418.lean4_theorems_qed -eq $liveLeanCount)
         )
         $c442Ok = (
@@ -2358,14 +2359,25 @@ if ($FullAudit) {
             ($c442.mainline_mcp_tools -eq 78) -and
             ($c442.total_mcp_tools -eq 92) -and
             ($c442.wave5d_seal_intact -eq $true) -and
-            ($c442.lean4_mainline_theorems_qed -ge 1060) -and
+            ($c442.lean4_mainline_theorems_qed -ge 1075) -and
             ($c442.lean4_mainline_theorems_qed -eq $liveLeanCount)
         )
-        if ($c292.status -eq "CHAIN_292_MASTER_CERTIFIED_OK" -and $c292.all_gates_passed -eq $true -and $c292.gates_passed -eq 12 -and $c300.status -match "CHAIN_300" -and $toolsCount -eq 300 -and $thmCount -ge 1060 -and $thmCount -eq $liveLeanCount -and $c308.status -eq "MEASURED" -and $c308Tools -eq 308 -and $c312.status -eq "MEASURED" -and $c312Tools -eq 312 -and $c316.status -eq "MEASURED" -and $c316Tools -eq 316 -and $c350HonestOk -and $c362HonestOk -and $c368HonestOk -and $c418Ok -and $c442Ok) {
-            Write-Host "  [13 CHAIN 292..442]     [PASS] CHAIN292=$($c292.status) | C350=$($c350.status) | C362=$($c362.status) | C368=$($c368.status) | C418=$($c418.status) | C442=$($c442.status)(Tools=$($c442.total_tools),MCP=$($c442.total_mcp_tools),Wave5D=$($c442.wave5d_sealed_files_verified))" -ForegroundColor Green
+        $c448Ok = (
+            ($c448.status -eq "MEASURED") -and
+            ($c448.total_tools -eq 448) -and
+            ($c448.mainline_mcp_tools -eq 84) -and
+            ($c448.total_mcp_tools -eq 98) -and
+            ($c448.wave5d_41_sealed_verified -eq $true) -and
+            ($c448.nanoda_v750_1075qed_verified -eq $true) -and
+            ($c448.stage_c_all_gates_green -eq $true) -and
+            ($c448.lean4_substantive_theorems -ge 1075) -and
+            ($c448.lean4_substantive_theorems -eq $liveLeanCount)
+        )
+        if ($c292.status -eq "CHAIN_292_MASTER_CERTIFIED_OK" -and $c292.all_gates_passed -eq $true -and $c292.gates_passed -eq 12 -and $c300.status -match "CHAIN_300" -and $toolsCount -eq 300 -and $thmCount -ge 1075 -and $thmCount -eq $liveLeanCount -and $c308.status -eq "MEASURED" -and $c308Tools -eq 308 -and $c312.status -eq "MEASURED" -and $c312Tools -eq 312 -and $c316.status -eq "MEASURED" -and $c316Tools -eq 316 -and $c350HonestOk -and $c362HonestOk -and $c368HonestOk -and $c418Ok -and $c442Ok -and $c448Ok) {
+            Write-Host "  [13 CHAIN 292..448]     [PASS] CHAIN292=$($c292.status) | C350=$($c350.status) | C362=$($c362.status) | C368=$($c368.status) | C418=$($c418.status) | C442=$($c442.status) | C448=$($c448.status)(Tools=$($c448.total_tools),MCP=$($c448.total_mcp_tools),ZIMs=$($c448.verified_openzim_archives))" -ForegroundColor Green
         } else {
-            $failures.Add("CHAIN_CERT_AUDIT_FAIL: C292=$($c292.status) C300=$($c300.status) C308=$($c308.status) C312=$($c312.status) C316=$($c316.status) C350=$($c350.status) C362=$($c362.status) C368=$($c368.status) C418=$($c418.status) C442=$($c442.status)")
-            Write-Host "  [13 CHAIN 292..442]     [FAIL] C292=$($c292.status) C350=$($c350.status) C362=$($c362.status) C368=$($c368.status) C418=$($c418.status) C442=$($c442.status)" -ForegroundColor Red
+            $failures.Add("CHAIN_CERT_AUDIT_FAIL: C292=$($c292.status) C300=$($c300.status) C308=$($c308.status) C312=$($c312.status) C316=$($c316.status) C350=$($c350.status) C362=$($c362.status) C368=$($c368.status) C418=$($c368.status) C442=$($c442.status) C448=$($c448.status)")
+            Write-Host "  [13 CHAIN 292..448]     [FAIL] C292=$($c292.status) C350=$($c350.status) C362=$($c362.status) C368=$($c368.status) C418=$($c418.status) C442=$($c442.status) C448=$($c448.status)" -ForegroundColor Red
         }
     } catch {
         $failures.Add("CHAIN_CERT_PROBE_ERR: $_")

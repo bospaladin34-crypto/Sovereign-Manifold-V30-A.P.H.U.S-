@@ -9,16 +9,16 @@ description: >-
   whenever inspecting or upgrading the Cloudflare edge layer.
 ---
 
-# ACT-Omega Cloudflare Edge Continuum & 2026 Free-Tier Runbook (`v74.4.0+`)
+# ACT-Omega Cloudflare Edge Continuum & 2026 Free-Tier Runbook (`v75.0.0+`)
 
 ## 1. Live Named Tunnel & Edge Worker Health Check
 1. Verify local `cloudflared.exe` daemon and Seattle PoP connections:
    `"C:\sovereign_manifold_v31\00_control\cloudflared.exe" tunnel info 9cdea4c4-831d-4ccc-983d-5f7587a98206`
 2. Probe public tunnel and Edge Worker endpoints:
-   - `https://act-omega-net.dev/` (`200 OK`, `data-sovereign-ssr="v74.4.0"`)
+   - `https://act-omega-net.dev/` (`200 OK`, `data-sovereign-ssr="v75.0.0"`)
    - `https://act-omega-net.dev/google6edc0affb12d0455.html` (`200 OK`, exact `53 B` GSC token)
    - `https://api.act-omega-net.dev/api/v1/chain316/master_certification` (`200 OK`, `total_tools: 316`, `lean4_theorems_qed: 840`)
-   - `https://sovereign-loq15-vpc-shadow.bospaladin34.workers.dev/api/v1/edge_continuum/status` (`200 OK`, `tlv_version: 7400`, `lean4_theorems_qed: "1,060 / 1,060"`)
+   - `https://sovereign-loq15-vpc-shadow.bospaladin34.workers.dev/api/v1/edge_continuum/status` (`200 OK`, `tlv_version: 7400`, `lean4_theorems_qed: "1,075 / 1,075"`)
 
 ## 2. 3-Mirror Edge Worker Deployment & D1 Telemetry Sync
 1. Edit `00_control/cloudflare_edge/worker_vpc_shadow_v3700.js` and mirror 1:1 to:

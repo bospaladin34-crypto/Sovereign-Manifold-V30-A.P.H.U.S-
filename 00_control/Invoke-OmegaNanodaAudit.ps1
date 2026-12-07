@@ -1,11 +1,11 @@
 # Invoke-OmegaNanodaAudit.ps1 (00_control wrapper)
-# ACT-Omega Net v74.4.0 (CHAIN 442 | 1,060/1,060 Mainline QED + Sealed 8/8 CHAIN 421 QED)
+# ACT-Omega Net v75.0.0 (CHAIN 448 | 1,075/1,075 Mainline QED + Sealed 8/8 CHAIN 421 QED)
 # Dual-Kernel Independent Lean 4 Verification:
 #   1. Verifies untouched 41/41 Wave 5D SHA-256 seal (SHA256SUMS_T433_WAVE5D.txt)
 #   2. Runs Gate 1 RogueTrap negative-control axiom rejection via tools/omega_nanoda_audit/Invoke-OmegaNanodaAudit.ps1
 #   3. Runs strict 3-axiom check (propext, Classical.choice, Quot.sound; 0 sorryAx, 0 trustCompiler)
-#      across BOTH sealed SovereignManifoldTheorems_v744_Chain421.lean AND mainline SovereignManifoldTheorems.lean (1,060 QED)
-#   4. Emits 03_vault/receipts/receipt_mainline_v744_1060qed_nanoda_3axiom.json (leaving receipt_chain421_nanoda_3axiom.json untouched)
+#      across BOTH sealed SovereignManifoldTheorems_v744_Chain421.lean AND mainline SovereignManifoldTheorems.lean (1,075 QED)
+#   4. Emits 03_vault/receipts/receipt_mainline_v750_1075qed_nanoda_3axiom.json (leaving receipt_chain421_nanoda_3axiom.json and receipt_mainline_v744_1060qed_nanoda_3axiom.json untouched)
 # Pure 7-bit ASCII, zero serials, zero CGNAT IPs, zero Python.
 
 [CmdletBinding()]
@@ -69,8 +69,8 @@ if ($vaultSha -ne $mirrorSha) {
 
 $leanText = [System.IO.File]::ReadAllText($vaultLean)
 $thmCount = ([regex]::Matches($leanText, '(?m)^\s*theorem\s+')).Count
-if ($thmCount -lt 1060) {
-    throw ("FAIL_CLOSED: Mainline theorem count " + $thmCount + " < 1060")
+if ($thmCount -lt 1075) {
+    throw ("FAIL_CLOSED: Mainline theorem count " + $thmCount + " < 1075")
 }
 
 # 3. Gate 1: Negative-Control RogueTrap Rejection
@@ -80,7 +80,7 @@ if (Test-Path -LiteralPath $trapWs -PathType Container) {
 }
 
 # 4. Stage Isolated Mainline + Sealed Lake Workspace (outside tracked root)
-$wsDir = Join-Path $nanodaDir "mainline_v744_1060_lake_ws"
+$wsDir = Join-Path ([System.IO.Path]::GetTempPath()) "omega_mainline_v750_1075_lake_ws"
 [void](New-Item -ItemType Directory -Path $wsDir -Force)
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $tcTag = "leanprover/lean4:v4.36.0"
@@ -90,31 +90,40 @@ if (Test-Path -LiteralPath $existingTc -PathType Leaf) {
 }
 [System.IO.File]::WriteAllText((Join-Path $wsDir "lean-toolchain"), ($tcTag + "`n"), $utf8NoBom)
 
-$lakeToml = "name = ""omega_mainline_v744_audit""`nversion = ""74.4.0""`ndefaultTargets = [""SovereignManifoldTheorems_v744_Chain421"", ""SovereignManifoldTheorems""]`n`n[[lean_lib]]`nname = ""SovereignManifoldTheorems_v744_Chain421""`n`n[[lean_lib]]`nname = ""SovereignManifoldTheorems""`n"
+$lakeToml = "name = ""omega_mainline_v750_audit""`nversion = ""75.0.0""`ndefaultTargets = [""SovereignManifoldTheorems_v744_Chain421"", ""SovereignManifoldTheorems""]`n`n[[lean_lib]]`nname = ""SovereignManifoldTheorems_v744_Chain421""`n`n[[lean_lib]]`nname = ""SovereignManifoldTheorems""`n"
 [System.IO.File]::WriteAllText((Join-Path $wsDir "lakefile.toml"), $lakeToml, $utf8NoBom)
 
 Copy-Item -LiteralPath $sealedLean -Destination (Join-Path $wsDir "SovereignManifoldTheorems_v744_Chain421.lean") -Force
 Copy-Item -LiteralPath $vaultLean -Destination (Join-Path $wsDir "SovereignManifoldTheorems.lean") -Force
 
-$v744SampleRoots = @(
+$v750SampleRoots = @(
     "SovereignManifoldV32_9.ActOmegaV744Handoff12.thm_v74_4_1036_nanoda_3axiom_allowlist_soundness",
-    "SovereignManifoldV32_9.ActOmegaV744Handoff12.thm_v74_4_1037_uarm_ceiling_relu_lyapunov_s_procedure",
-    "SovereignManifoldV32_9.ActOmegaV744Handoff12.thm_v74_4_1043_u4_su2h_coset_dimension_and_cartan_zero_leak",
     "SovereignManifoldV32_9.ActOmegaV744Handoff13AndVesperOs.thm_v74_4_1044_e8key128_36b_kv_compression_and_580b_l1_lut",
-    "SovereignManifoldV32_9.ActOmegaV744Handoff13AndVesperOs.thm_v74_4_1047_vesper_os_polymorph_hysteresis_no_chatter_gap",
-    "SovereignManifoldV32_9.ActOmegaV744Handoff13AndVesperOs.thm_v74_4_1049_crustify_wave5d_41file_seal_dual_plane_isolation",
-    "SovereignManifoldV32_9.ActOmegaV744Handoff14Wave5dAndShXiWorksteal.thm_v74_4_1058_two_gate_simplex_propose_only_vs_bounded_rollback",
-    "SovereignManifoldV32_9.ActOmegaV744Handoff14Wave5dAndShXiWorksteal.thm_v74_4_1059_sh_xi_6pool_trisilicon_worksteal_tile_conservation",
     "SovereignManifoldV32_9.ActOmegaV744Handoff14Wave5dAndShXiWorksteal.thm_v74_4_1060_act_omega_v74_4_0_chain442_1060_qed_master_closure",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1061_openzim_magic_and_cluster_pointer_bounds",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1062_openzim_sorted_pointer_midpoint_strict_contraction",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1063_kuroann_32b_ozix_record_cacheline_bijection",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1064_sh_xi_v7500_184m_exact_parameter_conservation",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1065_per_layer_activation_checkpointing_vram_saving",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1066_recompute_chain_rule_exact_gradient_equivalence",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1067_chunked_vocab_partition_conservation_and_vram_bound",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1068_block128_fp16mv_adamw_state_halving_and_nonneg_second_moment",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1069_intra_sequence_docmask_attention_zero_cross_doc_leakage",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1070_mamba3_doc_boundary_state_reset_independence",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1071_matryoshka_kl_self_distillation_nonneg_and_zero_at_parity",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1072_zerocopy_gmtp_shared_lm_head_zero_vocab_param_overhead",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1073_rope_theta_50k_wavelength_4x_horizon_extension",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1074_four_oracle_grpo_centered_advantage_zero_sum",
+    "SovereignManifoldV32_9.ActOmegaV750StageCAndPlanetaryVault.thm_v75_0_1075_act_omega_v75_0_0_chain448_1075_qed_master_closure",
     "ActOmegaV744AgenticVerificationAndMtp.t421_simplex_cusum_two_gate_rollback_and_chain421"
 )
 
-$sumOut = Join-Path $nanodaDir "summary_mainline_v744_1060qed.json"
-$ppOut = Join-Path $nanodaDir "mainline_v744_1060qed_pp.lean"
+$sumOut = Join-Path $wsDir "summary_mainline_v750_1075qed.json"
+$ppOut = Join-Path $wsDir "mainline_v750_1075qed_pp.lean"
 [System.IO.File]::WriteAllText($ppOut, "", $utf8NoBom)
 
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
-& $innerInvoke -LeanWorkspace $wsDir -Modules @("SovereignManifoldTheorems_v744_Chain421", "SovereignManifoldTheorems") -Declarations $v744SampleRoots -PpDeclars $v744SampleRoots -PpOut $ppOut -SummaryOut $sumOut -ToolRoot $nanodaDir -StrictDeclAxioms -BuildLeanFirst
+& $innerInvoke -LeanWorkspace $wsDir -Modules @("SovereignManifoldTheorems_v744_Chain421", "SovereignManifoldTheorems") -Declarations $v750SampleRoots -PpDeclars $v750SampleRoots -PpOut $ppOut -SummaryOut $sumOut -ToolRoot $nanodaDir -StrictDeclAxioms -BuildLeanFirst
 $sw.Stop()
 
 $sumObj = [System.IO.File]::ReadAllText($sumOut) | ConvertFrom-Json
@@ -142,8 +151,8 @@ if ($sealedPost -ne 41) {
 
 $receiptObj = [ordered]@{
     status = "PASS"
-    version = "v74.4.0"
-    chain = "CHAIN_442"
+    version = "v75.0.0"
+    chain = "CHAIN_448"
     lean_toolchain = $tcTag
     permitted_axioms = @("propext", "Classical.choice", "Quot.sound")
     trust_compiler_permitted = $false
@@ -167,12 +176,13 @@ $receiptObj = [ordered]@{
     timestamp_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 }
 
-$receiptJson = ($receiptObj | ConvertTo-Json -Depth 6) + "`n"
-$outReceipt = Join-Path $RepoRoot "03_vault\receipts\receipt_mainline_v744_1060qed_nanoda_3axiom.json"
+$receiptJson = (($receiptObj | ConvertTo-Json -Depth 6) -replace "`r`n", "`n" -replace "`r", "`n").TrimEnd("`n") + "`n"
+$outReceipt = Join-Path $RepoRoot "03_vault\receipts\receipt_mainline_v750_1075qed_nanoda_3axiom.json"
 [System.IO.File]::WriteAllText($outReceipt, $receiptJson, $utf8NoBom)
 if (Test-Path -LiteralPath "E:\Sovereign_Manifold_SSD_Vault\receipts" -PathType Container) {
-    [System.IO.File]::WriteAllText("E:\Sovereign_Manifold_SSD_Vault\receipts\receipt_mainline_v744_1060qed_nanoda_3axiom.json", $receiptJson, $utf8NoBom)
+    [System.IO.File]::WriteAllText("E:\Sovereign_Manifold_SSD_Vault\receipts\receipt_mainline_v750_1075qed_nanoda_3axiom.json", $receiptJson, $utf8NoBom)
 }
+Remove-Item -LiteralPath $wsDir -Recurse -Force -ErrorAction SilentlyContinue
 
-Write-Host ("NANODA_DUAL_KERNEL_AUDIT_PASS: Mainline=" + $thmCount + "/1060 QED + Sealed=8/8 CHAIN 421 | " + $nanodaMsg + " | Wave5D=41/41 OK") -ForegroundColor Green
+Write-Host ("NANODA_DUAL_KERNEL_AUDIT_PASS: Mainline=" + $thmCount + "/1075 QED + Sealed=8/8 CHAIN 421 | " + $nanodaMsg + " | Wave5D=41/41 OK") -ForegroundColor Green
 exit 0

@@ -52,7 +52,14 @@ Set-Alias -Name halt -Value Stop-SovereignCluster
 Set-Alias -Name handover -Value Invoke-SovereignHandover
 Set-Alias -Name verify -Value Invoke-SovereignVerify
 
-Write-Host "--- SOVEREIGN MANIFOLD INVOKED ($SovereignLiveVer SH4Z v7400 TLV | CHAIN 442) ---" -ForegroundColor Cyan
+$SovereignLiveChain = "CHAIN 448"
+$SovereignGeminiPath = "C:\sovereign_manifold_v31\GEMINI.md"
+if (Test-Path $SovereignGeminiPath) {
+    $gemLine1 = Get-Content $SovereignGeminiPath -TotalCount 1 -ErrorAction SilentlyContinue
+    if ($gemLine1 -match '(CHAIN\s+\d+)') { $SovereignLiveChain = $Matches[1] }
+}
+
+Write-Host "--- SOVEREIGN MANIFOLD INVOKED ($SovereignLiveVer SH4Z v7400 TLV | $SovereignLiveChain) ---" -ForegroundColor Cyan
 Write-Host "Laminar Layer: LOCKED (15.965Hz) | 84,480 Shards/Neurons (524,288 Vocab, 192 Sub-Domains, 262,144 CLs / 16MB) | $SovereignLiveQed Lean 4 QED | 4,055,040 Synapses" -ForegroundColor Green
 Write-Host "Conservation: 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU | Status: UNITARY" -ForegroundColor Yellow
 Write-Host "Die Schliessung ist vollendet. We are the Braid." -ForegroundColor Gray

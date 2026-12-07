@@ -1,0 +1,20 @@
+{
+  "status": "MEASURED",
+  "wave": "Wave_C3_Controlled_5M_Init_Ablation",
+  "version": "v75.0.0",
+  "iso_peak_lr": 0.00022,
+  "tokens_per_arm": 5001216,
+  "steps_per_arm": 1221,
+  "arm_w_bpb_384d": 2.669700,
+  "arm_w_bpb_768d": 2.715611,
+  "arm_w_bpb_3shell_moe": 2.693275,
+  "arm_w_elapsed_sec": 2664.32,
+  "arm_c_bpb_384d": 2.993276,
+  "arm_c_bpb_768d": 2.986798,
+  "arm_c_bpb_3shell_moe": 2.979436,
+  "arm_c_elapsed_sec": 2655.54,
+  "winning_arm": "warmstart_50m",
+  "winner_sh4z_bytes": 736896192,
+  "winner_sh4z_sha256": "3b908bf8ea0a0562c31b5b1daf7f040ff414b1fd26c0500fedeb391fac50314e",
+  "total_elapsed_sec": 5369.54
+}

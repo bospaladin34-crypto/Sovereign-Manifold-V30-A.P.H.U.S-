@@ -1,9 +1,9 @@
 {
     "status":  "MEASURED",
-    "version":  "v74.4.0",
-    "measured_at_utc":  "2026-12-06T03:58:58Z",
-    "e_free_gib":  584.27,
-    "f_free_gib":  2292.65,
+    "version":  "v75.0.0",
+    "measured_at_utc":  "2026-12-07T00:52:55Z",
+    "e_free_gib":  577.87,
+    "f_free_gib":  2136.93,
     "track_a1_all_verified":  true,
     "track_a1_total_bytes":  3593928143,
     "track_a1_archives":  [
@@ -75,16 +75,16 @@
                              {
                                  "archive":  "gutenberg_en_all_2025-11.zim",
                                  "drive":  "F:",
-                                 "state":  "STREAMING_IN_PROGRESS",
-                                 "bytes_on_disk":  8861437952,
-                                 "active_curl_worker":  true
+                                 "state":  "PARTIAL_PAUSED",
+                                 "bytes_on_disk":  85678571272,
+                                 "active_curl_worker":  false
                              },
                              {
                                  "archive":  "planet-latest.osm.pbf",
                                  "drive":  "F:",
-                                 "state":  "STREAMING_IN_PROGRESS",
-                                 "bytes_on_disk":  5823680512,
-                                 "active_curl_worker":  true
+                                 "state":  "VERIFIED_READY",
+                                 "bytes_on_disk":  96205223744,
+                                 "active_curl_worker":  false
                              }
                          ]
 }

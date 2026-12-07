@@ -591,7 +591,9 @@ fn test_m1_item8_live_ota_metadata_and_source_invariants() {
     assert_ne!(meta.ota_version, "30.0.0");
     assert_ne!(meta.ota_version, "UNMEASURED/OFFLINE");
     assert!(
-        meta.ota_version.starts_with("v73.") || meta.ota_version.starts_with("v74."),
+        meta.ota_version.starts_with("v73.")
+            || meta.ota_version.starts_with("v74.")
+            || meta.ota_version.starts_with("v75."),
         "Unexpected ota_version: {}",
         meta.ota_version
     );
@@ -1196,8 +1198,10 @@ fn test_m4_item10_dynamic_version_no_pixel_serials_and_android_parity() {
     // 1. Runtime release version helper must NOT return stale v72.2.0 or Cargo 30.0.0
     let live_ver = v73_2_read_live_release_version();
     assert!(
-        live_ver.starts_with("v73.") || live_ver.starts_with("v74."),
-        "Live release version must start with v73. or v74., got {}",
+        live_ver.starts_with("v73.")
+            || live_ver.starts_with("v74.")
+            || live_ver.starts_with("v75."),
+        "Live release version must start with v73., v74., or v75., got {}",
         live_ver
     );
     assert_ne!(live_ver, "v72.2.0");

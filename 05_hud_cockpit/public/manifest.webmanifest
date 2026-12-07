@@ -1,7 +1,7 @@
 {
-  "name": "ACT-Omega Net v74.4.0 (SH4Z v7400 TLV | Vesper OS v74.4.0 | SH-XI 6-Pool Work-Steal | CHAIN 442 | 1,060/1,060 Lean 4 + Nanoda QED) — Sovereign Harmonic HUD",
+  "name": "ACT-Omega Net v75.0.0 (SH4Z v7400 TLV | SH-XI-v7500-184M + Planetary OpenZIM/OSM Lattice | Vesper OS v74.4.0 | CHAIN 448 | 1,075 / 1,075 Lean 4 + Nanoda QED) — Sovereign Harmonic HUD",
   "short_name": "ACT-Omega HUD",
-  "description": "7-Mode Vesper Mica Shell (CLS 0.00, Vesper OS v74.4.0 Hybrid Microkernel, Interactive 15-Station Labs Tab) & 4-Tier Tri-Silicon Topological Cockpit HUD (SH-XI 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU Work-Steal T440, Dual-Kernel 1,060/1,060 Lean 4 + Nanoda QED + Sealed 8/8 CHAIN 421, 84,480 Neurons, 262,144 Bijected Cachelines, 442 Native Tools, 78 + 14 = 92 MCP Tools, Dual-Pixel versionCode=81, 15.965 Hz Decadic Clock)",
+  "description": "7-Mode Vesper Mica Shell (CLS 0.00, Stage C SH-XI-v7500-184M, Planetary OpenZIM/KuroANN/OSM Lattice, Vesper OS v74.4.0 Hybrid Microkernel, Interactive 15-Station Labs Tab) & 4-Tier Tri-Silicon Topological Cockpit HUD (SH-XI 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU Work-Steal T440, Dual-Kernel 1,075 / 1,075 Lean 4 + Nanoda QED + Sealed 8/8 CHAIN 421, 84,480 Neurons, 262,144 Bijected Cachelines, 448 Native Tools, 84 + 14 = 98 MCP Tools, Dual-Pixel versionCode=82, 15.965 Hz Decadic Clock)",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

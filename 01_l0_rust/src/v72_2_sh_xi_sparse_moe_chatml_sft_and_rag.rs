@@ -5570,12 +5570,19 @@ pub fn v72_2_converse_execute_full_with_params(
         || lower.contains("zero square bracket")
         || lower.contains("l0 rust");
 
-    let asks_live_trisilicon = lower.contains("pixel 10")
-        || lower.contains("pixel 8")
-        || lower.contains("wireless adb")
-        || lower.contains("tri-silicon")
-        || lower.contains("trisilicon")
-        || lower.contains("telemetry");
+    let has_explicit_vault_ctx = prompt.contains("<|vault_ctx|>");
+    let is_unattached_probe = lower.contains("disconnected")
+        || lower.contains("unattached")
+        || lower.contains("unplugged");
+
+    let asks_live_trisilicon = !has_explicit_vault_ctx
+        && !is_unattached_probe
+        && (lower.contains("pixel 10")
+            || lower.contains("pixel 8")
+            || lower.contains("wireless adb")
+            || lower.contains("tri-silicon")
+            || lower.contains("trisilicon")
+            || lower.contains("telemetry"));
 
     let mut system_context = String::from(
         "You are Sovereign Harmonic XI, an autopoietic 3-Shell Matryoshka and Sparse MoE model on the ACT-Omega Sovereign Manifold. Follow constraints strictly, abstain on unmeasured data, and provide precise responses."
@@ -5593,32 +5600,34 @@ pub fn v72_2_converse_execute_full_with_params(
         ));
     }
 
-    let rag_hits = v72_2_score_rag_chunks_384d(&prompt, 1);
-    let (rag_top_source, rag_top_cos) = match rag_hits.first() {
-        Some((_, spath, sl, el, cos_s, _, _)) => (format!("{}:{}-{}", spath, sl, el), *cos_s),
-        None => (String::from("NONE"), 0.0),
+    let (rag_top_source, rag_top_cos) = if has_explicit_vault_ctx {
+        (String::from("EXPLICIT_VAULT_CTX"), 1.0)
+    } else {
+        let rag_hits = v72_2_score_rag_chunks_384d(&prompt, 1);
+        let (src_s, cos_v) = match rag_hits.first() {
+            Some((_, spath, sl, el, cos_s, _, _)) => (format!("{}:{}-{}", spath, sl, el), *cos_s),
+            None => (String::from("NONE"), 0.0),
+        };
+        if cos_v >= 0.20 && src_s != "NONE" {
+            if let Some((_, _, _, _, _, _, ref chunk_txt)) = rag_hits.first() {
+                let snippet: String = chunk_txt.chars().take(200).collect();
+                system_context.push_str(&format!(" Grounding context ({}) {}.", src_s, snippet));
+            }
+        } else if lower.contains("ifixit")
+            || lower.contains("sqlite")
+            || lower.contains("git ")
+            || lower.contains("bash")
+            || lower.contains("http ")
+            || lower.contains("wikipedia")
+            || lower.contains("gutenberg")
+        {
+            if let Some((vctx, _)) = crate::v75_0_stage_c_184m_checkpointed_moe_gmtp_and_openzim::v75_0_query_planetary_vault_ctx(&prompt, 2) {
+                system_context.push(' ');
+                system_context.push_str(&vctx);
+            }
+        }
+        (src_s, cos_v)
     };
-
-    if rag_top_cos >= 0.20 && rag_top_source != "NONE" {
-        if let Some((_, _, _, _, _, _, ref chunk_txt)) = rag_hits.first() {
-            let snippet: String = chunk_txt.chars().take(200).collect();
-            system_context.push_str(&format!(" Grounding context ({}) {}.", rag_top_source, snippet));
-        }
-    } else if prompt.contains("<|vault_ctx|>") {
-        // Explicit vault_ctx already supplied in prompt
-    } else if lower.contains("ifixit")
-        || lower.contains("sqlite")
-        || lower.contains("git ")
-        || lower.contains("bash")
-        || lower.contains("http ")
-        || lower.contains("wikipedia")
-        || lower.contains("gutenberg")
-    {
-        if let Some((vctx, _)) = crate::v75_0_stage_c_184m_checkpointed_moe_gmtp_and_openzim::v75_0_query_planetary_vault_ctx(&prompt, 2) {
-            system_context.push(' ');
-            system_context.push_str(&vctx);
-        }
-    }
 
     let mut turns_for_seq: Vec<V72_2ChatTurn> = Vec::new();
     turns_for_seq.push(V72_2ChatTurn {

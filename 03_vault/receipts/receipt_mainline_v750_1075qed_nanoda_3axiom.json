@@ -1,0 +1,30 @@
+{
+    "status":  "PASS",
+    "version":  "v75.0.0",
+    "chain":  "CHAIN_448",
+    "lean_toolchain":  "leanprover/lean4:v4.36.0",
+    "permitted_axioms":  [
+                             "propext",
+                             "Classical.choice",
+                             "Quot.sound"
+                         ],
+    "trust_compiler_permitted":  false,
+    "sorry_count":  0,
+    "custom_axiom_count":  0,
+    "gate1_rogue_axiom_trap_rejected":  true,
+    "mainline_lean_path":  "03_vault/lean4/SovereignManifoldTheorems.lean",
+    "mainline_lean_sha256":  "7f8c1d55463be3043a3d22ef39165f300f7aad05b557e2ea8b2b3fe77c73140d",
+    "l0_mirror_lean_sha256":  "7f8c1d55463be3043a3d22ef39165f300f7aad05b557e2ea8b2b3fe77c73140d",
+    "mainline_theorems_total":  1075,
+    "sealed_chain421_path":  "05_lean4/SovereignManifoldTheorems_v744_Chain421.lean",
+    "sealed_chain421_sha256":  "5f484d853929b5895a414ed6cb6e5bfe021baa873826ce74304280af74bd9041",
+    "sealed_chain421_theorems_total":  8,
+    "checked_declarations":  1914,
+    "nanoda_message":  "Checked 1914 declarations with no errors",
+    "ndjson_records":  109795,
+    "stream_bytes":  5566466,
+    "stream_sha256":  "0d206c70cc8e820576b45653e9d4cd9a24fe5acd8e0b2bfda666999b57dd15b2",
+    "wave5d_sealed_files":  "41/41 SHA-256 OK",
+    "elapsed_ms":  27347,
+    "timestamp_utc":  "2026-12-07T00:36:08Z"
+}

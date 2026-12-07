@@ -1,8 +1,8 @@
 cff-version: 1.2.0
-message: "If you use the ACT-Omega / Sovereign Manifold runtime (v74.4.0 | Handoffs #12-#14 + Wave 5A-5D + Vesper OS v74.4.0 Hybrid Win11+Ubuntu 26.04 Microkernel + Two-Gate Simplex Read-Back Autonomy + SH-XI-v7400-50M 6-Pool Tri-Silicon Work-Stealing Accelerator + Dual-Kernel Lean 4 + Nanoda 3-Axiom Verification | SH4Z v7400 TLV | CHAIN 442 | 1,060/1,060 Substantive Lean 4 Formal Proofs QED + Sealed 8/8 CHAIN 421 QED | 262,144 Bijected Cachelines | 84,480 Neurons | 4,055,040 Synapses | 78 + 14 MCP Tools), please cite both this repository (Donevin Frownfelter) and the foundational E8 / Leech lattice optimality papers by Maryna S. Viazovska et al."
-title: "ACT-Omega Net v74.4.0 (Vesper OS v74.4.0 Hybrid Microkernel, Wave 5A-5D 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU Work-Stealing & SH-XI-v7400-50M Accelerator, Two-Gate Simplex Read-Back Autonomy, Dual-Kernel Lean 4 + Nanoda 3-Axiom Verification | SH4Z v7400 TLV | CHAIN 442 | 1,060/1,060 Substantive Lean 4 Formal Proofs QED | 262,144 Bijected Cachelines | 84,480 Neurons | 4,055,040 Synapses): Tri-Silicon Topological & E8/Leech Lattice Compute Manifold"
+message: "If you use the ACT-Omega / Sovereign Manifold runtime (v75.0.0 | Stage C SH-XI-v7500-184M Checkpointed Tensor Core MoE + G-MTP + Planetary OpenZIM & OSM Lattice + 4-Oracle Goodhart-Proof GRPO RLVR + Vesper OS v74.4.0 Hybrid Microkernel + Dual-Kernel Lean 4 + Nanoda 3-Axiom Verification | SH4Z v7400 TLV | CHAIN 448 | 1,075/1,075 Substantive Lean 4 Formal Proofs QED + Sealed 8/8 CHAIN 421 QED | 262,144 Bijected Cachelines | 84,480 Neurons | 4,055,040 Synapses | 84 + 14 MCP Tools), please cite both this repository (Donevin Frownfelter) and the foundational E8 / Leech lattice optimality papers by Maryna S. Viazovska et al."
+title: "ACT-Omega Net v75.0.0 (Stage C SH-XI-v7500-184M Checkpointed Hybrid FlashGQA/Mamba-3/DeepSeek-MoE + Zero-Copy G-MTP, Planetary OpenZIM + OSM Knowledge Lattice, 4-Oracle Dual-AVF GRPO RLVR, Dual-Kernel Lean 4 + Nanoda 3-Axiom Verification | SH4Z v7400 TLV | CHAIN 448 | 1,075/1,075 Substantive Lean 4 Formal Proofs QED | 262,144 Bijected Cachelines | 84,480 Neurons | 4,055,040 Synapses): Tri-Silicon Topological & E8/Leech Lattice Compute Manifold"
 type: software
-version: "74.4.0"
+version: "75.0.0"
 doi: "10.5281/zenodo.23651696"
 identifiers:
   - type: doi
@@ -11,7 +11,7 @@ identifiers:
   - type: doi
     value: "10.17605/OSF.IO/2XQ5Z"
     description: "OSF Permanent DOI"
-date-released: "2026-12-01"
+date-released: "2026-12-06"
 url: "https://act-omega-net.dev"
 repository-code: "https://github.com/bospaladin34-crypto/Sovereign-Manifold-V30-A.P.H.U.S-"
 license: MIT

@@ -82,7 +82,8 @@ pub fn v74_3_dispatch_tool_419_nanoda_3axiom_auditor(_payload: &str) -> String {
     let sealed_lean_opt = v74_3_read_file_dual("05_lean4/SovereignManifoldTheorems_v744_Chain421.lean");
     let main_lean_opt = v74_3_read_file_dual("03_vault/lean4/SovereignManifoldTheorems.lean");
     let c421_rec_opt = v74_3_read_file_dual(C_NANODA_CHAIN421_RECEIPT);
-    let main_rec_opt = v74_3_read_file_dual(C_NANODA_MAINLINE_RECEIPT);
+    let main_rec_opt = v74_3_read_file_dual("03_vault/receipts/receipt_mainline_v750_1075qed_nanoda_3axiom.json")
+        .or_else(|| v74_3_read_file_dual(C_NANODA_MAINLINE_RECEIPT));
 
     let nanoda_exe_exists = Path::new("tools/omega_nanoda_audit/nanoda_bin.exe").is_file()
         || Path::new("C:\\sovereign_manifold_v31\\tools\\omega_nanoda_audit\\nanoda_bin.exe").is_file();

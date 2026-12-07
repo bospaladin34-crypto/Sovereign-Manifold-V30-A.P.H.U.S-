@@ -1,7 +1,7 @@
-# 🌌 What's New in ACT-Omega Net `v74.4.0` (`Vesper OS v74.4.0 Hybrid Win11 ⊕ Ubuntu 26.04 Microkernel`, `Wave 5A–5D 6-Pool Tri-Silicon + 4.543 TOPS Edge TPU Work-Stealing & SH-XI-v7400-50M Accelerator`, `Two-Gate Simplex Read-Back Autonomy`, `Dual-Kernel 1,060/1,060 Lean 4 + Nanoda 3-Axiom QED + Sealed 8/8 CHAIN 421`, `Dual-Transport USB/Tailscale Mesh` | `SH4Z v7400 TLV` | `CHAIN 442` | `262,144 Bijected Cachelines` | `84,480 Neurons` | `4,055,040 Synapses` | `78 + 14 Gemini MCP Tools` | `Dual-Pixel versionCode=81`)
+# 🌌 What's New in ACT-Omega Net `v75.0.0` (`Stage C`: `SH-XI-v7500-184M` `184,223,936` Params, `Planetary OpenZIM + OSM Knowledge Lattice`, `4-Oracle Dual-AVF GRPO RLVR`, `Sealed Gate 6 8/8 Certified`, `Vesper OS v74.4.0 Hybrid Microkernel`, `Dual-Kernel 1,075/1,075 Lean 4 + Nanoda 3-Axiom QED + Sealed 8/8 CHAIN 421` | `SH4Z v7400 TLV` | `CHAIN 448` | `262,144 Bijected Cachelines` | `84,480 Neurons` | `4,055,040 Synapses` | `84 + 14 Gemini MCP Tools` | `Dual-Pixel versionCode=82`)
 
 - **Primary Author & Principal Systems Architect**: **Donevin Frownfelter** (`@bospaladin34-crypto`)
-- **Release Tag**: `v74.4.0` (`2026-12-01`, Handoffs `#12–#14` + Wave `5A–5D` 6-Pool Work-Steal + `Vesper OS v74.4.0` Hybrid Microkernel + Dual-Kernel Nanoda 3-Axiom Closure)
+- **Release Tag**: `v75.0.0` (`2026-12-06`, Stage C `SH-XI-v7500-184M` Scale-Up + Planetary `OpenZIM`/`OSM` Knowledge Lattice + 4-Oracle `GRPO` RLVR + Sealed `Gate 6` `8/8` + Dual-Kernel `1,075/1,075` Nanoda 3-Axiom Closure)
 - **Zenodo Permanent DOI**: [`10.5281/zenodo.23651696`](https://doi.org/10.5281/zenodo.23651696)
 - **OSF Permanent DOI**: [`10.17605/OSF.IO/2XQ5Z`](https://osf.io/2xq5z/overview)
 - **Hardware Point-of-Origin**: YubiKey 5C NFC (Dynamic FIDO2 Resident `ED25519-SK` verified via `.ssh/allowed_signers`)
@@ -19,6 +19,17 @@ The `SH4Z v7400` lattice vector quantizer, the constructive $E_8 \oplus E_8 \opl
 See [`CITATION.cff`](./CITATION.cff) for machine-readable BibTeX/CFF attribution.
 
 ---
+
+## 🚀 Key Architectural Milestones in `v75.0.0` (`Stage C`: `v74.4.0` $\to$ `v75.0.0` | `Tools 443–448` | `CHAIN 448` | `1,075/1,075 Lean 4 + Nanoda 3-Axiom QED` | `84 + 14 MCP Tools`)
+
+### 0000000. `v75.0.0` Stage C — `SH-XI-v7500-184M` (`184,223,936` Params / `736,896,192 B` `.sh4z`), 47-Kernel Checkpointed Ampere Tensor Core PTX v2, Planetary `OpenZIM` + `OSM` Knowledge Lattice, 4-Oracle Dual-AVF `GRPO` RLVR & Sealed `Gate 6` (`8/8`) Certification
+- **`SH-XI-v7500-184M` Scale-Up & 47-Kernel Checkpointed PTX v2 (`01_l0_rust/src/v75_0_stage_c_184m_checkpointed_moe_gmtp_and_openzim.rs` & `v75_1_stage_c_corpus_harvester_sft_rlvr_and_gate6.rs`, `0` Square Brackets)**:
+  - Scales `SH-XI` `3.59x` from `51.36M` to **`184,223,936` FP32 parameters (`91,795,968` active/token, `16` hybrid FlashGQA / Mamba-3 SSM / Shared+Fine-Grained `Top-4` DeepSeek-MoE layers + Tail `Top-4` MoE + `2` Zero-Copy `G-MTP` `t+2, t+3` heads, `T = 512 -> 2,048`, `RoPE = 50,000`)** inside RTX 3050 6 GB VRAM via per-layer activation checkpointing (`192 -> 29` slabs), chunked vocab CE+KL (`M_chunk = 512`), block-128 FP16-moment AdamW, and intra-sequence `doc_id` causal masking (`cross_doc_grad = 0.0`, `prompt_grad = 0.0`, `47/47` gradcheck `max_rel_err = 1.515e-2`).
+  - **Empirical `5M` Init Ablation (`warmstart_50m` `2.693275` vs `cold_init` `2.979436` BPB) + Two-Horizon `240M`-Token Pretraining + `42,646`-Sample Held-Out-Selected SFT (`CE: 3.975912 -> 0.050075`) + `64`-Round 4-Oracle `GRPO` RLVR (`512` live oracle evaluations across `:22222` + `:22223` Dual-AVF `/dev/shm` `rustc`, `lean.exe`, `duckdb.exe`, and `OpenZIM <|vault_ctx|>`)**.
+- **Planetary Zero-Unpack `OpenZIM` (`crates/omega_openzim_vault`, `#![forbid(unsafe_code)]`) + `KuroANN` `32B` `OZIX` + `89.6 GiB` Planet `OSM` Lattice (`T443..T448` / `CHAIN 448`, `84 + 14 = 98` MCP Tools)**:
+  - Indexes `12` SHA-256-verified hot `ZIM\x04` vaults on `E:\` (`iFixit` `3.33 GiB` + `9x` `DevDocs` + Alpine Linux + IETF) via $O(\log N)$ sorted pointer binary search + `32B` `KuroANN` records alongside `planet-latest.osm.pbf` (`96,205,223,744 B` `VERIFIED_READY` on `F:\`) and resumable E-core streams for `Wikipedia Maxi` & `Project Gutenberg`.
+- **100% Organic Stage A + Stage B + Sealed Stage C `Gate 6` Closure (`03_vault/receipts/sh_xi_stage_c_184m_scaleup_receipt.json`, `seed_tokens_injected == 0`) & Dual-Kernel `1,075 / 1,075` QED**:
+  - Monotonic `RW-Eval-500` BPB **`2.642268` (`384D`) $\to$ `2.640430` (`768D`) $\to$ `2.628657` (`3-Shell + Top-4 MoE`)**, `Tool 362` `4/4`, `Tool 366` `true`, `IFEval-Lite-64` **`62 / 64 (96.88%)`**, `8-Turn Gauntlet` **`8 / 8`**, `Tool 368` `true`, Stage B Unseen Holdouts **`5 / 5`**, Sealed Stage C `Gate 6` Holdouts **`8 / 8`**, and **`1,075 / 1,075` Lean 4 + Nanoda 3-Axiom QED (`Checked 1914 declarations with no errors`)** + intact `41/41` Wave `5D` seal (`versionCode = 82`, `Ω75.0`).
 
 ## 🚀 Key Architectural Milestones in `v74.4.0` (`v74.1.0` $\to$ `v74.4.0` | `Tools 419–442` | `CHAIN 442` | `1,060/1,060 Lean 4 + Nanoda 3-Axiom QED` | `78 + 14 MCP Tools`)
 

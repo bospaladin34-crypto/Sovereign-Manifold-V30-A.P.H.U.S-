@@ -81,10 +81,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-const val SOVEREIGN_FALLBACK_VERSION = "v74.4.0" // SCAFFOLD: Compiled APK release fallback — dynamically overridden by live /api/v1/health or /api/v1/telemetry release_version
+const val SOVEREIGN_FALLBACK_VERSION = "v75.0.0" // SCAFFOLD: Compiled APK release fallback — dynamically overridden by live /api/v1/health or /api/v1/telemetry release_version
 @Volatile var SOVEREIGN_APP_VERSION: String = SOVEREIGN_FALLBACK_VERSION
 const val SOVEREIGN_TLV_VERSION = "v7400" // SCAFFOLD: Compiled TLV protocol fallback — dynamically overridden by live host tlv_version
-const val SOVEREIGN_CHAIN_TOOLS = 442 // SCAFFOLD: Compiled CHAIN 442 milestone fallback — dynamically overridden by live host tools_count
+const val SOVEREIGN_CHAIN_TOOLS = 448 // SCAFFOLD: Compiled CHAIN 448 milestone fallback — dynamically overridden by live host tools_count
 
 fun normalizeReleaseVersionTag(raw: String?): String {
     val clean = raw?.trim().orEmpty()
@@ -124,7 +124,7 @@ fun formatLeanCountOrOffline(snap: SovereignSnap): String =
     if (snap.hostSynced && snap.leanProofs != null && snap.leanProofs > 0) "${snap.leanProofs}"
     else "UNMEASURED/OFFLINE"
 
-// 60-30-10 Google Gemini + Win11 Dark Mica + Material Design 3 Expressive Telemetry Palette (Vesper Multi-Mode Mica Shell / CHAIN 442)
+// 60-30-10 Google Gemini + Win11 Dark Mica + Material Design 3 Expressive Telemetry Palette (Vesper Multi-Mode Mica Shell / CHAIN 448)
 val BgVoid60 = Color(0xFF070A10)
 val BgPanel60 = Color(0xFF111724)
 val BgInset60 = Color(0xFF0A0F1A)
@@ -347,7 +347,7 @@ class VesperShellState(
         VesperChatTurn(
             id = 1L,
             role = "assistant",
-            text = "Vesper Multi-Mode Mica Shell ($SOVEREIGN_APP_VERSION \u00B7 CHAIN $SOVEREIGN_CHAIN_TOOLS \u00B7 Live Lean 4 QED) is live on your phone. Ask, prove, inspect Unified Omega Labs (T411) & the 16.00 MiB (262,144-CL) manifold, or build zero-bracket L0 kernels \u2014 every response carries a contained 264.dp cryptographic receipt with zero layout shift (CLS 0.00).",
+            text = "Vesper Multi-Mode Mica Shell ($SOVEREIGN_APP_VERSION \u00B7 CHAIN $SOVEREIGN_CHAIN_TOOLS \u00B7 SH-XI-v7500-184M \u00B7 84 + 14 MCP \u00B7 Live Lean 4 QED) is live on your phone. Ask, prove, inspect Planetary OpenZIM Vault (T443..T448), Unified Omega Labs (T411) & the 16.00 MiB (262,144-CL) manifold, or build zero-bracket L0 kernels \u2014 every response carries a contained 264.dp cryptographic receipt with zero layout shift (CLS 0.00).",
             statusBadge = "LOCAL SHM",
             endpointUsed = "Local Android Hardware + SHM Bus",
             receiptSummary = "Constitutional boot verified locally",
@@ -1778,16 +1778,18 @@ val VESPER_DOMAINS_CATALOG: List<VesperDomainDef> = listOf(
         id = 2,
         name = "84.4K Connectome, BPE, QAT Brain & Memory",
         shortName = "Connectome & QAT",
-        toolCount = 29,
+        toolCount = 31,
         writebackCat = "npage_shard_deltas",
         ep = "/api/v1/unified/connectome_qat_memory",
         accent = Color(0xFF00FFCC),
-        desc = "84,480-neuron .npage (10.81 MB) + .spage (5.41 MB), 192-subdomain QAT, 524,288-vocab BPE, and 5W1H metabolic memory.",
+        desc = "84,480-neuron .npage (10.81 MB) + .spage (5.41 MB), SH-XI-v7500-184M + Planetary OpenZIM Vault (T443) & KuroANN OZIX Indexer (T444), 524,288-vocab BPE, and 5W1H metabolic memory.",
         tools = listOf(
             VesperDomainTool(37, "T37", "Connectome Synaptogenesis", "/api/v1/connectome/fno_synaptogenesis"),
             VesperDomainTool(45, "T45", "Metabolic 5W1H Harness", "/api/v1/harness/metabolic_5w1h"),
             VesperDomainTool(65, "T65", "5W1H Router Dispatch", "/api/v1/router/distributed_5w1h_dispatch"),
-            VesperDomainTool(76, "T76", "Omni-Snapshot D1 Sync", "/api/v1/manifold/v44_omni_snapshot")
+            VesperDomainTool(76, "T76", "Omni-Snapshot D1 Sync", "/api/v1/manifold/v44_omni_snapshot"),
+            VesperDomainTool(443, "T443", "OpenZIM Planetary Vault", "/api/v1/tools/t443"),
+            VesperDomainTool(444, "T444", "KuroANN OZIX Indexer", "/api/v1/tools/t444")
         )
     ),
     VesperDomainDef(
@@ -1810,17 +1812,18 @@ val VESPER_DOMAINS_CATALOG: List<VesperDomainDef> = listOf(
         id = 4,
         name = "AVX2/WebGPU Hardware & Elastic Work-Stealing",
         shortName = "AVX2 & WebGPU",
-        toolCount = 32,
+        toolCount = 33,
         writebackCat = "wgsl_kernels",
         ep = "/api/v1/unified/avx2_webgpu_worksteal",
         accent = Color(0xFF56D364),
-        desc = "12-thread Rayon + AVX2 + RTX 3050 CUDA PTX 262,144-cacheline crystallizer, SH-XI 6-Pool Work-Steal (T440), and WebGPU compute leases.",
+        desc = "12-thread Rayon + AVX2 + RTX 3050 CUDA PTX v2 (T446, SH-XI-v7500-184M) 262,144-cacheline crystallizer, SH-XI 6-Pool Work-Steal (T440), and WebGPU compute leases.",
         tools = listOf(
             VesperDomainTool(23, "T23", "E:\\ SSD Vault Merkle32", "/api/v1/storage/ssd_tier2?q=merkle32"),
             VesperDomainTool(77, "T77", "Pixel 8 .npage SHM", "/api/v1/shm/p8_npage_bridge"),
             VesperDomainTool(101, "T101", "AVX2+Rayon Crystallizer", "/api/v1/v50/crystallize_tlv"),
             VesperDomainTool(206, "T206", "P8-APEX Status", "/api/v1/p8_apex/status"),
-            VesperDomainTool(440, "T440", "SH-XI 6-Pool Work-Steal", "/api/v1/sh_xi/trisilicon_worksteal_accelerate")
+            VesperDomainTool(440, "T440", "SH-XI 6-Pool Work-Steal", "/api/v1/sh_xi/trisilicon_worksteal_accelerate"),
+            VesperDomainTool(446, "T446", "Stage C PTX v2 Audit", "/api/v1/tools/t446")
         )
     ),
     VesperDomainDef(
@@ -1859,36 +1862,39 @@ val VESPER_DOMAINS_CATALOG: List<VesperDomainDef> = listOf(
         id = 7,
         name = "Polyglot Compilers, DevTools & Sandboxes",
         shortName = "Polyglot DevTools",
-        toolCount = 48,
+        toolCount = 49,
         writebackCat = "rust_l0",
         ep = "/api/v1/unified/polyglot_compilers_devtools",
         accent = Color(0xFFFFD700),
-        desc = "OmegaLang v16.0 9-target compiler, Unified Omega Labs (T411), Vesper OS v74.4.0 Hybrid Microkernel (T428), GHC 9.8.2 Haskell, Lean 4, zero-bracket L0 Rust, and Symbiotic IDE parity.",
+        desc = "OmegaLang v16.0 9-target compiler, 4-Oracle RLVR & Gate 6 (T447), Unified Omega Labs (T411), Vesper OS v74.4.0 Hybrid Microkernel (T428), GHC 9.8.2 Haskell, Lean 4, and zero-bracket L0 Rust.",
         tools = listOf(
             VesperDomainTool(66, "T66", "Symbiotic IDE Parity", "/api/v1/ide/symbiotic_parity_sync"),
             VesperDomainTool(118, "T118", "SAE Feature Binder", "/api/v1/interp/sae_monosemantic_feature_circuit_binder"),
             VesperDomainTool(301, "T301", "OmegaLang v16 TLV", "/api/v1/v69/omegalang_v16_primary_compiler"),
             VesperDomainTool(354, "T354", "SH-Eval-256 Pass@k", "/api/v1/sovereign_harmonic/week4/sh_eval_256_compiler_pass_at_k_gauntlet"),
             VesperDomainTool(411, "T411", "Unified Omega Labs", "/api/v1/lab/v303/deck"),
-            VesperDomainTool(428, "T428", "Vesper OS v74.4.0", "/api/v1/vesper_os/v744_hybrid_microkernel")
+            VesperDomainTool(428, "T428", "Vesper OS v74.4.0", "/api/v1/vesper_os/v744_hybrid_microkernel"),
+            VesperDomainTool(447, "T447", "4-Oracle RLVR & Gate 6", "/api/v1/tools/t447")
         )
     ),
     VesperDomainDef(
         id = 8,
         name = "Autopoietic Coordinator Bus, E:\\ Vault & Cloudflare D1",
         shortName = "Autopoietic Vault",
-        toolCount = 64,
+        toolCount = 66,
         writebackCat = "tool_outputs",
         ep = "/api/v1/unified/autopoietic_bus_vault_d1",
         accent = Color(0xFFFFFEFB),
-        desc = "5W1H Coordinator Message Bus, CHAIN 442 Master Certification (T442) + CHAIN 418 (T418), 7-stage AEGIS-HARNESS, 9-sink universal E:\\ SSD Vault, DuckDB analytics, and Cloudflare D1 sync.",
+        desc = "5W1H Coordinator Message Bus, 84 + 14 MCP, CHAIN 448 Master Certification (T448) + CHAIN 442 (T442) + CHAIN 418 (T418), DuckDB OSM SQL (T445), 9-sink universal E:\\ SSD Vault, and Cloudflare D1 sync.",
         tools = listOf(
             VesperDomainTool(46, "T46", "MCP Server Portal", "/api/v1/mcp/rpc"),
             VesperDomainTool(48, "T48", "Cloudflare D1 + VPC", "/api/v1/cloudflare/d1_vpc_shadow"),
             VesperDomainTool(90, "T90", "Layer 1.5 Haskell", "/api/v1/v48/haskell_layer15_algebra"),
             VesperDomainTool(317, "T317", "CF 6-Tier Governor", "/api/v1/cloudflare/free_tier_governor"),
             VesperDomainTool(418, "T418", "CHAIN 418 Master Cert", "/api/v1/chain418/master_certification"),
-            VesperDomainTool(442, "T442", "CHAIN 442 Master Cert", "/api/v1/chain442/master_certification")
+            VesperDomainTool(442, "T442", "CHAIN 442 Master Cert", "/api/v1/chain442/master_certification"),
+            VesperDomainTool(445, "T445", "DuckDB OSM SQL", "/api/v1/tools/t445"),
+            VesperDomainTool(448, "T448", "CHAIN 448 Master Cert", "/api/v1/chain448/master_certification")
         )
     )
 )
@@ -1929,6 +1935,10 @@ object VesperMobileBackendClient {
         val basePath = normalizedPath.substringBefore('?')
         val querySuffix = if (normalizedPath.contains('?')) "?" + normalizedPath.substringAfter('?') else ""
         return when (basePath) {
+            "/api/v1/chain448/master_certification" -> listOf(
+                "/api/v1/chain448/master_certification$querySuffix",
+                "/api/v1/tools/t448$querySuffix"
+            )
             "/api/v1/vesper_os/v744_hybrid_microkernel" -> listOf(
                 "/api/v1/vesper_os/v744_hybrid_microkernel$querySuffix",
                 "/api/v1/vesper_os/v74_4_hybrid_microkernel$querySuffix",
@@ -2267,6 +2277,12 @@ fun VesperMobileCalmView(
         val lower = clean.lowercase(Locale.US)
         val modeKind = when {
             routeHint != "auto" -> routeHint
+            lower.contains("chain 448") || lower.contains("chain448") || lower.contains("t448") -> "chain448"
+            lower.contains("t443") || lower.contains("openzim") -> "t443"
+            lower.contains("t444") || lower.contains("kuroann") || lower.contains("ozix") -> "t444"
+            lower.contains("t445") || lower.contains("osm sql") -> "t445"
+            lower.contains("t446") || lower.contains("ptx v2") -> "t446"
+            lower.contains("t447") || lower.contains("4-oracle") || lower.contains("gate 6") -> "t447"
             lower.contains("chain 442") || lower.contains("chain442") || lower.contains("t442") -> "chain442"
             lower.contains("t440") || lower.contains("6-pool") || lower.contains("work-steal") || lower.contains("worksteal") -> "t440"
             lower.contains("t428") || lower.contains("vesper os") || lower.contains("microkernel") -> "t428"
@@ -2284,6 +2300,12 @@ fun VesperMobileCalmView(
         val mobileSessionEnc = URLEncoder.encode(shellState.vesperSessionId, "UTF-8")
         val targetPath = when (modeKind) {
             "labs" -> "/api/v1/lab/v303/deck"
+            "chain448" -> "/api/v1/chain448/master_certification"
+            "t443" -> "/api/v1/tools/t443"
+            "t444" -> "/api/v1/tools/t444"
+            "t445" -> "/api/v1/tools/t445"
+            "t446" -> "/api/v1/tools/t446"
+            "t447" -> "/api/v1/tools/t447"
             "chain442" -> "/api/v1/chain442/master_certification"
             "t440" -> "/api/v1/sh_xi/trisilicon_worksteal_accelerate"
             "t428" -> "/api/v1/vesper_os/v744_hybrid_microkernel"
@@ -2325,7 +2347,7 @@ fun VesperMobileCalmView(
                             )
                         )
                     }
-                    "chain442", "t440", "t428", "t419" -> {
+                    "chain448", "t443", "t444", "t445", "t446", "t447", "chain442", "t440", "t428", "t419" -> {
                         val st = j.optString("status", "MEASURED")
                         val eng = j.optString("engine", modeKind.uppercase(Locale.US))
                         val preview = res.rawBody.replace('\n', ' ').take(220)
@@ -2520,6 +2542,9 @@ fun VesperMobileCalmView(
     }
 
     val quickChips = listOf(
+        Triple("CHAIN 448", "Execute the operator-authenticated CHAIN 448 Master Certification suite (Tool 448 \u00B7 SH-XI-v7500-184M \u00B7 84 + 14 MCP).", "chain448"),
+        Triple("OpenZIM Vault", "Execute T443: OpenZIM Planetary Vault query across offline ZIM knowledge archives.", "t443"),
+        Triple("4-Oracle Gate 6", "Execute T447: 4-Oracle RLVR & Gate 6 Referee over SH-XI-v7500-184M.", "t447"),
         Triple("Prove", "Verify live Lean 4 QED theorems and zero-bracket Rust obligations via RLVF Tool 351.", "prove"),
         Triple("CHAIN 442", "Execute the operator-authenticated CHAIN 442 Master Certification suite (Tool 442).", "chain442"),
         Triple("SH-XI 6-Pool", "Execute T440 SH-XI 6-Pool Work-Steal accelerator across Host + RTX 3050 + Pixel 10 + Pixel 8.", "t440"),
@@ -2909,10 +2934,10 @@ fun VesperMobileProofView(
             detail = if (isOffline) {
                 ":8097 L0 daemon offline \u2014 live lean.exe & CHAIN $SOVEREIGN_CHAIN_TOOLS verification requires host connection."
             } else {
-                "${formatLeanCountOrOffline(snap)} substantive theorems verified (${String.format(Locale.US, "%.1f", snap.leanVerifyMs)} ms, 0 sorry) \u00B7 Tap T418 for live CHAIN ${formatChainToolsCount(snap)} & Unified Omega Labs attestation."
+                "${formatLeanCountOrOffline(snap)} substantive theorems verified (${String.format(Locale.US, "%.1f", snap.leanVerifyMs)} ms, 0 sorry) \u00B7 Tap T448 for live CHAIN ${formatChainToolsCount(snap)} (SH-XI-v7500-184M \u00B7 84 + 14 MCP) attestation."
             },
-            btnLabel = "Verify CHAIN 418 (T418)",
-            ep = "/api/v1/chain418/master_certification"
+            btnLabel = "Verify CHAIN 448 (T448)",
+            ep = "/api/v1/chain448/master_certification"
         ),
         MobileProofRow(
             title = "7,777D CRT Partition of Unity",
@@ -3011,14 +3036,50 @@ fun VesperMobileProofView(
                         .height(36.dp)
                         .background(VesperAccent, RoundedCornerShape(99.dp))
                         .clickable(enabled = !shellState.isDispatching) {
+                            runProofCheck("/api/v1/chain448/master_certification", "T448: CHAIN 448 MASTER CERTIFICATION")
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (shellState.isDispatching) "Verifying\u2026" else "CHAIN 448 Master Cert (T448)",
+                        color = Color(0xFF07110F),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .background(VesperVioletDim, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperViolet.copy(alpha = 0.45f), RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.isDispatching) {
+                            runProofCheck("/api/v1/tools/t447", "T447: 4-ORACLE RLVR & GATE 6")
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "4-Oracle RLVR & Gate 6 (T447)",
+                        color = Color(0xFFE2DAFF),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .background(VesperCard, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLineStrong, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.isDispatching) {
                             runProofCheck("/api/v1/chain442/master_certification", "T442: CHAIN 442 MASTER CERTIFICATION")
                         }
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (shellState.isDispatching) "Verifying\u2026" else "CHAIN 442 Master Cert (T442)",
-                        color = Color(0xFF07110F),
+                        text = "CHAIN 442 Master Cert (T442)",
+                        color = VesperText,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -3672,6 +3733,12 @@ fun VesperMobileToolsView(
     val scrollState = rememberScrollState()
 
     val week4Featured = listOf(
+        "T448 \u00B7 CHAIN 448 Master Cert" to "/api/v1/chain448/master_certification",
+        "T447 \u00B7 4-Oracle RLVR & Gate 6" to "/api/v1/tools/t447",
+        "T446 \u00B7 Stage C PTX v2 Audit" to "/api/v1/tools/t446",
+        "T445 \u00B7 DuckDB OSM SQL" to "/api/v1/tools/t445",
+        "T444 \u00B7 KuroANN OZIX Indexer" to "/api/v1/tools/t444",
+        "T443 \u00B7 OpenZIM Planetary Vault" to "/api/v1/tools/t443",
         "T442 \u00B7 CHAIN 442 Master Cert" to "/api/v1/chain442/master_certification",
         "T440 \u00B7 SH-XI 6-Pool Work-Steal" to "/api/v1/sh_xi/trisilicon_worksteal_accelerate",
         "T428 \u00B7 Vesper OS v74.4.0" to "/api/v1/vesper_os/v744_hybrid_microkernel",
@@ -3758,7 +3825,7 @@ fun VesperMobileToolsView(
                 fontWeight = FontWeight.ExtraBold
             )
             Text(
-                text = "Every tool (Tools 1..${formatChainToolsCount(snap)} + SH-XI 6-Pool T440, Vesper OS T428, Nanoda T419, CHAIN 442 T442 & T418) routes through the Sovereign Autopoietic Coordinator Bus with measured E:\\ SHA-256 write-back.",
+                text = "Every tool (Tools 1..${formatChainToolsCount(snap)} \u00B7 SH-XI-v7500-184M \u00B7 84 + 14 MCP \u00B7 Stage C T443..T448, CHAIN 442 T442, SH-XI 6-Pool T440, Vesper OS v74.4.0 T428, Nanoda T419 & T418) routes through the Sovereign Autopoietic Coordinator Bus with measured E:\\ SHA-256 write-back.",
                 color = VesperMuted,
                 fontSize = 13.sp,
                 lineHeight = 19.sp
@@ -3773,6 +3840,60 @@ fun VesperMobileToolsView(
                         .height(36.dp)
                         .background(VesperAccent, RoundedCornerShape(99.dp))
                         .clickable(enabled = !shellState.isDispatching) {
+                            probeLabsOrChain418("/api/v1/chain448/master_certification", "T448: CHAIN 448 MASTER CERTIFICATION")
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "T448: CHAIN 448 Master Cert",
+                        color = Color(0xFF07110F),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .background(VesperVioletDim, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperViolet.copy(alpha = 0.45f), RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.isDispatching) {
+                            probeLabsOrChain418("/api/v1/tools/t443", "T443: OPENZIM PLANETARY VAULT")
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "T443: OpenZIM Planetary Vault",
+                        color = Color(0xFFE2DAFF),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .background(VesperCard, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLineStrong, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.isDispatching) {
+                            probeLabsOrChain418("/api/v1/tools/t447", "T447: 4-ORACLE RLVR & GATE 6")
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "T447: 4-Oracle RLVR & Gate 6",
+                        color = VesperText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .background(VesperCard, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLineStrong, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.isDispatching) {
                             probeLabsOrChain418("/api/v1/chain442/master_certification", "T442: CHAIN 442 MASTER CERTIFICATION")
                         }
                         .padding(horizontal = 14.dp),
@@ -3780,7 +3901,7 @@ fun VesperMobileToolsView(
                 ) {
                     Text(
                         text = "CHAIN 442 Master Cert (T442)",
-                        color = Color(0xFF07110F),
+                        color = VesperText,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -3950,7 +4071,7 @@ fun VesperMobileToolsView(
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "CHAIN 442 (T442), SH-XI 6-POOL (T440), VESPER OS (T428), NANODA (T419) & OMEGA LABS (T411/T418)",
+                        text = "CHAIN 448 (T448) \u00B7 SH-XI-v7500-184M \u00B7 OPENZIM VAULT (T443..T447) \u00B7 84 + 14 MCP \u00B7 T442 / T440 / VESPER OS (T428)",
                         color = VesperAccent,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -3973,14 +4094,122 @@ fun VesperMobileToolsView(
                         .height(34.dp)
                         .background(VesperAccent, RoundedCornerShape(99.dp))
                         .clickable(enabled = !shellState.omegaLabsLoading) {
+                            probeLabsOrChain418("/api/v1/chain448/master_certification", "T448: CHAIN 448 MASTER CERT")
+                        }
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (shellState.omegaLabsLoading) "Probing\u2026" else "T448: CHAIN 448 Master Cert",
+                        color = Color(0xFF07110F),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .background(VesperVioletDim, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperViolet.copy(alpha = 0.45f), RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.omegaLabsLoading) {
+                            probeLabsOrChain418("/api/v1/tools/t443", "T443: OPENZIM PLANETARY VAULT")
+                        }
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "T443: OpenZIM Planetary Vault",
+                        color = Color(0xFFE2DAFF),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .background(VesperBg, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLineStrong, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.omegaLabsLoading) {
+                            probeLabsOrChain418("/api/v1/tools/t444", "T444: KUROANN OZIX INDEXER")
+                        }
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "T444: KuroANN OZIX Indexer",
+                        color = VesperText,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .background(VesperBg, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLineStrong, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.omegaLabsLoading) {
+                            probeLabsOrChain418("/api/v1/tools/t445", "T445: DUCKDB OSM SQL")
+                        }
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "T445: DuckDB OSM SQL",
+                        color = VesperText,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .background(VesperBg, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLineStrong, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.omegaLabsLoading) {
+                            probeLabsOrChain418("/api/v1/tools/t446", "T446: STAGE C PTX V2 AUDIT")
+                        }
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "T446: Stage C PTX v2 Audit",
+                        color = VesperText,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .background(VesperBg, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLineStrong, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.omegaLabsLoading) {
+                            probeLabsOrChain418("/api/v1/tools/t447", "T447: 4-ORACLE RLVR & GATE 6")
+                        }
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "T447: 4-Oracle RLVR & Gate 6",
+                        color = VesperText,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .background(VesperBg, RoundedCornerShape(99.dp))
+                        .border(1.dp, VesperLineStrong, RoundedCornerShape(99.dp))
+                        .clickable(enabled = !shellState.omegaLabsLoading) {
                             probeLabsOrChain418("/api/v1/chain442/master_certification", "T442: CHAIN 442 MASTER CERT")
                         }
                         .padding(horizontal = 13.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (shellState.omegaLabsLoading) "Probing\u2026" else "T442: CHAIN 442 Master Cert",
-                        color = Color(0xFF07110F),
+                        text = "T442: CHAIN 442 Master Cert",
+                        color = VesperText,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -7113,7 +7342,7 @@ fun SovereignCockpitV326Screen(
                 }
             }
             Text(
-                text = "Gemini + Win11 Dark Mica + Vesper M3 HUD -- 84,480 Neurons (4,055,040 Synapses / 262,144 Bijected 64B CLs) -- 524,288 19-Bit BPE Vocab -- ${formatChainToolsCount(snap)} Tools (CHAIN ${formatChainToolsCount(snap)}) -- ${if (snap.leanProofs != null) "${snap.leanProofs}/${snap.leanProofs} Lean 4 Proofs QED" else "Lean 4 UNMEASURED/OFFLINE"}",
+                text = "Gemini + Win11 Dark Mica + Vesper M3 HUD -- SH-XI-v7500-184M + OpenZIM -- 84,480 Neurons (4,055,040 Synapses / 262,144 Bijected 64B CLs) -- 524,288 19-Bit BPE Vocab -- 84 + 14 MCP -- ${formatChainToolsCount(snap)} Tools (CHAIN ${formatChainToolsCount(snap)}) -- ${if (snap.leanProofs != null) "${snap.leanProofs}/${snap.leanProofs} Lean 4 Proofs QED" else "Lean 4 UNMEASURED/OFFLINE"}",
                 color = TextIvory30,
                 fontSize = 8.2.sp,
                 fontFamily = FontFamily.Monospace
@@ -8117,9 +8346,9 @@ fun SovereignCockpitV326Screen(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // DRAWER 4: TOOL EXECUTION REGISTRY (CHAIN 418 MILESTONE), UNIFIED OMEGA LABS, PRESET QUERIES & TELEMETRY LOG TERMINAL
+        // DRAWER 4: TOOL EXECUTION REGISTRY (CHAIN 448 MILESTONE), STAGE C SH-XI-v7500-184M, OPENZIM VAULT & TERMINAL
         DrawerCard603010(
-            title = "[-] DRAWER 4: ${formatChainToolsCount(snap)}-TOOL EXECUTION REGISTRY (CHAIN ${formatChainToolsCount(snap)} | ${formatReleaseVersion(snap)}), OMEGA LABS, AEGIS & TERMINAL",
+            title = "[-] DRAWER 4: ${formatChainToolsCount(snap)}-TOOL EXECUTION REGISTRY (CHAIN ${formatChainToolsCount(snap)} | ${formatReleaseVersion(snap)} | SH-XI-v7500-184M | 84 + 14 MCP), OPENZIM, OMEGA LABS & TERMINAL",
             accentBorder = AccentRed10,
             titleColor = TextIvory30,
             rightLabel = if (snap.hostSynced) String.format(Locale.US, "WS=%.1fk ops/s -- 4.05M Syn", snap.clusterKops) else "Host UNMEASURED/OFFLINE",
@@ -8157,8 +8386,8 @@ fun SovereignCockpitV326Screen(
                 ToolButton603010("CHAIN 418", SlateSurface30, TextIvory30, Modifier.weight(0.8f)) {
                     invokeHostEndpoint("/api/v1/chain418/master_certification", null, "TOOL 418: CHAIN 418 MASTER CERTIFICATION")
                 }
-                ToolButton603010("CHAIN 442", AccentRed10, TextIvory30, Modifier.weight(0.85f)) {
-                    invokeHostEndpoint("/api/v1/chain442/master_certification", null, "TOOL 442: CHAIN 442 MASTER CERTIFICATION")
+                ToolButton603010("CHAIN 448", AccentRed10, TextIvory30, Modifier.weight(0.85f)) {
+                    invokeHostEndpoint("/api/v1/chain448/master_certification", null, "TOOL 448: CHAIN 448 MASTER CERTIFICATION")
                 }
                 ToolButton603010("CLEAR", SlateSurface30, TextIvory30, Modifier.weight(0.55f)) {
                     toolOutput = "READY."
@@ -8458,6 +8687,34 @@ fun SovereignCockpitV326Screen(
                             invokeHostEndpoint("/api/v1/vesper_arachne/ik_swarm_companion?action=mitotic_swarm", null, "VESPER 6-CLONE MITOTIC SWARM")
                         }
                     }
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Row v75.0.0-A: Stage C Planetary OpenZIM Vault (T443), KuroANN OZIX Indexer (T444) & DuckDB OSM SQL (T445)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ToolButton603010("T443: OpenZIM Planetary Vault", Color(0xFF002B24), Color(0xFF00FFCC), Modifier.weight(1f)) {
+                    invokeHostEndpoint("/api/v1/tools/t443", null, "TOOL 443: OPENZIM PLANETARY VAULT")
+                }
+                ToolButton603010("T444: KuroANN OZIX Indexer", Color(0xFF091F2C), Color(0xFF7CE8FF), Modifier.weight(1f)) {
+                    invokeHostEndpoint("/api/v1/tools/t444", null, "TOOL 444: KUROANN OZIX INDEXER")
+                }
+                ToolButton603010("T445: DuckDB OSM SQL", Color(0xFF2B2100), AccentAmber10, Modifier.weight(1f)) {
+                    invokeHostEndpoint("/api/v1/tools/t445", null, "TOOL 445: DUCKDB PLANETARY OSM SQL")
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Row v75.0.0-B: Stage C PTX v2 Audit (T446), 4-Oracle RLVR & Gate 6 (T447) & CHAIN 448 Master Cert (T448)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ToolButton603010("T446: Stage C PTX v2 Audit", Color(0xFF0D2618), Color(0xFF56D364), Modifier.weight(1f)) {
+                    invokeHostEndpoint("/api/v1/tools/t446", null, "TOOL 446: STAGE C SH-XI-v7500-184M PTX V2 AUDIT")
+                }
+                ToolButton603010("T447: 4-Oracle RLVR & Gate 6", Color(0xFF261038), Color(0xFFB388FF), Modifier.weight(1f)) {
+                    invokeHostEndpoint("/api/v1/tools/t447", null, "TOOL 447: 4-ORACLE DUAL-AVF GRPO RLVR & GATE 6")
+                }
+                ToolButton603010("T448: CHAIN 448 Master Cert", AccentRed10, TextIvory30, Modifier.weight(1f)) {
+                    invokeHostEndpoint("/api/v1/chain448/master_certification", null, "TOOL 448: CHAIN 448 MASTER CERTIFICATION")
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))

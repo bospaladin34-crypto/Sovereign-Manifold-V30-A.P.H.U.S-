@@ -3979,3 +3979,4 @@
 {"epoch":3979,"domains":24,"vocab_size":131072,"combined_neurons":63360,"holdout_ppl":1.108112,"compound_transfer_pct":98.730,"cacheline_speedup_pct":13634.13,"dag_latency_ms":0.553,"m_atp":0.7487,"kops":469707.2}
 {"epoch":3980,"domains":24,"vocab_size":131072,"combined_neurons":63360,"holdout_ppl":1.108197,"compound_transfer_pct":98.880,"cacheline_speedup_pct":5345.32,"dag_latency_ms":0.569,"m_atp":0.7795,"kops":186229.9}
 {"epoch":3981,"domains":24,"vocab_size":131072,"combined_neurons":63360,"holdout_ppl":1.108982,"compound_transfer_pct":98.730,"cacheline_speedup_pct":13518.30,"dag_latency_ms":0.608,"m_atp":0.7489,"kops":465745.9}
+{"epoch":3982,"domains":24,"vocab_size":131072,"combined_neurons":63360,"holdout_ppl":1.108854,"compound_transfer_pct":98.701,"cacheline_speedup_pct":10542.55,"dag_latency_ms":2.318,"m_atp":0.7428,"kops":363975.3}

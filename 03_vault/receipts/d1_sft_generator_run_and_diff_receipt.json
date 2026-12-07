@@ -1,14 +1,14 @@
 {
     "schema":  "ACT-Omega-SFT-Determinism-Receipt-v73.2.4",
-    "generated_at_utc":  "2026-12-01T21:24:06Z",
+    "generated_at_utc":  "2026-12-07T02:20:03Z",
     "generator_script":  "00_control/generate_sft_corpus.mjs",
     "committed_corpus_path":  "03_vault/corpus/sh_xi_sourced_multiturn_sft_v1.jsonl",
-    "committed_corpus_bytes":  246099,
-    "committed_corpus_sha256":  "21d687180eaa4b3ef058824bb047b374f7baff5f7a671aa54d65f152b84d7f29",
-    "fresh_run_bytes":  246099,
-    "fresh_run_sha256":  "21d687180eaa4b3ef058824bb047b374f7baff5f7a671aa54d65f152b84d7f29",
-    "fresh_run2_bytes":  246099,
-    "fresh_run2_sha256":  "21d687180eaa4b3ef058824bb047b374f7baff5f7a671aa54d65f152b84d7f29",
+    "committed_corpus_bytes":  246127,
+    "committed_corpus_sha256":  "7ed3616bf4ffdf40665ed8f323999cc23900c74c88c1a51e8feac8b937ee0cbc",
+    "fresh_run_bytes":  246127,
+    "fresh_run_sha256":  "7ed3616bf4ffdf40665ed8f323999cc23900c74c88c1a51e8feac8b937ee0cbc",
+    "fresh_run2_bytes":  246127,
+    "fresh_run2_sha256":  "7ed3616bf4ffdf40665ed8f323999cc23900c74c88c1a51e8feac8b937ee0cbc",
     "committed_vs_fresh_diff_bytes":  0,
     "committed_vs_fresh_exact_match":  true,
     "repeat_run_diff_bytes":  0,
@@ -21,8 +21,8 @@
                                        "target_source":  "crates/omega_sec_manifold/src/lib.rs",
                                        "perturbation_bytes":  1,
                                        "perturbation_description":  "1-byte comment header flip (byte[2] ! -\u003e ?) in isolated temp workspace",
-                                       "perturbed_output_bytes":  246099,
-                                       "perturbed_output_sha256":  "a37dc61968575389a987e22f2e1857a7d1be9f5c60536f595f07ca19612d59ea",
+                                       "perturbed_output_bytes":  246127,
+                                       "perturbed_output_sha256":  "019aca44b91c2419e7a39f8da2bf214fa36c3fc97f2a9bff9364587ac3839c5b",
                                        "sha256_changed_vs_fresh":  true,
                                        "diff_bytes_vs_fresh":  228,
                                        "passed":  true
@@ -30,13 +30,13 @@
     "source_specs_checked":  [
                                  {
                                      "source_path":  "03_vault/lean4/SovereignManifoldTheorems.lean",
-                                     "bytes":  623039,
-                                     "sha256":  "4a8fdc5443eca80151b0d44ece23823b5de97d4f032b209bf1a2541c14ad4d37"
+                                     "bytes":  635656,
+                                     "sha256":  "7f8c1d55463be3043a3d22ef39165f300f7aad05b557e2ea8b2b3fe77c73140d"
                                  },
                                  {
                                      "source_path":  "06_algebraic_haskell/src/Sovereign/Codegen/ZeroBracketRustAndLean4.hs",
-                                     "bytes":  22828,
-                                     "sha256":  "3b42a979423e57df3b8518e9ab3a4186e403c47aab2102d75b6449aa9823366d"
+                                     "bytes":  22851,
+                                     "sha256":  "edc8e8482c17ea8f1455af9ba641fd11314e3a08ea83c27078973929c575ced2"
                                  },
                                  {
                                      "source_path":  "06_algebraic_haskell/src/Sovereign/Lattice/ExactE8Leech24.hs",
@@ -50,8 +50,8 @@
                                  },
                                  {
                                      "source_path":  "06_algebraic_haskell/src/Main.hs",
-                                     "bytes":  5996,
-                                     "sha256":  "1068e909e8b55ccb8c18d5c71e2813472d0eed96aaa7cc91541884631ccf7466"
+                                     "bytes":  6024,
+                                     "sha256":  "2a4130b2b7d6e81b5c45ca50a2ca41909e9aeed73c87fa4eb3a5f7959bd12d07"
                                  },
                                  {
                                      "source_path":  "crates/omega_sec_manifold/src/lib.rs",
@@ -95,13 +95,13 @@
                                  },
                                  {
                                      "source_path":  "01_l0_rust/src/v73_2_cloudflare_vpc_mesh_and_pgwire_hyperdrive.rs",
-                                     "bytes":  66539,
-                                     "sha256":  "846c8b5b744c1fe789c620c6b3eaa16146dc00ceb24a9211228e5ef29404292a"
+                                     "bytes":  66544,
+                                     "sha256":  "7424a4c3c359a379dc598ba4dacd3a1e77f465434ef78baaa4637d7fd8c8aeb4"
                                  },
                                  {
                                      "source_path":  "01_l0_rust/src/v57_aegis_autonomous_agent_harness.rs",
-                                     "bytes":  55569,
-                                     "sha256":  "77e8052161cabce14315e28f402185fb6afab3d2c5bad89b16a489882dc6ff17"
+                                     "bytes":  56480,
+                                     "sha256":  "cdf72b6a14279c978fad2300198660a0caee6935a8532f72fae7a1d77d019e01"
                                  },
                                  {
                                      "source_path":  "01_l0_rust/src/v48_autopoietic_coordinator_bus.rs",

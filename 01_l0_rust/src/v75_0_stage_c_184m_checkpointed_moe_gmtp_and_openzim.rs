@@ -16,7 +16,6 @@
 //   2. MUSE ZERO-UNMEASURED-DATA RULE: 100% live hardware, PTX, ZIM, & compiler proof.
 // =============================================================================
 
-use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
@@ -1417,7 +1416,7 @@ pub fn v75_0_gpu_checkpointed_forward_and_backward_step(
 
     // 3. Final Matryoshka Shell 0 (384D) -> Shell 1 (768D) -> Tail Top-4 Shell 2 MoE Forward
     let x_trunk_off = lay.ckpt_x_base + spec.num_layers * lay.ckpt_x_stride;
-    let s0_scale = ((d as f32) / (d0 as f32)).sqrt();
+    let s0_scale = 1.0_f32;
     stage_b_cuda_rmsnorm_fwd(
         200,
         x_trunk_off,
@@ -2844,7 +2843,7 @@ pub fn v75_0_gpu_batched_kv_forward_step(
     }
 
     // Final Shell 0 + Shell 1 + Tail Top-4 Shell 2 MoE -> Buf 100 (logits_s2)
-    let s0_scale = ((d as f32) / (d0 as f32)).sqrt();
+    let s0_scale = 1.0_f32;
     stage_b_cuda_rmsnorm_fwd(0, 0, spec.rms_final_s0_off, 1, 0, 8, 0, batch_b, d0, d, 0, s0_scale)?;
     stage_b_cuda_rmsnorm_fwd(0, 0, spec.rms_final_s1_off, 2, 0, 8, 0, batch_b, d1, d, d0, 1.0)?;
     stage_b_cuda_concat_s0_d1(1, 0, 2, 0, 3, 0, batch_b, d0, d)?;
@@ -3542,7 +3541,7 @@ pub fn v75_0_step_single_token_cpu(
         return (0, 1);
     }
 
-    let s0_scale = ((d as f32) / (d0 as f32)).sqrt();
+    let s0_scale = 1.0_f32;
     v75_0_rmsnorm_slice_into(&st.ws_x, 0, params, spec.rms_final_s0_off, &mut st.ws_hs0, d0, s0_scale);
     v75_0_rmsnorm_slice_into(&st.ws_x, d0, params, spec.rms_final_s1_off, &mut st.ws_hd1, d1, 1.0);
     let mut i0: usize = 0;
@@ -3642,15 +3641,15 @@ pub fn v75_0_generate_with_184m_kv(
         pi += 1;
     }
 
+    let fw_low_opt: Option<String> = forbidden_word_opt.map(|w| w.to_ascii_lowercase());
     let mut forbidden_mask: Vec<bool> = Vec::new();
-    if let Some(fw) = forbidden_word_opt {
-        let fwl = fw.to_ascii_lowercase();
+    if let Some(ref fwl) = fw_low_opt {
         let mut ti: usize = 0;
         while ti < v {
             let hit = bpe
                 .id_to_bytes
                 .get(ti)
-                .map(|p| String::from_utf8_lossy(p).to_ascii_lowercase().contains(&fwl))
+                .map(|p| String::from_utf8_lossy(p).to_ascii_lowercase().contains(fwl.as_str()))
                 .unwrap_or(false);
             forbidden_mask.push(hit);
             ti += 1;
@@ -3659,79 +3658,186 @@ pub fn v75_0_generate_with_184m_kv(
 
     let mut json_fsm = if wants_json { Some(V72_2JsonFsm::new()) } else { None };
     let mut utf8_state = V72_2Utf8ByteState::new();
-    let mut counts: HashMap<u16, usize> = HashMap::new();
     let mut new_tokens: Vec<u16> = Vec::with_capacity(max_new_tokens);
     let mut sum_ent2: f64 = 0.0;
     let mut sum_top1_p: f64 = 0.0;
-    let rep_pen: f32 = 1.25;
+    let mut prev_tok: Option<u16> = None;
+    let mut consec_same: usize = 0;
+    let mut scratch_seam: Vec<u8> = Vec::with_capacity(64);
 
     let mut step: usize = 0;
     while step < max_new_tokens {
-        for (tk, cnt) in counts.iter() {
-            if let Some(lg) = logits.get_mut(*tk as usize) {
-                let m_f = rep_pen.powi((*cnt).min(4) as i32);
-                if *lg > 0.0 {
-                    *lg /= m_f;
-                } else {
-                    *lg *= m_f;
+        // Guard strictly against degenerate >= 10 identical 1-token loops or 3rd-consecutive 2..8-token phrase cycles!
+        if consec_same >= 10 {
+            if let Some(pt) = prev_tok {
+                if let Some(lg) = logits.get_mut(pt as usize) {
+                    *lg -= 6.0_f32;
                 }
-                *lg -= (*cnt as f32) * 0.6;
             }
         }
-
-        // Apply grammar, zero-bracket, forbidden-word, & UTF-8 continuation masks
-        let mut tid: usize = 0;
-        while tid < v {
-            if tid >= 256 && tid <= 271 && tid != (TOK_EOS as usize) {
-                if let Some(lg) = logits.get_mut(tid) {
-                    *lg = f32::NEG_INFINITY;
+        let nt_len = new_tokens.len();
+        let mut cyc_k: usize = 2;
+        while cyc_k <= 8 {
+            if nt_len >= cyc_k * 2 {
+                let mut same_span = true;
+                let mut ci: usize = 0;
+                while ci < cyc_k {
+                    if new_tokens.get(nt_len - 2 * cyc_k + ci) != new_tokens.get(nt_len - cyc_k + ci) {
+                        same_span = false;
+                        break;
+                    }
+                    ci += 1;
                 }
-            } else if let Some(ref cur_fsm) = json_fsm {
+                if same_span {
+                    if let Some(&rep_next) = new_tokens.get(nt_len - cyc_k) {
+                        if let Some(lg) = logits.get_mut(rep_next as usize) {
+                            *lg -= 8.0_f32;
+                        }
+                    }
+                }
+            }
+            cyc_k += 1;
+        }
+
+        // Apply grammar, zero-bracket, subtoken-seam forbidden-word, & RFC 3629 UTF-8 continuation masks
+        if let Some(ref cur_fsm) = json_fsm {
+            let rem_steps = max_new_tokens.saturating_sub(step);
+            let near_end = step + 6 >= max_new_tokens && !cur_fsm.is_in_accept_state();
+            let mut closer_found = false;
+            if near_end {
+                let mut scan_id: usize = 0;
+                while scan_id < v {
+                    if let Some(piece) = bpe.id_to_bytes.get(scan_id) {
+                        let mut tf = cur_fsm.clone();
+                        if tf.feed_bytes(piece)
+                            && tf.min_bytes_to_accept() <= rem_steps.saturating_sub(1)
+                            && (tf.is_in_accept_state()
+                                || tf.brace_depth < cur_fsm.brace_depth
+                                || (cur_fsm.in_quotes && !tf.in_quotes)
+                                || (tf.has_kv && piece.iter().any(|b| *b == b'}' || *b == b'"')))
+                        {
+                            closer_found = true;
+                            break;
+                        }
+                    }
+                    scan_id += 1;
+                }
+            }
+            let mut tid: usize = 0;
+            while tid < v {
                 if tid == (TOK_EOS as usize) {
                     if !cur_fsm.is_in_accept_state() {
                         if let Some(lg) = logits.get_mut(tid) {
                             *lg = f32::NEG_INFINITY;
                         }
                     }
+                } else if tid >= 256 && tid <= 271 {
+                    if let Some(lg) = logits.get_mut(tid) {
+                        *lg = f32::NEG_INFINITY;
+                    }
                 } else if let Some(piece) = bpe.id_to_bytes.get(tid) {
-                    let mut tf = cur_fsm.clone();
-                    let rem = max_new_tokens.saturating_sub(step);
-                    let near_end = step + 6 >= max_new_tokens && !cur_fsm.is_in_accept_state();
-                    if !tf.feed_bytes(piece)
-                        || (near_end && tf.min_bytes_to_accept() > rem.saturating_sub(1))
-                    {
+                    let mut test_fsm = cur_fsm.clone();
+                    let ok = test_fsm.feed_bytes(piece)
+                        && (!near_end || test_fsm.min_bytes_to_accept() <= rem_steps.saturating_sub(1));
+                    let keep_close = !closer_found
+                        || test_fsm.is_in_accept_state()
+                        || test_fsm.brace_depth < cur_fsm.brace_depth
+                        || (cur_fsm.in_quotes && !test_fsm.in_quotes)
+                        || (test_fsm.has_kv && piece.iter().any(|b| *b == b'}' || *b == b'"'));
+                    if !ok || !keep_close {
                         if let Some(lg) = logits.get_mut(tid) {
                             *lg = f32::NEG_INFINITY;
                         }
                     }
                 }
+                tid += 1;
+            }
+        } else {
+            let decoded_low_opt: Option<String> = if fw_low_opt.is_some() {
+                Some(v72_1_bpe16k_decode(&new_tokens).to_ascii_lowercase())
             } else {
-                if wants_zero_bracket {
-                    if let Some(piece) = bpe.id_to_bytes.get(tid) {
-                        if piece.iter().any(|b| *b == 0x5B || *b == 0x5D) {
-                            if let Some(lg) = logits.get_mut(tid) {
-                                *lg = f32::NEG_INFINITY;
-                            }
-                        }
-                    }
-                }
-                if *forbidden_mask.get(tid).unwrap_or(&false) {
+                None
+            };
+            let decoded_len = decoded_low_opt.as_ref().map(|s| s.len()).unwrap_or(0);
+            let need_min_len = fw_low_opt.is_some() && decoded_len < 48;
+            let cur_tail_bytes: Vec<u8> = if let Some(ref dec) = decoded_low_opt {
+                let db = dec.as_bytes();
+                let skip_n = db.len().saturating_sub(24);
+                db.iter().skip(skip_n).copied().collect()
+            } else {
+                Vec::new()
+            };
+
+            let mut tid: usize = 0;
+            while tid < v {
+                if need_min_len && (tid == (TOK_EOS as usize) || tid == 0 || (tid >= 256 && tid <= 271)) {
                     if let Some(lg) = logits.get_mut(tid) {
                         *lg = f32::NEG_INFINITY;
                     }
+                } else if tid >= 256 && tid <= 271 && tid != (TOK_EOS as usize) {
+                    if let Some(lg) = logits.get_mut(tid) {
+                        *lg = f32::NEG_INFINITY;
+                    }
+                } else {
+                    let mut mask_tok = false;
+                    if wants_zero_bracket {
+                        if let Some(piece) = bpe.id_to_bytes.get(tid) {
+                            if piece.iter().any(|b| *b == 0x5B || *b == 0x5D) {
+                                mask_tok = true;
+                            }
+                        }
+                    }
+                    if !mask_tok && *forbidden_mask.get(tid).unwrap_or(&false) {
+                        mask_tok = true;
+                    }
+                    if !mask_tok && !cur_tail_bytes.is_empty() {
+                        if let (Some(ref fw_low), Some(piece)) = (&fw_low_opt, bpe.id_to_bytes.get(tid)) {
+                            let fw_b = fw_low.as_bytes();
+                            if !fw_b.is_empty() && !piece.is_empty() {
+                                scratch_seam.clear();
+                                scratch_seam.extend_from_slice(&cur_tail_bytes);
+                                for b_ch in piece.iter() {
+                                    scratch_seam.push(b_ch.to_ascii_lowercase());
+                                }
+                                if scratch_seam.windows(fw_b.len()).any(|w| w == fw_b) {
+                                    mask_tok = true;
+                                }
+                            }
+                        }
+                    }
+                    if mask_tok {
+                        if let Some(lg) = logits.get_mut(tid) {
+                            *lg = f32::NEG_INFINITY;
+                        }
+                    }
                 }
-                if tid != (TOK_EOS as usize) {
-                    if let Some(piece) = bpe.id_to_bytes.get(tid) {
-                        let mut u_tmp = utf8_state.clone();
-                        if !u_tmp.feed_slice(piece) {
-                            if let Some(lg) = logits.get_mut(tid) {
+                tid += 1;
+            }
+        }
+
+        // RFC 3629 Valid-UTF-8 Byte-State Logit Mask
+        let rem_after = max_new_tokens.saturating_sub(step + 1);
+        let mut u_tid: usize = 0;
+        while u_tid < v {
+            if let Some(lg) = logits.get_mut(u_tid) {
+                if *lg > f32::NEG_INFINITY / 2.0 {
+                    if u_tid == (TOK_EOS as usize) || u_tid == 0 {
+                        if !utf8_state.is_complete() {
+                            *lg = f32::NEG_INFINITY;
+                        }
+                    } else if u_tid < 256 || u_tid > 271 {
+                        if let Some(piece) = bpe.id_to_bytes.get(u_tid) {
+                            let mut u_next = utf8_state.clone();
+                            if !u_next.feed_slice(piece)
+                                || (u_next.expected_cont as usize) > rem_after
+                            {
                                 *lg = f32::NEG_INFINITY;
                             }
                         }
                     }
                 }
             }
-            tid += 1;
+            u_tid += 1;
         }
 
         // Compute entropy & pick next token
@@ -3824,7 +3930,12 @@ pub fn v75_0_generate_with_184m_kv(
         if next_tk == TOK_EOS || next_tk == 0 {
             break;
         }
-        *counts.entry(next_tk).or_insert(0) += 1;
+        if prev_tok == Some(next_tk) {
+            consec_same += 1;
+        } else {
+            prev_tok = Some(next_tk);
+            consec_same = 1;
+        }
         if let Some(piece) = bpe.id_to_bytes.get(chosen) {
             let _ = utf8_state.feed_slice(piece);
             if let Some(ref mut f) = json_fsm {
@@ -3891,16 +4002,27 @@ pub fn v75_0_run_stage_c_ptx_v2_gradcheck_and_docmask_audit() -> Result<V75_0Gra
     let prev_tc = stage_b_cuda_set_tensor_core_mode(false);
     let _ = stage_b_cuda_set_grouped_moe_mode(true);
 
-    // 1. Compact 4-layer hybrid spec exercising EVERY v7500 tensor & kernel in FP32!
+    // 1. Compact 4-layer hybrid spec exercising EVERY v7500 tensor & kernel in FP32 (including 32-expert MoE)!
     //    L0: Dense GQA, L1: GQA + Single-32 MoE, L2: Dense GQA, L3: Mamba-3 + Shared + Dual-32 Top-4 MoE
     //    + Tail Dual-32 Top-4 MoE + G-MTP t+2 & t+3 + Chunked Masked CE & KL!
-    let tiny = V75_0ModelSpec::custom(64, 64, 32, 64, 64, 4, 4, 2, 16, 4, 8, 64);
+    let tiny = V75_0ModelSpec::custom(64, 64, 32, 64, 64, 4, 4, 2, 16, 32, 8, 64);
     let _ = v75_0_init_gpu_arena(&tiny, 16)?;
     let mut params = v75_0_init_clean_params(&tiny, 0x7500_2026);
     // Boost small output scales so gradients across every sub-bank are O(1e-2) for clean finite-diff!
     for v_p in params.iter_mut() {
         if v_p.abs() < 0.05 && *v_p != 0.0 {
             *v_p *= 4.0;
+        }
+    }
+    // Separate Top-2 router margin on e=0 and e=25 (>= 16!) so 32-expert routing is smooth (no argmax kink at +-eps)
+    for (br_off, ne_cnt) in tiny.all_router_bias_offsets().into_iter() {
+        if ne_cnt >= 26 {
+            if let Some(b0) = params.get_mut(br_off) {
+                *b0 = 1.5_f32;
+            }
+            if let Some(b25) = params.get_mut(br_off + 25) {
+                *b25 = 1.2_f32;
+            }
         }
     }
     stage_b_cuda_upload_params(&params)?;
@@ -3975,10 +4097,18 @@ pub fn v75_0_run_stage_c_ptx_v2_gradcheck_and_docmask_audit() -> Result<V75_0Gra
         probe_indices.push(lp.w_down_off + 19);
         for mb in lp.moe_banks.iter() {
             probe_indices.push(mb.experts_off + 5);
+            if mb.num_experts >= 26 {
+                probe_indices.push(mb.w_router_off + 25 * 64 + 3);
+                probe_indices.push(mb.experts_off + 25 * 3 * 8 * 64 + 5);
+            }
         }
     }
     if let Some(tb0) = tiny.tail_moe_banks.first() {
         probe_indices.push(tb0.experts_off + 7);
+        if tb0.num_experts >= 26 {
+            probe_indices.push(tb0.w_router_off + 25 * 64 + 3);
+            probe_indices.push(tb0.experts_off + 25 * 3 * 8 * 64 + 7);
+        }
     }
     for gh in tiny.gmtp_heads.iter() {
         probe_indices.push(gh.w_proj_off + 11);
@@ -4459,10 +4589,30 @@ pub fn v75_0_dispatch_tool_448_chain448_master_certification(_payload: &str) -> 
     let zims_cnt = v75_0_collect_verified_zim_paths().len();
     let ckpt_184m_bytes = fs::metadata(E_STAGE_C_FINAL_184M_SH4Z).map(|m| m.len()).unwrap_or(0);
     let ckpt_50m_bytes = fs::metadata(E_STAGE_B_FINAL_50M_SH4Z).map(|m| m.len()).unwrap_or(0);
+    let nanoda_v750_ok = fs::read_to_string("03_vault/receipts/receipt_mainline_v750_1075qed_nanoda_3axiom.json")
+        .or_else(|_| fs::read_to_string("C:\\sovereign_manifold_v31\\03_vault\\receipts\\receipt_mainline_v750_1075qed_nanoda_3axiom.json"))
+        .map(|s| {
+            let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+            compact.contains("\"status\":\"PASS\"")
+        })
+        .unwrap_or(false);
+    let scaleup_ok = fs::read_to_string("03_vault/receipts/sh_xi_stage_c_184m_scaleup_receipt.json")
+        .or_else(|_| fs::read_to_string("C:\\sovereign_manifold_v31\\03_vault\\receipts\\sh_xi_stage_c_184m_scaleup_receipt.json"))
+        .map(|s| {
+            let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+            compact.contains("\"all_stage_c_gates_green\":true")
+        })
+        .unwrap_or(false);
 
-    let ok = wave5d_ok && !has_sorry && theorem_cnt >= 1060 && zims_cnt >= 7;
+    let ok = wave5d_ok
+        && !has_sorry
+        && theorem_cnt >= 1075
+        && zims_cnt >= 7
+        && ckpt_184m_bytes > 700_000_000
+        && nanoda_v750_ok
+        && scaleup_ok;
     let json_out = format!(
-        "{{\"status\":\"{}\",\"tool_id\":448,\"chain\":\"CHAIN_448\",\"version\":\"v75.0.0\",\"total_tools\":448,\"mainline_mcp_tools\":84,\"gateway_8099_mcp_tools\":14,\"total_mcp_tools\":98,\"measurement_latency_us\":{},\"sh_xi_v7500_total_params\":{},\"sh_xi_v7500_active_params\":{},\"sh_xi_184m_sh4z_bytes\":{},\"sh_xi_50m_sh4z_bytes\":{},\"verified_openzim_archives\":{},\"wave5d_41_sealed_verified\":{},\"wave5d_files_count\":{},\"lean4_substantive_theorems\":{},\"lean4_zero_sorry\":{}}}",
+        "{{\"status\":\"{}\",\"tool_id\":448,\"chain\":\"CHAIN_448\",\"version\":\"v75.0.0\",\"total_tools\":448,\"mainline_mcp_tools\":84,\"gateway_8099_mcp_tools\":14,\"total_mcp_tools\":98,\"measurement_latency_us\":{},\"sh_xi_v7500_total_params\":{},\"sh_xi_v7500_active_params\":{},\"sh_xi_184m_sh4z_bytes\":{},\"sh_xi_50m_sh4z_bytes\":{},\"verified_openzim_archives\":{},\"wave5d_41_sealed_verified\":{},\"wave5d_files_count\":{},\"lean4_substantive_theorems\":{},\"lean4_zero_sorry\":{},\"nanoda_v750_1075qed_verified\":{},\"stage_c_all_gates_green\":{}}}",
         if ok { "MEASURED" } else { "UNMEASURED/OFFLINE" },
         t0.elapsed().as_micros() as u64,
         spec.total_params,
@@ -4473,7 +4623,9 @@ pub fn v75_0_dispatch_tool_448_chain448_master_certification(_payload: &str) -> 
         wave5d_ok,
         wave5d_verified_cnt,
         theorem_cnt,
-        !has_sorry
+        !has_sorry,
+        nanoda_v750_ok,
+        scaleup_ok
     );
     let _ = v75_0_write_receipt_fail_closed(C_CHAIN448_CERT_RECEIPT_PATH, &json_out, ok);
     json_out

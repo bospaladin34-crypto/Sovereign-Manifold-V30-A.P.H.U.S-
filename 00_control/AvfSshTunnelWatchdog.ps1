@@ -38,6 +38,6 @@ while ($true) {
         }
     }
     $fwdSpec = "127.0.0.1:" + $LocalPort + ":127.0.0.1:" + $RemotePort
-    & ssh.exe -N -o BatchMode=yes -o ConnectTimeout=4 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -o ExitOnForwardFailure=yes -L $fwdSpec $Alias >$null 2>&1
+    & ssh.exe -N -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=4 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -o ExitOnForwardFailure=yes -L $fwdSpec $Alias >$null 2>&1
     Start-Sleep -Seconds 2
 }

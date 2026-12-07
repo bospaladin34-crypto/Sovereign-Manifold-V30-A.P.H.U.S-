@@ -1162,7 +1162,12 @@ export default {
       lowerPath.startsWith("/api/v1/ttc/") ||
       lowerPath.startsWith("/api/v1/simplex/") ||
       lowerPath.startsWith("/api/v1/gateway8099/") ||
-      (parsedToolNum >= 1 && parsedToolNum <= 442);
+      lowerPath.startsWith("/api/v1/v75_0/") ||
+      lowerPath.startsWith("/api/v1/openzim/") ||
+      lowerPath.startsWith("/api/v1/stage_c/") ||
+      lowerPath.startsWith("/api/v1/chain448") ||
+      lowerPath === "/api/v1/cert/chain448" ||
+      (parsedToolNum >= 1 && parsedToolNum <= 448);
 
     if (isEdgeGatedBeforeOrigin) {
       const preAuth = await verifyZeroTrustAndOperatorHeaders(request, env);
@@ -1561,7 +1566,13 @@ export default {
                 { name: "vesper_os_v744_hybrid_microkernel_deck", description: "Run T428 Vesper OS v74.4.0 hybrid Win11+Ubuntu 26.04 microkernel & BOOTX64.EFI verifier (/api/v1/vesper_os/v744_hybrid_microkernel).", inputSchema: { type: "object", properties: { verify_efi: { type: "boolean", description: "Verify BOOTX64.EFI SHA-256" } } } },
                 { name: "simplex_two_gate_readback_supervisor", description: "Run T439 Two-Gate Simplex read-back autonomy supervisor (Gate2Mode::ProposeOnly default / CUSUM rollback) (/api/v1/simplex/two_gate_supervisor).", inputSchema: { type: "object", properties: { mode: { type: "string", description: "propose_only or bounded_runtime_simplex" } } } },
                 { name: "sh_xi_trisilicon_worksteal_accelerate", description: "Run T440 SH-XI-v7400-50M 6-pool Tri-Silicon + 4.543 TOPS Edge TPU work-stealing accelerator (/api/v1/sh_xi/trisilicon_worksteal_accelerate).", inputSchema: { type: "object", properties: { seq_len: { type: "integer", description: "KV sequence length" } } } },
-                { name: "chain442_master_certification", description: `Certify CHAIN 442 across Tools 1..442, Vesper OS v74.4.0, SH-XI 6-pool work-steal, 78+14 MCP tools, and ${qedLbl} Lean 4 + Nanoda QED (/api/v1/chain442/master_certification).`, inputSchema: { type: "object", properties: { query: { type: "string", description: "Optional certification filter" } } } }
+                { name: "chain442_master_certification", description: `Certify CHAIN 442 across Tools 1..442, Vesper OS v74.4.0, SH-XI 6-pool work-steal, 78+14 MCP tools, and ${qedLbl} Lean 4 + Nanoda QED (/api/v1/chain442/master_certification).`, inputSchema: { type: "object", properties: { query: { type: "string", description: "Optional certification filter" } } } },
+                { name: "openzim_planetary_vault_query", description: "Query T443 Planetary OpenZIM Vault via O(log N) B-Tree + KuroANN 128D INT8 retrieval across DevDocs, iFixit, Wikipedia, and Gutenberg (/api/v1/tools/t443).", inputSchema: { type: "object", properties: { query: { type: "string", description: "Natural language or technical search query" } } } },
+                { name: "kuroann_ozix_planetary_indexer", description: "Build or inspect T444 32-byte KuroANN OZIX multi-ZIM index across E: hot and F: cold planetary vaults (/api/v1/tools/t444).", inputSchema: { type: "object", properties: { rebuild: { type: "boolean", description: "Force rebuild of OZIX index" } } } },
+                { name: "duckdb_planetary_osm_sql_oracle", description: "Execute T445 read-only DuckDB analytical & OpenStreetMap planetary spatial SQL oracle (/api/v1/tools/t445).", inputSchema: { type: "object", properties: { sql: { type: "string", description: "Read-only SELECT/WITH SQL query" } } } },
+                { name: "stage_c_184m_ptx_v2_audit", description: "Inspect or run T446 SH-XI-v7500-184M Checkpointed PTX v2 47-kernel gradcheck & VRAM arena audit (/api/v1/tools/t446).", inputSchema: { type: "object", properties: { run_live_gradcheck: { type: "boolean", description: "Run live centered f64 finite-difference gradcheck on RTX 3050" } } } },
+                { name: "four_oracle_rlvr_and_gate6_referee", description: "Inspect T447 4-Oracle Goodhart-Proof GRPO RLVR (Dual-AVF rustc + Lean4/Nanoda + DuckDB + OpenZIM GaaD) and Sealed Gate 6 status (/api/v1/tools/t447).", inputSchema: { type: "object", properties: { query: { type: "string", description: "Optional status filter" } } } },
+                { name: "chain448_master_certification", description: `Certify CHAIN 448 across Tools 1..448, SH-XI-v7500-184M, Planetary OpenZIM + OSM Lattice, 84+14 MCP tools, and ${qedLbl} Lean 4 QED (/api/v1/chain448/master_certification).`, inputSchema: { type: "object", properties: { query: { type: "string", description: "Optional certification filter" } } } }
               ]
             }
           }, { headers: corsHeaders });
@@ -1726,8 +1737,9 @@ export default {
       });
     }
 
-    // Tools 292..442+: Mitotic Swarm & Master Certification Route Handler (Gated per E1)
+    // Tools 292..448+: Mitotic Swarm & Master Certification Route Handler (Gated per E1)
     if (
+      lowerPath === "/api/v1/chain448/master_certification" ||
       lowerPath === "/api/v1/chain442/master_certification" ||
       lowerPath === "/api/v1/chain418/master_certification" ||
       lowerPath === "/api/v1/chain404/master_certification" ||
@@ -1746,6 +1758,7 @@ export default {
       lowerPath === "/api/v1/chain280/master_certification" ||
       lowerPath === "/api/v1/chain280/suite" ||
       lowerPath === "/api/v1/chain280_suite" ||
+      lowerPath === "/api/v1/tools/t448" ||
       lowerPath === "/api/v1/tools/t442" ||
       lowerPath === "/api/v1/tools/t418" ||
       lowerPath === "/api/v1/tools/t404" ||

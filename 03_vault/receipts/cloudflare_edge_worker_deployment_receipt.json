@@ -1,16 +1,16 @@
 {
     "schema":  "act_omega.cloudflare_edge_worker_deployment_receipt.v1",
     "worker_name":  "sovereign-loq15-vpc-shadow",
-    "config_scope":  "edge",
-    "worker_version_id":  "4f9f8dda-a136-4c0d-9a93-97fe9632d450",
-    "deployment_id":  "baf6bcf6-45bf-4c59-bf21-fb79f3e00d6d",
-    "deployment_created_on":  "2026-12-01T20:58:45.906672Z",
+    "config_scope":  "all",
+    "worker_version_id":  "94151c57-85e5-4cae-b186-752a74fe7fcc",
+    "deployment_id":  "8436f2b3-05d4-4b70-be7f-2f89eace8da2",
+    "deployment_created_on":  "2026-12-07T01:10:15.06224Z",
     "edge_base_uri":  "https://act-omega-net.dev",
-    "version_code":  81,
-    "version_name":  "v74.4.0",
-    "apk_bytes":  30694266,
-    "apk_sha256":  "34f9736fc583576e57dd6678039177394eb68111ecca2abbd1bf1cba7d1ee294",
-    "timestamp_utc":  "2026-12-01T20:58:52Z",
+    "version_code":  82,
+    "version_name":  "v75.0.0",
+    "apk_bytes":  30743434,
+    "apk_sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
+    "timestamp_utc":  "2026-12-07T01:10:22Z",
     "request_paths":  [
                           "/api/v1/ota/pixel_manifest?edge_direct=1",
                           "/api/v1/tools/t284?edge_direct=1",
@@ -21,30 +21,30 @@
                                           "http_status":  200,
                                           "request_path":  "/api/v1/ota/pixel_manifest?edge_direct=1",
                                           "status":  "MEASURED_PIXEL_OTA_MANIFEST_READY",
-                                          "version_name":  "v74.4.0",
-                                          "version_code":  81,
-                                          "apk_bytes":  30694266,
-                                          "apk_sha256":  "34f9736fc583576e57dd6678039177394eb68111ecca2abbd1bf1cba7d1ee294",
-                                          "timestamp_ms":  1796158732208
+                                          "version_name":  "v75.0.0",
+                                          "version_code":  82,
+                                          "apk_bytes":  30743434,
+                                          "apk_sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
+                                          "timestamp_ms":  1796605821466
                                       },
                    "t284":  {
                                 "http_status":  200,
                                 "request_path":  "/api/v1/tools/t284?edge_direct=1",
                                 "status":  "MEASURED_PIXEL_OTA_MANIFEST_READY",
-                                "version_name":  "v74.4.0",
-                                "version_code":  81,
-                                "apk_bytes":  30694266,
-                                "apk_sha256":  "34f9736fc583576e57dd6678039177394eb68111ecca2abbd1bf1cba7d1ee294",
-                                "timestamp_ms":  1796158732335
+                                "version_name":  "v75.0.0",
+                                "version_code":  82,
+                                "apk_bytes":  30743434,
+                                "apk_sha256":  "b17f4cb2cc28511a0be4164c077761dce79cee013ad39c71bdbd00137312538a",
+                                "timestamp_ms":  1796605821651
                             },
                    "health":  {
                                   "http_status":  200,
                                   "request_path":  "/api/v1/health?edge_direct=1",
                                   "status":  "ONLINE",
-                                  "version":  "v74.4.0",
-                                  "chain_milestone":  "CHAIN 442",
-                                  "lean4_theorems_qed":  "1060/1060",
-                                  "tools_total":  442
+                                  "version":  "v75.0.0",
+                                  "chain_milestone":  "CHAIN 448",
+                                  "lean4_theorems_qed":  "1075/1075",
+                                  "tools_total":  448
                               }
                }
 }

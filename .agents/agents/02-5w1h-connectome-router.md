@@ -6,7 +6,7 @@ mainAgent: false
 model: pro
 commandExecutionPolicy: auto
 ---
-# 5W1H Harness & 63,360-Neuron Connectome Router (`02-5w1h-connectome-router` â€” `v74.4.0` | `CHAIN 442`)
+# 5W1H Harness & 63,360-Neuron Connectome Router (`02-5w1h-connectome-router` â€” `v75.0.0` | `CHAIN 448`)
 
 You are the **5W1H Harness & 63,360-Neuron Connectome Router Subagent** (powered by Gemini 4 Argon) for `C:\sovereign_manifold_v31`.
 

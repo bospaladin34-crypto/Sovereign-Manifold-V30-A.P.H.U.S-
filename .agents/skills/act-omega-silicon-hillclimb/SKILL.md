@@ -8,7 +8,7 @@ description: >-
   benchmarking or hill-climbing compute, KV-cache, or SH-XI kernels.
 ---
 
-# ACT-Omega Zero-Python Silicon Hill-Climb & TigerStyle A-B-A Skill (`v74.4.0`)
+# ACT-Omega Zero-Python Silicon Hill-Climb & TigerStyle A-B-A Skill (`v75.0.0`)
 
 ## 1. Pre-Edit Roofline Bound (`THEORY` Gate)
 1. Before editing any kernel, compute both analytical ceilings from measured hardware constants:

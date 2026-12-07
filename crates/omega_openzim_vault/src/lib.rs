@@ -708,6 +708,16 @@ fn append_clean_char(
     }
 }
 
+fn is_common_stopword(low: &str) -> bool {
+    matches!(
+        low,
+        "the" | "of" | "and" | "in" | "to" | "is" | "for" | "with" | "on" | "as"
+            | "by" | "at" | "an" | "be" | "or" | "it" | "are" | "from" | "that"
+            | "this" | "was" | "were" | "can" | "not" | "has" | "have" | "which"
+            | "also" | "into" | "such" | "than" | "its" | "may" | "used" | "using"
+    )
+}
+
 /// Deterministic signed feature-hashing encoder mapping `(title, body)` into a
 /// L2-normalized `128D` INT8 `SH4Z` vector (`[-127, 127]`) for `KuroANN` IVF search.
 pub fn encode_text_to_sh4z_128d_i8(title: &str, body: &str) -> [i8; 128] {
@@ -727,18 +737,23 @@ pub fn encode_text_to_sh4z_128d_i8(title: &str, body: &str) -> [i8; 128] {
         accum[d1] = accum[d1].saturating_add(s1);
     };
 
-    // Title tokens receive 4x salience weight so title/symbol queries lock immediately
+    // Title tokens receive 5x salience weight so title/symbol queries lock immediately
     for raw_w in title.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
         if raw_w.len() >= 2 {
             let low = raw_w.to_ascii_lowercase();
-            feed_token(low.as_bytes(), 4);
+            if !is_common_stopword(&low) {
+                feed_token(low.as_bytes(), 5);
+            }
         }
     }
-    let body_cap = &body[..body.floor_char_boundary(body.len().min(4096))];
+    // Cap per-document body term frequency via sublinear first-2048-char scan without stopwords
+    let body_cap = &body[..body.floor_char_boundary(body.len().min(2048))];
     for raw_w in body_cap.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
         if raw_w.len() >= 2 {
             let low = raw_w.to_ascii_lowercase();
-            feed_token(low.as_bytes(), 1);
+            if !is_common_stopword(&low) {
+                feed_token(low.as_bytes(), 1);
+            }
         }
     }
 
@@ -750,12 +765,10 @@ pub fn encode_text_to_sh4z_128d_i8(title: &str, body: &str) -> [i8; 128] {
     if norm_sq <= 1e-9 {
         return out;
     }
-    let scale = 127.0 / norm_sq.sqrt();
-    // Normalize against max abs component so full [-127, 127] dynamic range is utilized
-    let max_abs = accum.iter().map(|v| v.unsigned_abs()).max().unwrap_or(1).max(1) as f64;
-    let dyn_scale = (127.0 / max_abs).max(scale);
+    // True L2 unit-sphere quantization (target ||q||_2 ~= 360 across all document lengths)
+    let l2_scale = 360.0 / norm_sq.sqrt();
     for i in 0..128 {
-        let q = ((accum[i] as f64) * dyn_scale).round().clamp(-127.0, 127.0) as i8;
+        let q = ((accum[i] as f64) * l2_scale).round().clamp(-127.0, 127.0) as i8;
         out[i] = q;
     }
     out
@@ -1041,35 +1054,65 @@ impl ZimVaultCatalog {
         })
     }
 
-    /// Queries the `KuroANN` index and decompresses ONLY the winning ZIM clusters to
-    /// materialize `<|vault_ctx|>` Markdown passages.
+    /// Queries the `KuroANN` index (Top-10 `128D` INT8 `SH4Z` candidates + lexical token
+    /// rerank) and decompresses ONLY the winning ZIM clusters to materialize `<|vault_ctx|>`.
     pub fn query_with_snippets(
         &self,
         query: &str,
         top_k: usize,
         max_chars_per_hit: usize,
     ) -> Vec<ZimVaultHit> {
-        let hits = search_zim_kuroann_top_k(query, &self.vecs, &self.records, top_k);
-        let mut out = Vec::with_capacity(hits.len());
-        for rec in hits {
+        if top_k == 0 {
+            return Vec::new();
+        }
+        let cand_k = top_k.max(10);
+        let hits = search_zim_kuroann_top_k(query, &self.vecs, &self.records, cand_k);
+        let q_terms: Vec<String> = query
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .filter(|w| w.len() >= 2)
+            .map(|w| w.to_ascii_lowercase())
+            .filter(|w| !is_common_stopword(w))
+            .collect();
+        let mut scored: Vec<(i64, ZimVaultHit)> = Vec::with_capacity(hits.len());
+        for (rank_idx, rec) in hits.into_iter().enumerate() {
             if let Some(p) = self.zim_paths.get(rec.zim_id as usize) {
                 if let Ok(arch) = ZimArchive::open(p) {
                     if let Ok(blob) = arch.read_blob(rec.cluster_idx, rec.blob_idx) {
-                        let md = html_to_clean_markdown(&blob, max_chars_per_hit);
+                        let md = html_to_clean_markdown(&blob, max_chars_per_hit.max(512));
                         let zname = p
                             .file_name()
                             .map(|s| s.to_string_lossy().into_owned())
                             .unwrap_or_else(|| String::from("unknown.zim"));
-                        out.push(ZimVaultHit {
-                            zim_name: zname,
-                            record: rec,
-                            snippet_markdown: md,
-                        });
+                        let md_low = md.to_ascii_lowercase();
+                        let zn_low = zname.to_ascii_lowercase();
+                        let mut lex_score: i64 = (20usize.saturating_sub(rank_idx)) as i64;
+                        for qt in &q_terms {
+                            if zn_low.contains(qt.as_str()) {
+                                lex_score += 25;
+                            }
+                            if md_low.contains(qt.as_str()) {
+                                lex_score += 15;
+                            }
+                        }
+                        let trimmed_md = if md.len() > max_chars_per_hit {
+                            md[..md.floor_char_boundary(max_chars_per_hit)].to_string()
+                        } else {
+                            md
+                        };
+                        scored.push((
+                            lex_score,
+                            ZimVaultHit {
+                                zim_name: zname,
+                                record: rec,
+                                snippet_markdown: trimmed_md,
+                            },
+                        ));
                     }
                 }
             }
         }
-        out
+        scored.sort_by(|a, b| b.0.cmp(&a.0));
+        scored.into_iter().take(top_k).map(|(_, h)| h).collect()
     }
 }
 

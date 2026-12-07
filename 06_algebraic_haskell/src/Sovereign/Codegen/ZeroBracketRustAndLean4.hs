@@ -418,7 +418,7 @@ compileToZeroBracketRust specs =
 compileToLean4Theorems :: [AlgebraicInvariantSpec] -> String
 compileToLean4Theorems specs =
   unlines $
-    [ "-- v74.4.0 (SH4Z v7400 TLV | CHAIN 442 | 1,060/1,060 Substantive Lean 4 QED) Layer 1.5 GHC Haskell Exact Algebra, Free5W1H, BraidIR, SH4Z, OTRI 384B, Vesper OS & 6-Pool Work-Steal Theorems"
+    [ "-- v75.0.0 (SH-XI-v7500-184M | OpenZIM Planetary Vault | CHAIN 448 | 1,075/1,075 Substantive Lean 4 QED) Layer 1.5 GHC Haskell Exact Algebra, Free5W1H, BraidIR, SH4Z, OTRI 384B, Vesper OS & Stage C 184M Theorems"
     , "def weylReflect1D (_r v : Int) : Int := v - 2 * v"
     , "def encodeChair44Neuron (col slot : Nat) : Nat := col * 44 + slot"
     , "def braidSwap12 (p : Prod Int (Prod Int Int)) : Prod Int (Prod Int Int) := (p.2.1, p.1, p.2.2)"

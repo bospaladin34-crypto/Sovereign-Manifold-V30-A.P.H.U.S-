@@ -2595,7 +2595,7 @@ L_SPLIT_EXIT:
 )
 {
     .shared .align 16 .f32 sMoeX[768];
-    .shared .align 16 .f32 sMoeP[16];
+    .shared .align 16 .f32 sMoeP[32];
     .shared .align 16 .f32 sSwi1[64];
     .shared .align 16 .f32 sSwi2[64];
     .shared .align 16 .u32 sTop[2];
@@ -2825,10 +2825,10 @@ L_MOEF_GU1:
     bra L_MOEF_GU1;
 L_MOEF_GU1_DONE:
     mul.wide.u32 %rd19, %r5, 4;
-    add.u64 %rd20, %rd14, 80;        // meta[20] = gp1
+    add.u64 %rd20, %rd14, 144;       // meta[36] = gp1 (leaves meta[4..35] intact for 32-expert probs!)
     add.u64 %rd20, %rd20, %rd19;
     st.global.f32 [%rd20], %f2;
-    st.global.f32 [%rd20 + 256], %f3;// meta[84] = up1
+    st.global.f32 [%rd20 + 256], %f3;// meta[100] = up1
 
     neg.f32 %f4, %f2;
     mul.rn.f32 %f4, %f4, 0f3FB8AA3B;
@@ -2869,10 +2869,10 @@ L_MOEF_GU2:
     add.u32 %r19, %r19, 1;
     bra L_MOEF_GU2;
 L_MOEF_GU2_DONE:
-    add.u64 %rd20, %rd14, 592;       // meta[148] = gp2
+    add.u64 %rd20, %rd14, 656;       // meta[164] = gp2
     add.u64 %rd20, %rd20, %rd19;
     st.global.f32 [%rd20], %f2;
-    st.global.f32 [%rd20 + 256], %f3;// meta[212] = up2
+    st.global.f32 [%rd20 + 256], %f3;// meta[228] = up2
 
     neg.f32 %f4, %f2;
     mul.rn.f32 %f4, %f4, 0f3FB8AA3B;
@@ -2992,7 +2992,7 @@ L_MOEF_EXIT:
     .shared .align 16 .f32 sDu1[64];
     .shared .align 16 .f32 sDg2[64];
     .shared .align 16 .f32 sDu2[64];
-    .shared .align 16 .f32 sDr[16];
+    .shared .align 16 .f32 sDr[32];
 
     .reg .pred %p<6>;
     .reg .b32  %r<26>;
@@ -3117,7 +3117,7 @@ L_MOEB_R0_SYNC:
     @%p2 bra L_MOEB_ROUTER_BWD;
 
     // Expert 1 (r = tid)
-    add.u64 %rd16, %rd15, 80;
+    add.u64 %rd16, %rd15, 144;
     add.u64 %rd16, %rd16, %rd19;
     ld.global.f32 %f2, [%rd16];       // gp1
     ld.global.f32 %f3, [%rd16 + 256]; // up1
@@ -3201,7 +3201,7 @@ L_MOEB_WGU1_DONE:
     and.pred %p3, %p3, %p4;
     @!%p3 bra L_MOEB_ZERO_DG2;
 
-    add.u64 %rd16, %rd15, 592;
+    add.u64 %rd16, %rd15, 656;
     add.u64 %rd16, %rd16, %rd19;
     ld.global.f32 %f2, [%rd16];       // gp2
     ld.global.f32 %f3, [%rd16 + 256]; // up2
@@ -3300,7 +3300,7 @@ L_MOEB_ROUTER_BWD:
     ld.global.f32 %f2, [%rd17];       // p1
     ld.global.f32 %f3, [%rd18];       // p2
     add.rn.f32 %f4, %f2, %f3;
-    max.f32 %f4, %f4, 0f2B8CBCCC;
+    max.f32 %f4, %f4, 0f358637BD;
     mul.rn.f32 %f4, %f4, %f4;
     rcp.rn.f32 %f4, %f4;              // inv_sq
     mul.rn.f32 %f5, %f14, %f3;
@@ -4750,7 +4750,7 @@ L_MGF_SWI_K:
     shr.u32 %r14, %r13, 1; // m_k
     and.b32 %r15, %r13, 1; // slot_k
     setp.eq.u32 %p9, %r15, 0;
-    selp.u32 %r16, 20, 148, %p9;
+    selp.u32 %r16, 36, 164, %p9;
     mad.lo.u32 %r17, %r14, 320, %r16;
     add.u32 %r17, %r17, %r6;
     mul.wide.u32 %rd19, %r17, 4;
@@ -5177,7 +5177,7 @@ L_MBP_OUT_K:
 
 L_MBP_CALC:
     setp.eq.u32 %p9, %r15, 0;
-    selp.u32 %r21, 20, 148, %p9;
+    selp.u32 %r21, 36, 164, %p9;
     add.u32 %r21, %r16, %r21;
     add.u32 %r21, %r21, %r6;
     mul.wide.u32 %rd19, %r21, 4;
@@ -5603,7 +5603,7 @@ L_MDXR_R0_SYNC:
     ld.global.f32 %f2, [%rd17];
     ld.global.f32 %f3, [%rd18];
     add.rn.f32 %f4, %f2, %f3;
-    max.f32 %f4, %f4, 0f2B8CBCCC;
+    max.f32 %f4, %f4, 0f358637BD;
     mul.rn.f32 %f4, %f4, %f4;
     rcp.rn.f32 %f4, %f4;
     mul.rn.f32 %f5, %f14, %f3;

@@ -11,7 +11,7 @@ if ((Test-Path $binSwarmRs) -and (Test-Path $srcSwarmRs)) {
         Write-Host "Synchronized 01_l0_rust\src\v31_swarm.rs 1:1 from src\bin\v31_swarm.rs."
     }
 }
-foreach ($sibExe in @("stage_b_train_v7410.exe", "v31_bench.exe", "v31_harvester.exe", "v31_trainer.exe", "omegalang_tlv_compiler.exe")) {
+foreach ($sibExe in @("stage_c_train_v7500.exe", "stage_b_train_v7410.exe", "v31_bench.exe", "v31_harvester.exe", "v31_trainer.exe", "omegalang_tlv_compiler.exe")) {
     $sFrom = "C:\sovereign_manifold_v31\01_l0_rust\target_stage\release\$sibExe"
     $sTo   = "C:\sovereign_manifold_v31\01_l0_rust\target\release\$sibExe"
     if (Test-Path $sFrom) {
@@ -67,7 +67,9 @@ try {
         $headers["X-Sovereign-Operator-Key"] = $opKey
     }
     $c442 = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/tools/t442" -Headers $headers -TimeoutSec 45
-    Write-Host "Hot-Swap Verification: Status=$($c442.status) | Tools=$($c442.total_tools) | Theorems=$($c442.lean4_mainline_theorems_qed)"
+    $c448 = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/chain448/master_certification" -Headers $headers -TimeoutSec 45
+    $null = Invoke-RestMethod -Uri "http://127.0.0.1:8097/api/v1/sovereign_harmonic/converse" -Method Post -Body '{"prompt":"ping","max_tokens":2}' -ContentType 'application/json' -Headers $headers -TimeoutSec 60
+    Write-Host "Hot-Swap Verification: C442=$($c442.status) | C448=$($c448.status) (Tools=$($c448.total_tools), MCP=$($c448.total_mcp_tools), Theorems=$($c448.lean4_substantive_theorems), 184M_Warm=True)"
 } catch {
     Write-Host "Hot-Swap Warning: :8097 responded with error: $($_.Exception.Message)"
 }

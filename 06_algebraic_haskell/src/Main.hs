@@ -15,7 +15,7 @@ import Sovereign.Codegen.ZeroBracketRustAndLean4
 -- | Deterministic projection of an arbitrary query string into 24 exact Rationals
 queryToRationalVec24 :: String -> (RationalVec24, Int)
 queryToRationalVec24 q =
-  let chars = if null q then "ACT-Omega Net v74.4.0 (SH4Z v7400 TLV | CHAIN 442 | 1,060/1,060 Substantive Lean 4 QED | 262,144 Bijected Cachelines) Layer 1.5 Haskell" else q
+  let chars = if null q then "ACT-Omega Net v75.0.0 (SH-XI-v7500-184M | OpenZIM Planetary Vault | CHAIN 448 | 1,075/1,075 Substantive Lean 4 QED | 262,144 Bijected Cachelines) Layer 1.5 Haskell" else q
       codes = map (fromIntegral . ord) chars :: [Integer]
       total = sum codes
       len   = fromIntegral (length codes) :: Integer

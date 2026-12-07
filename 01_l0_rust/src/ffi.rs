@@ -2047,15 +2047,14 @@ where
         Err(p) => p.into_inner(),
     };
     let ar = guard.as_ref().ok_or_else(|| String::from("STAGE_B_ARENA_NOT_INITIALIZED"))?;
-    let need_bind = STAGE_B_TLS_BOUND_CTX.with(|c| c.get() != ar.ctx);
-    if need_bind {
-        unsafe {
-            if (ar.drv_ctx_set)(ar.ctx as *mut c_void) != 0 {
-                return Err(String::from("CU_CTX_SET_FAILED"));
-            }
+    // Always bind `ar.ctx` unconditionally on entry (`cuCtxSetCurrent` is a 3ns TLS check in nvcuda.dll)
+    // so `SH_XI_CUDA_STATE` telemetry probes on the same thread never leave `STAGE_B_TLS_BOUND_CTX` stale!
+    unsafe {
+        if (ar.drv_ctx_set)(ar.ctx as *mut c_void) != 0 {
+            return Err(String::from("CU_CTX_SET_FAILED"));
         }
-        STAGE_B_TLS_BOUND_CTX.with(|c| c.set(ar.ctx));
     }
+    STAGE_B_TLS_BOUND_CTX.with(|c| c.set(ar.ctx));
     op(ar)
 }
 
@@ -4104,8 +4103,18 @@ pub fn stage_b_cuda_grad_norm_and_adamw_step(
         }
 
         let mut norm_sq_host: f32 = 0.0;
-        let _ = (ar.drv_dtoh)((&mut norm_sq_host as *mut f32) as *mut c_void, ar.d_norm_sq, 4);
-        let grad_norm = norm_sq_host.max(0.0).sqrt();
+        let rc_nh = (ar.drv_dtoh)((&mut norm_sq_host as *mut f32) as *mut c_void, ar.d_norm_sq, 4);
+        if rc_nh != 0 {
+            return Err(format!("STAGE_C_DTOH_NORM_ERR_{}", rc_nh));
+        }
+        if !norm_sq_host.is_finite() || norm_sq_host < 0.0 {
+            let _ = (ar.drv_memset_d32)(ar.d_grads, 0u32, ar.total_params);
+            if let Some(fn_sync) = ar.drv_sync {
+                let _ = fn_sync();
+            }
+            return Ok(f32::NAN);
+        }
+        let grad_norm = norm_sq_host.sqrt();
         let grad_scale = if max_grad_norm > 0.0 && grad_norm > max_grad_norm {
             max_grad_norm / (grad_norm + 1e-8)
         } else {
@@ -4957,8 +4966,18 @@ pub fn stage_c_cuda_grad_norm_and_adamw_fp16mv_step(
         }
 
         let mut norm_sq_host: f32 = 0.0;
-        let _ = (ar.drv_dtoh)((&mut norm_sq_host as *mut f32) as *mut c_void, ar.d_norm_sq, 4);
-        let grad_norm = norm_sq_host.max(0.0).sqrt();
+        let rc_nh = (ar.drv_dtoh)((&mut norm_sq_host as *mut f32) as *mut c_void, ar.d_norm_sq, 4);
+        if rc_nh != 0 {
+            return Err(format!("STAGE_C_DTOH_NORM_ERR_{}", rc_nh));
+        }
+        if !norm_sq_host.is_finite() || norm_sq_host < 0.0 {
+            let _ = (ar.drv_memset_d32)(ar.d_grads, 0u32, ar.total_params);
+            if let Some(fn_sync) = ar.drv_sync {
+                let _ = fn_sync();
+            }
+            return Ok(f32::NAN);
+        }
+        let grad_norm = norm_sq_host.sqrt();
         let grad_scale = if max_grad_norm > 0.0 && grad_norm > max_grad_norm {
             max_grad_norm / (grad_norm + 1e-8)
         } else {
@@ -5403,25 +5422,32 @@ pub fn simd_avx2_fma_matvec_into(
         && w_off + (rows - 1) * row_stride + cols <= w.len();
 
     if rows >= 512 && rayon::current_thread_index().is_none() && out.len() >= rows {
-        out[..rows].par_iter_mut().enumerate().for_each(|(r, slot)| {
-            let b_val = bias_opt
-                .and_then(|(bs, bo)| bs.get(bo + r).copied())
-                .unwrap_or(0.0);
-            let row_base = w_off + r * row_stride;
-            let dot = if use_simd {
-                #[cfg(target_arch = "x86_64")]
-                unsafe {
-                    avx2_fma_dot_raw(w.as_ptr().add(row_base), x_sl.as_ptr(), cols)
+        out[..rows]
+            .par_chunks_mut(64)
+            .enumerate()
+            .for_each(|(chunk_idx, chunk)| {
+                let base_r = chunk_idx * 64;
+                for (local_r, slot) in chunk.iter_mut().enumerate() {
+                    let r = base_r + local_r;
+                    let b_val = bias_opt
+                        .and_then(|(bs, bo)| bs.get(bo + r).copied())
+                        .unwrap_or(0.0);
+                    let row_base = w_off + r * row_stride;
+                    let dot = if use_simd {
+                        #[cfg(target_arch = "x86_64")]
+                        unsafe {
+                            avx2_fma_dot_raw(w.as_ptr().add(row_base), x_sl.as_ptr(), cols)
+                        }
+                        #[cfg(not(target_arch = "x86_64"))]
+                        {
+                            0.0_f32
+                        }
+                    } else {
+                        simd_avx2_fma_dot_offset_f32(w, row_base, x_sl, 0, cols)
+                    };
+                    *slot = b_val + dot;
                 }
-                #[cfg(not(target_arch = "x86_64"))]
-                {
-                    0.0_f32
-                }
-            } else {
-                simd_avx2_fma_dot_offset_f32(w, row_base, x_sl, 0, cols)
-            };
-            *slot = b_val + dot;
-        });
+            });
     } else {
         let r_lim = rows.min(out.len());
         for r in 0..r_lim {
@@ -5457,12 +5483,46 @@ pub fn simd_avx2_fma_dual_matvec_into(
     rows: usize,
     cols: usize,
 ) {
+    use rayon::prelude::*;
     let r_lim = rows.min(out1.len()).min(out2.len());
     let use_simd = has_avx2_fma()
         && x.len() >= cols
         && r_lim > 0
         && w1_off + r_lim * cols <= w1.len()
         && w2_off + r_lim * cols <= w2.len();
+    if r_lim >= 512 && rayon::current_thread_index().is_none() {
+        out1[..r_lim]
+            .par_chunks_mut(64)
+            .zip(out2[..r_lim].par_chunks_mut(64))
+            .enumerate()
+            .for_each(|(chunk_idx, (c1, c2))| {
+                let base_r = chunk_idx * 64;
+                if use_simd {
+                    #[cfg(target_arch = "x86_64")]
+                    unsafe {
+                        let xp = x.as_ptr();
+                        for (local_r, (s1, s2)) in c1.iter_mut().zip(c2.iter_mut()).enumerate() {
+                            let r = base_r + local_r;
+                            let (d1, d2) = avx2_fma_dual_dot_raw(
+                                w1.as_ptr().add(w1_off + r * cols),
+                                w2.as_ptr().add(w2_off + r * cols),
+                                xp,
+                                cols,
+                            );
+                            *s1 = d1;
+                            *s2 = d2;
+                        }
+                        return;
+                    }
+                }
+                for (local_r, (s1, s2)) in c1.iter_mut().zip(c2.iter_mut()).enumerate() {
+                    let r = base_r + local_r;
+                    *s1 = simd_avx2_fma_dot_offset_f32(w1, w1_off + r * cols, x, 0, cols);
+                    *s2 = simd_avx2_fma_dot_offset_f32(w2, w2_off + r * cols, x, 0, cols);
+                }
+            });
+        return;
+    }
     if use_simd {
         #[cfg(target_arch = "x86_64")]
         unsafe {

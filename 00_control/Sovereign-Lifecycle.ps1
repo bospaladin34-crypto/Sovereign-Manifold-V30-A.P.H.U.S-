@@ -1,5 +1,5 @@
 # C:\sovereign_manifold_v31\00_control\Sovereign-Lifecycle.ps1
-# ACT-Omega Net v74.4.0 (SH4Z v7400 TLV | Vesper OS v74.4.0 | SH-XI-v7400-50M 6-Pool Work-Steal | CHAIN 442 | 1,060/1,060 Lean 4 QED) -- Unified Safe Cluster Start / Stop / Handover / Verify / Status Controller
+# ACT-Omega Net v75.0.0 (SH4Z v7400 TLV | Vesper OS v74.4.0 | SH-XI-v7500-184M + 6-Pool Work-Steal | CHAIN 448 | 1,075/1,075 Lean 4 QED) -- Unified Safe Cluster Start / Stop / Handover / Verify / Status Controller
 param(
     [ValidateSet("start", "stop", "stop-all", "restart", "status", "handover", "verify")]
     [string]$Action = "status",
@@ -210,7 +210,7 @@ function Invoke-SovereignContinuumHandover {
     $relVer = Get-SovereignCitationVersion
     $capsuleObj = [ordered]@{
         status = if ($liveMeasured) { "CONTINUUM_HANDOVER_CAPSULE_READY" } else { "UNMEASURED/OFFLINE" }
-        version = "ACT-Omega Net $relVer (SH4Z v7400 TLV | CHAIN 442 | $liveLeanCnt/$liveLeanCnt Lean 4 QED)"
+        version = "ACT-Omega Net $relVer (SH4Z v7400 TLV | CHAIN 448 | $liveLeanCnt/$liveLeanCnt Lean 4 QED)"
         handover_mode = $HandoverMode
         timestamp_utc = $tsUtc
         tier4_npage_bytes = $v6900Bytes
@@ -221,7 +221,7 @@ function Invoke-SovereignContinuumHandover {
         shm_sha256 = $shmSha
         lean4_sha256 = $leanSha
         lean4_theorems_qed = $liveLeanCnt
-        tools_total = 442
+        tools_total = 448
         metabolic_atp = $atp
         last_host_kops = $kops
         last_rtx_temp_c = $rtxT
@@ -267,7 +267,7 @@ function Show-SovereignStatus {
     $relVer = Get-SovereignCitationVersion
     Write-Host ""
     Write-Host "==========================================================================" -ForegroundColor Cyan
-    Write-Host "   ACT-OMEGA NET $relVer (SH4Z v7400 | CHAIN 442) -- TRI-SILICON CLUSTER STATUS       " -ForegroundColor Cyan
+    Write-Host "   ACT-OMEGA NET $relVer (SH4Z v7400 | CHAIN 448) -- TRI-SILICON CLUSTER STATUS       " -ForegroundColor Cyan
     Write-Host "==========================================================================" -ForegroundColor Cyan
 
     $isPaused = Test-Path $pauseFile
@@ -374,9 +374,9 @@ function Invoke-SovereignSixLayerVerify {
     } catch {}
     $l1Pass = ($brackets -eq 0) -and ($null -ne $qat) -and ([double]$qat.holdout_ppl -gt 1.0001)
     if (-not $l1Pass) { $failCount++ }
-    Write-Host ("  [LAYER 1 - L0 RUST]     [{0}] Brackets(v33..v74+)={1} (Req:0) | QAT PPL={2} (Req:>1.0001) | Latency={3}ms" -f ($(if($l1Pass){"PASS"}else{"FAIL"}), $brackets, $(if($qat){$qat.holdout_ppl}else{"UNREACHABLE"}), $(if($qat){$qat.dag_latency_ms}else{"N/A"}))) -ForegroundColor $(if($l1Pass){"Green"}else{"Red"})
+    Write-Host ("  [LAYER 1 - L0 RUST]     [{0}] Brackets(v33..v75+)={1} (Req:0) | QAT PPL={2} (Req:>1.0001) | Latency={3}ms" -f ($(if($l1Pass){"PASS"}else{"FAIL"}), $brackets, $(if($qat){$qat.holdout_ppl}else{"UNREACHABLE"}), $(if($qat){$qat.dag_latency_ms}else{"N/A"}))) -ForegroundColor $(if($l1Pass){"Green"}else{"Red"})
 
-    # Layer 2: Lean 4 Formal Proofs (Dynamic Live Count >= 1060)
+    # Layer 2: Lean 4 Formal Proofs (Dynamic Live Count >= 1075)
     $leanVaultPath = "C:\sovereign_manifold_v31\03_vault\lean4\SovereignManifoldTheorems.lean"
     $leanL0Path = "C:\sovereign_manifold_v31\01_l0_rust\lean4\SovereignManifoldTheorems.lean"
     $leanRaw = [System.IO.File]::ReadAllText($leanL0Path)
@@ -384,9 +384,9 @@ function Invoke-SovereignSixLayerVerify {
     $thmCnt = ([regex]::Matches($leanRaw, '(?m)^\s*theorem\s+')).Count
     $trivCnt = ([regex]::Matches($leanRaw, '\((\d+) = \1\)')).Count
     $leanSha = (Get-FileHash $leanL0Path -Algorithm SHA256).Hash.ToLower().Substring(0, 16)
-    $l2Pass = ($liveLeanVaultCnt -ge 1060) -and ($thmCnt -ge 1060) -and ($thmCnt -eq $liveLeanVaultCnt) -and ($trivCnt -eq 0)
+    $l2Pass = ($liveLeanVaultCnt -ge 1075) -and ($thmCnt -ge 1075) -and ($thmCnt -eq $liveLeanVaultCnt) -and ($trivCnt -eq 0)
     if (-not $l2Pass) { $failCount++ }
-    Write-Host ("  [LAYER 2 - LEAN 4 QED]  [{0}] Theorems={1}/{2} (Req:>=1060 & ==Live) | Trivial(N=N)={3} (Req:0) | SHA256={4}..." -f ($(if($l2Pass){"PASS"}else{"FAIL"}), $thmCnt, $liveLeanVaultCnt, $trivCnt, $leanSha)) -ForegroundColor $(if($l2Pass){"Green"}else{"Red"})
+    Write-Host ("  [LAYER 2 - LEAN 4 QED]  [{0}] Theorems={1}/{2} (Req:>=1075 & ==Live) | Trivial(N=N)={3} (Req:0) | SHA256={4}..." -f ($(if($l2Pass){"PASS"}else{"FAIL"}), $thmCnt, $liveLeanVaultCnt, $trivCnt, $leanSha)) -ForegroundColor $(if($l2Pass){"Green"}else{"Red"})
 
     # Layer 3: 5W1H & 84,480-Neuron Tier-4 + 63,360-Neuron Edge Shared Memory (.npage)
     $prof = $null
@@ -514,7 +514,7 @@ function Stop-SovereignClusterSafely {
     $relVer = Get-SovereignCitationVersion
     Write-Host ""
     Write-Host "==========================================================================" -ForegroundColor Yellow
-    Write-Host "   SAFE GRACEFUL SHUTDOWN: ACT-OMEGA NET $relVer (SH4Z v7400 | CHAIN 442)" -ForegroundColor Yellow
+    Write-Host "   SAFE GRACEFUL SHUTDOWN: ACT-OMEGA NET $relVer (SH4Z v7400 | CHAIN 448)" -ForegroundColor Yellow
     Write-Host "==========================================================================" -ForegroundColor Yellow
 
     # 1. Hand over state to Pixel 8, Pixel 10 & Cloudflare Edge DO before stopping Host
@@ -570,7 +570,7 @@ function Start-SovereignClusterSafely {
     $relVer = Get-SovereignCitationVersion
     Write-Host ""
     Write-Host "==========================================================================" -ForegroundColor Cyan
-    Write-Host "   SAFE CLUSTER IGNITION: ACT-OMEGA NET $relVer (SH4Z v7400 | CHAIN 442)" -ForegroundColor Cyan
+    Write-Host "   SAFE CLUSTER IGNITION: ACT-OMEGA NET $relVer (SH4Z v7400 | CHAIN 448)" -ForegroundColor Cyan
     Write-Host "==========================================================================" -ForegroundColor Cyan
 
     if (Test-Path $pauseFile) {

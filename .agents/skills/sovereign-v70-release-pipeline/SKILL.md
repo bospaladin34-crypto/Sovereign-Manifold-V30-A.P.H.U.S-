@@ -4,12 +4,12 @@ description: >-
   End-to-end build, hot-swap, .zenodo.json + CITATION.cff authorship lockstep,
   periphery/APK synchronization, 13-point Brutal Gatekeeper verification,
   non-interactive git tagging, 3-branch push, and official GitHub Release
-  workflow for the ACT-Omega Sovereign Manifold (v74.4.0+). Use whenever
+  workflow for the ACT-Omega Sovereign Manifold (v75.0.0+). Use whenever
   completing a track, bumping versions, flashing Dual-Pixel APKs, or shipping
   a GitHub/Zenodo release.
 ---
 
-# ACT-Omega Sovereign Manifold Build, Verify & Release Runbook (`v74.4.0+`)
+# ACT-Omega Sovereign Manifold Build, Verify & Release Runbook (`v75.0.0+`)
 
 ## 1. `.zenodo.json` & `CITATION.cff` Authorship & Citation Lockstep (FIRST STEP)
 1. **CRITICAL — Zenodo GitHub Webhook Precedence**: Zenodo reads `.zenodo.json` BEFORE `CITATION.cff` on every GitHub release!
